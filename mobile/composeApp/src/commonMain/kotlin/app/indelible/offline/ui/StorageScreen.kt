@@ -15,6 +15,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -29,6 +31,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import app.indelible.offline.viewmodel.PendingChange
+import app.indelible.offline.viewmodel.StorageNotice
 import app.indelible.offline.viewmodel.StorageUiState
 import app.indelible.offline.viewmodel.StorageViewModel
 import app.indelible.ui.components.IndelibleButton
@@ -39,6 +43,9 @@ import indelible.composeapp.generated.resources.Res
 import indelible.composeapp.generated.resources.common_back
 import indelible.composeapp.generated.resources.common_cancel
 import indelible.composeapp.generated.resources.offline_auto_cache_paused
+import indelible.composeapp.generated.resources.offline_notice_changed
+import indelible.composeapp.generated.resources.offline_notice_kept_mine
+import indelible.composeapp.generated.resources.offline_notice_kept_other
 import indelible.composeapp.generated.resources.offline_remove
 import indelible.composeapp.generated.resources.offline_remove_all
 import indelible.composeapp.generated.resources.offline_remove_downloads_body
@@ -46,6 +53,8 @@ import indelible.composeapp.generated.resources.offline_remove_downloads_none_qu
 import indelible.composeapp.generated.resources.offline_remove_downloads_title
 import indelible.composeapp.generated.resources.offline_title
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.Instant
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -63,7 +72,8 @@ class SyncActions(
     val onRetryNow: () -> Unit = {},
     val onDiscard: (String) -> Unit = {},
     val onCopyText: (String) -> Unit = {},
-    val onViewBoth: (String) -> Unit = {},
+    val onKeepMine: (String) -> Unit = {},
+    val onKeepOther: (String) -> Unit = {},
 )
 
 /** What the user can do to one copy on the device: pin it, release it, or delete it. */
@@ -83,6 +93,15 @@ fun StorageScreen(
     scrollToPending: Boolean = false,
 ) {
     val state by viewModel.state.collectAsState()
+    val notice by viewModel.notice.collectAsState()
+    val noticeText = notice?.let { stringResource(it.text()) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(notice) {
+        if (noticeText != null) {
+            snackbarHostState.showSnackbar(noticeText)
+            viewModel.dismissNotice()
+        }
+    }
     val clipboard = LocalClipboardManager.current
     val actions =
         remember(viewModel, onOpenReader, clipboard) {
@@ -97,6 +116,8 @@ fun StorageScreen(
                         onRetryNow = viewModel::retryNow,
                         onDiscard = viewModel::discard,
                         onCopyText = { clipboard.setText(AnnotatedString(it)) },
+                        onKeepMine = viewModel::keepMine,
+                        onKeepOther = viewModel::keepOther,
                     ),
             )
         }
@@ -120,10 +141,18 @@ fun StorageScreen(
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         StorageContent(state, actions, Modifier.padding(top = padding.calculateTopPadding()), scrollToPending)
     }
 }
+
+private fun StorageNotice.text(): StringResource =
+    when (this) {
+        StorageNotice.KEPT_MINE -> Res.string.offline_notice_kept_mine
+        StorageNotice.KEPT_OTHER -> Res.string.offline_notice_kept_other
+        StorageNotice.CHANGED_REFRESHED -> Res.string.offline_notice_changed
+    }
 
 @Composable
 fun StorageContent(
@@ -144,6 +173,8 @@ fun StorageContent(
             onDismiss = { confirmRemoval = false },
         )
     }
+    var conflict by remember { mutableStateOf<PendingChange?>(null) }
+    conflict?.let { change -> ConflictSheet(change, actions.sync, onDismiss = { conflict = null }) }
     var filter by remember { mutableStateOf(DownloadFilter.ALL) }
     val listState = rememberLazyListState()
     LaunchedEffect(scrollToPending, state.changes.isEmpty()) {
@@ -155,7 +186,7 @@ fun StorageContent(
         if (state.autoCachePaused) item { PauseLine() }
         item { UsageSection(state, actions.onCapChange, onManageKept = { filter = DownloadFilter.KEPT }) }
         documentSections(state, filter, onFilterChange = { filter = it }, actions = actions)
-        pendingSection(state.changes, state.serverUnreachable, actions.sync)
+        pendingSection(state.changes, state.serverUnreachable, actions.sync, onViewBoth = { conflict = it })
         if (state.kept.isNotEmpty() || state.cached.isNotEmpty()) {
             item {
                 IndelibleButton(
@@ -199,6 +230,30 @@ private fun PauseLine() {
                 end = IndelibleSpacing.rowPaddingH,
                 top = IndelibleSpacing.step20,
             ),
+    )
+}
+
+@Composable
+private fun ConflictSheet(
+    change: PendingChange,
+    actions: SyncActions,
+    onDismiss: () -> Unit,
+) {
+    val theirs = change.failure?.serverNoteBody ?: return
+    val theirsAt = change.failure.serverNoteUpdatedAtEpochMs ?: return
+    NoteConflictSheet(
+        mine = change.detail.orEmpty(),
+        theirs = theirs,
+        theirsAt = Instant.fromEpochMilliseconds(theirsAt),
+        onKeepMine = {
+            onDismiss()
+            actions.onKeepMine(change.id)
+        },
+        onKeepOther = {
+            onDismiss()
+            actions.onKeepOther(change.id)
+        },
+        onDismiss = onDismiss,
     )
 }
 
