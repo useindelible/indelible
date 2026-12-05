@@ -1,5 +1,6 @@
 import type { DocumentListEntry, DocumentReaderAssetResponse } from '$lib/api';
 import type { ViewTab } from '$lib/components/reader/ViewTabs.svelte';
+import { isBookSourceReady } from '$lib/components/reader/book/book-reader-model';
 import type { MessageKey, Translate } from '$lib/i18n';
 
 export const READER_VIEW_TABS: ViewTab[] = ['reader', 'original', 'pdf', 'screenshot'];
@@ -137,6 +138,16 @@ export function isReaderContentReady(
 	return isReadableReady(item);
 }
 
+// Books and PDFs render from their source file, not readable HTML, so polling for
+// readable HTML would never settle and would keep reloading the open reader.
+export function isReaderPreparationReady(
+	item: DocumentListEntry | null,
+	assets: DocumentReaderAssetResponse[]
+): boolean {
+	if (item && isBookReaderItem(item)) return isBookSourceReady(item, assets);
+	return isReaderContentReady(item, assets);
+}
+
 export function hasFailedReadableAsset(assets: DocumentReaderAssetResponse[]): boolean {
 	return assets.some(
 		(asset) =>
@@ -159,7 +170,7 @@ export function shouldReprocessReaderPreparation(
 	if (item?.pipeline_status?.toLowerCase() === 'failed') {
 		return true;
 	}
-	return !isReaderContentReady(item, assets) && Boolean(item?.pipeline_error);
+	return !isReaderPreparationReady(item, assets) && Boolean(item?.pipeline_error);
 }
 
 export function computeArticlePdfInitialPage(

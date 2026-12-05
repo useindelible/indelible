@@ -76,6 +76,7 @@ function stub() {
 vi.mock('$lib/components/reader/ReaderContent.svelte', () => stub());
 vi.mock('$lib/components/reader/HighlightToolbar.svelte', () => stub());
 vi.mock('$lib/components/reader/book/PdfScrollView.svelte', () => stub());
+vi.mock('$lib/components/reader/book/BookReader.svelte', () => stub());
 
 import DocumentReaderPage from '../../src/routes/(app)/reader/[documentId]/+page.svelte';
 
@@ -265,6 +266,25 @@ describe('document reader page', () => {
 			expect(mockGetArticleToc).toHaveBeenCalledWith({ path: { document_id: 'doc_1' } })
 		);
 		expect(container.querySelector('.content-area')?.classList.contains('with-toc')).toBe(false);
+	});
+
+	it('does not poll the article table of contents for a book', async () => {
+		mockGetDocumentEntry.mockResolvedValue({
+			data: readModel({ item_type: 'book', document_type: 'book', available_assets: ['epub'] })
+		});
+		mockListAssets.mockResolvedValue({
+			data: {
+				data: assets([{ asset_kind: 'epub', content_type: 'application/epub+zip' }]),
+				page: { has_more: false }
+			}
+		});
+
+		render(DocumentReaderPage);
+
+		await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
+		await tick();
+		await tick();
+		expect(mockGetArticleToc).not.toHaveBeenCalled();
 	});
 
 	it('clears a Mila failure when the reader navigates to another document', async () => {

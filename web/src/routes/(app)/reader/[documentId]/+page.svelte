@@ -41,6 +41,7 @@
 		computeAvailableReaderTabs,
 		isBookReaderItem,
 		isReaderContentReady,
+		isReaderPreparationReady,
 		isTranscriptUnavailableVideo,
 		isSavedToLibrary,
 		readerFailurePresentation,
@@ -80,9 +81,16 @@
 	setDocumentTitle(() => (item && item.id === documentId ? item.title : null));
 
 	let tocStore = $state<ReturnType<typeof createTocStore> | null>(null);
+	// Books and PDFs take their outline from the source file; the article ToC
+	// endpoint reports them as pending forever, so polling it is wasted work.
+	const articleTocDocumentId = $derived(item && !isBookReaderItem(item) ? item.id : null);
 	$effect(() => {
-		if (!browser || !documentId) return;
-		const store = createTocStore(documentId);
+		const id = articleTocDocumentId;
+		if (!browser || !id) {
+			tocStore = null;
+			return;
+		}
+		const store = createTocStore(id);
 		tocStore = store;
 		store.start();
 		return () => store.stop();
@@ -231,7 +239,7 @@
 			if (highlightsRes.data) {
 				highlights = highlightsRes.data.highlights;
 			}
-			const ready = isReaderContentReady(itemRes.data ?? null, assetsRes.data?.data ?? []);
+			const ready = isReaderPreparationReady(itemRes.data ?? null, assetsRes.data?.data ?? []);
 			readerRetry.onPreparationReady(ready);
 			readerPoll.schedule(ready);
 		} catch {

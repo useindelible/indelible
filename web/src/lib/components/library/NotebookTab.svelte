@@ -17,6 +17,10 @@
 
 	let { item }: Props = $props();
 
+	// Effects key on the id, not the item object: a refreshed copy of the same
+	// document must not refetch and flash the loading state.
+	const documentId = $derived(item.id);
+
 	let highlights = $state<HighlightWithNoteResponse[]>([]);
 	let highlightsLoading = $state(false);
 	let highlightsError = $state('');
@@ -42,7 +46,7 @@
 	};
 
 	$effect(() => {
-		const id = item.id;
+		const id = documentId;
 		highlightsLoading = true;
 		highlightsError = '';
 		highlights = [];
@@ -62,7 +66,7 @@
 	});
 
 	$effect(() => {
-		const id = item.id;
+		const id = documentId;
 		note = null;
 		noteLoading = true;
 		noteError = '';
