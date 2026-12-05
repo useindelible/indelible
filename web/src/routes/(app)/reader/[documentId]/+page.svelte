@@ -5,11 +5,7 @@
 	import { page } from '$app/state';
 	import { onDestroy, untrack } from 'svelte';
 	import * as apiSdk from '$lib/api';
-	import type {
-		DocumentListEntry,
-		DocumentReaderAssetResponse,
-		HighlightWithNoteResponse
-	} from '$lib/api';
+	import type { DocumentListEntry, DocumentReaderAssetResponse } from '$lib/api';
 	import BookReader from '$lib/components/reader/book/BookReader.svelte';
 	import { createPdfSource, type BookSource } from '$lib/components/reader/book/book-source';
 	import { createProgressSaver } from '$lib/components/reader/progress-saver';
@@ -33,7 +29,13 @@
 		revokeReaderAssetUrls,
 		shouldLoadReaderAsset
 	} from './reader-assets';
-	import { subscribeReaderRealtime, type ReaderAiFailure } from './reader-realtime';
+	import { ReaderFocusModeController } from './reader-focus-mode.svelte';
+	import {
+		ReaderHighlightsController,
+		type ReaderHighlightInput
+	} from './reader-highlight-list.svelte';
+	import { ReaderMilaFailureController } from './reader-mila-failure.svelte';
+	import { subscribeReaderRealtime } from './reader-realtime';
 	import { ReaderChromeController } from './reader-chrome.svelte';
 	import {
 		READER_VIEW_TABS,
@@ -59,11 +61,11 @@
 
 	let item = $state<DocumentListEntry | null>(null);
 	let assets = $state<DocumentReaderAssetResponse[]>([]);
-	let highlights = $state<HighlightWithNoteResponse[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	let aiFailure = $state<ReaderAiFailure | null>(null);
-	let aiRetryStatus = $state<'idle' | 'pending' | 'queued' | 'error'>('idle');
+	const readerHighlights = new ReaderHighlightsController(() => documentId);
+	const milaFailure = new ReaderMilaFailureController();
+	const focusMode = new ReaderFocusModeController();
 	const readerRetry = new ReaderRetryController((key, options) => $t(key, options));
 	const showReaderRetry = $derived(
 		readerRetry.pollVisible || shouldReprocessReaderPreparation(item, assets)
@@ -96,25 +98,6 @@
 		return () => store.stop();
 	});
 
-	async function retryMilaAction() {
-		if (!aiFailure || aiRetryStatus === 'pending') return;
-		const retriedFailure = aiFailure;
-		const isCurrentFailure = () =>
-			aiFailure?.documentId === retriedFailure.documentId &&
-			aiFailure.action === retriedFailure.action &&
-			aiFailure.aiRunId === retriedFailure.aiRunId;
-		aiRetryStatus = 'pending';
-		try {
-			const { data, error } = await apiSdk.retryMilaDocumentAction({
-				path: { document_id: retriedFailure.documentId, action: retriedFailure.action }
-			});
-			if (!isCurrentFailure()) return;
-			if (error || !data?.queued) throw new Error('Retry was not accepted');
-			aiRetryStatus = 'queued';
-		} catch {
-			if (isCurrentFailure()) aiRetryStatus = 'error';
-		}
-	}
 	const tocEntries = $derived(
 		tocStore && tocStore.state.kind === 'ready' ? tocStore.state.entries : []
 	);
@@ -128,13 +111,9 @@
 	let articlePdfSource = $state<BookSource | null>(null);
 	let articlePdfLoading = $state(false);
 
-	let focusModeState = $state<'idle' | 'selecting' | 'active' | 'paused' | 'completed'>('idle');
-	let focusStartProgress = $state(0);
-	let focusHighlightsCreated = $state(0);
 	let ttsOpen = $state(false);
 	let savingToLibrary = $state(false);
 
-	let highlightReloadTimer: ReturnType<typeof setTimeout> | undefined;
 	let loadEpoch = 0;
 	const readerPoll = createReaderPollController({
 		canPoll: () => browser,
@@ -237,7 +216,7 @@
 			}
 			readerRetry.error = null;
 			if (highlightsRes.data) {
-				highlights = highlightsRes.data.highlights;
+				readerHighlights.items = highlightsRes.data.highlights;
 			}
 			const ready = isReaderPreparationReady(itemRes.data ?? null, assetsRes.data?.data ?? []);
 			readerRetry.onPreparationReady(ready);
@@ -267,32 +246,12 @@
 
 	onDestroy(() => {
 		readerRetry.destroy();
-		if (highlightReloadTimer) clearTimeout(highlightReloadTimer);
+		readerHighlights.destroy();
 		readerPoll.destroy();
 		revokeReaderAssetUrls(assetUrls);
 		articlePdfSource?.destroy();
 		articlePdfSource = null;
 	});
-
-	async function reloadHighlights() {
-		if (!documentId) return;
-		try {
-			const { data } = await apiSdk.listHighlights({ path: { document_id: documentId } });
-			if (data) {
-				highlights = data.highlights;
-			}
-		} catch {
-			// Keep current reader state; the next realtime event or reload can recover.
-		}
-	}
-
-	function scheduleHighlightReload() {
-		if (highlightReloadTimer) clearTimeout(highlightReloadTimer);
-		highlightReloadTimer = setTimeout(() => {
-			highlightReloadTimer = undefined;
-			void reloadHighlights();
-		}, 250);
-	}
 
 	$effect(() => {
 		if (browser && documentId) {
@@ -327,17 +286,13 @@
 	$effect(() => {
 		if (!browser || !documentId) return;
 		return subscribeReaderRealtime(documentId, {
-			onHighlightsChanged: scheduleHighlightReload,
+			onHighlightsChanged: () => readerHighlights.scheduleReload(),
 			onAiCompleted: (completion) => {
-				if (aiFailure?.action === completion.action) {
-					aiFailure = null;
-					aiRetryStatus = 'idle';
-				}
+				milaFailure.resolve(completion.action);
 				void loadData({ silent: true });
 			},
 			onAiFailed: (failure) => {
-				aiFailure = failure;
-				aiRetryStatus = 'idle';
+				milaFailure.report(failure);
 				void loadData({ silent: true });
 			}
 		});
@@ -420,129 +375,21 @@
 			? { next_document: handleNext, prev_document: handlePrev }
 			: {
 					reader_back: handleBack,
-					focus_toggle: handleFocusModeToggle,
+					focus_toggle: () => focusMode.toggle(progress),
 					next_document: handleNext,
 					prev_document: handlePrev
 				}
 	}));
 
-	async function handleHighlightCreate(data: {
-		text_content: string;
-		color: string;
-		start_offset: number;
-		end_offset: number;
-		source_locator?: { type: 'text_quote'; prefix?: string; suffix?: string };
-	}) {
-		try {
-			const { data: created } = await apiSdk.createHighlight({
-				path: { document_id: documentId },
-				body: {
-					text_content: data.text_content,
-					color: data.color,
-					locator: {
-						type: 'html' as const,
-						start_offset: data.start_offset,
-						end_offset: data.end_offset
-					},
-					source_locator: data.source_locator
-				}
-			});
-			if (created) {
-				highlights = [...highlights, { ...created, note: null, tags: [] }];
-				if (focusModeState === 'active') {
-					focusHighlightsCreated++;
-				}
-			}
-		} catch {
-			// Highlight creation failed.
-		}
-	}
-
-	async function handleHighlightDelete(highlightId: string) {
-		try {
-			await apiSdk.deleteHighlight({
-				path: { highlight_id: highlightId }
-			});
-			highlights = highlights.filter((highlight) => highlight.id !== highlightId);
-		} catch {
-			// Deletion failed.
-		}
-	}
-
-	async function handleHighlightColorChange(highlightId: string, color: string) {
-		try {
-			const { data: updated } = await apiSdk.patchHighlight({
-				path: { highlight_id: highlightId },
-				body: { color }
-			});
-			if (updated) {
-				highlights = highlights.map((highlight) =>
-					highlight.id === highlightId ? { ...highlight, color: updated.color } : highlight
-				);
-			}
-		} catch {
-			// Color change failed.
-		}
-	}
-
-	function handleHighlightTagsChange(highlightId: string, tags: string[]) {
-		highlights = highlights.map((highlight) =>
-			highlight.id === highlightId ? { ...highlight, tags } : highlight
-		);
-	}
-
-	async function handleHighlightCreateForTag(data: {
-		text_content: string;
-		color: string;
-		start_offset: number;
-		end_offset: number;
-		chapter_id?: string;
-		source_locator?: { type: 'text_quote'; prefix?: string; suffix?: string };
-	}): Promise<string | null> {
-		try {
-			const { data: created } = await apiSdk.createHighlight({
-				path: { document_id: documentId },
-				body: {
-					text_content: data.text_content,
-					color: data.color,
-					locator: {
-						type: 'html' as const,
-						start_offset: data.start_offset,
-						end_offset: data.end_offset
-					},
-					source_locator: data.source_locator
-				}
-			});
-			if (created) {
-				highlights = [...highlights, { ...created, note: null, tags: [] }];
-				return created.id;
-			}
-		} catch {
-			// Ignore.
-		}
-		return null;
-	}
-
-	function handleFocusModeToggle() {
-		if (focusModeState === 'idle') {
-			focusModeState = 'selecting';
-			focusStartProgress = progress;
-			focusHighlightsCreated = 0;
-		} else if (focusModeState === 'active' || focusModeState === 'paused') {
-			focusModeState = 'completed';
-		} else if (focusModeState === 'selecting') {
-			focusModeState = 'idle';
-		} else if (focusModeState === 'completed') {
-			focusModeState = 'idle';
-		}
+	async function handleHighlightCreate(data: ReaderHighlightInput) {
+		if (await readerHighlights.create(data)) focusMode.recordHighlight();
 	}
 
 	$effect(() => {
 		void documentId;
 		untrack(() => {
 			ttsOpen = false;
-			aiFailure = null;
-			aiRetryStatus = 'idle';
+			milaFailure.clear();
 			readerRetry.reset();
 		});
 	});
@@ -564,15 +411,12 @@
 	});
 </script>
 
-{#if aiFailure}
+{#if milaFailure.failure}
 	<AiFailureNotice
-		failure={aiFailure}
-		status={aiRetryStatus}
-		onRetry={() => void retryMilaAction()}
-		onDismiss={() => {
-			aiFailure = null;
-			aiRetryStatus = 'idle';
-		}}
+		failure={milaFailure.failure}
+		status={milaFailure.retryStatus}
+		onRetry={() => void milaFailure.retry()}
+		onDismiss={() => milaFailure.clear()}
 	/>
 {/if}
 
@@ -581,7 +425,7 @@
 {:else if error || !item}
 	<ReaderErrorState message={error ?? $t('reader_item_not_found')} onBack={handleBack} />
 {:else if isBookItem}
-	<BookReader {item} {assets} {highlights} {targetHighlightId} />
+	<BookReader {item} {assets} highlights={readerHighlights.items} {targetHighlightId} />
 {:else}
 	{#snippet sidebar()}
 		<LibrarySidebar />
@@ -617,13 +461,13 @@
 				{transcriptUnavailable}
 				{assetUrls}
 				{readerHtmlContent}
-				{highlights}
+				highlights={readerHighlights.items}
 				{targetHighlightId}
 				{articlePdfSource}
 				{articlePdfInitialPage}
-				{focusModeState}
-				{focusStartProgress}
-				{focusHighlightsCreated}
+				focusModeState={focusMode.state}
+				focusStartProgress={focusMode.startProgress}
+				focusHighlightsCreated={focusMode.highlightsCreated}
 				onBack={handleBack}
 				onPrev={handlePrev}
 				onNext={handleNext}
@@ -643,16 +487,16 @@
 				onProgressScroll={handleProgressScroll}
 				onArticlePdfProgress={handleArticlePdfProgress}
 				onHighlightCreate={handleHighlightCreate}
-				onHighlightDelete={handleHighlightDelete}
-				onHighlightColorChange={handleHighlightColorChange}
-				onHighlightTagsChange={handleHighlightTagsChange}
-				onHighlightCreateForTag={handleHighlightCreateForTag}
+				onHighlightDelete={(id) => readerHighlights.remove(id)}
+				onHighlightColorChange={(id, color) => readerHighlights.changeColor(id, color)}
+				onHighlightTagsChange={(id, tags) => readerHighlights.setTags(id, tags)}
+				onHighlightCreateForTag={(data) => readerHighlights.create(data)}
 				onTypographyClose={() => (showTypography = false)}
-				onFocusStart={() => (focusModeState = 'active')}
-				onFocusPause={() => (focusModeState = 'paused')}
-				onFocusResume={() => (focusModeState = 'active')}
-				onFocusComplete={() => (focusModeState = 'completed')}
-				onFocusExit={() => (focusModeState = 'idle')}
+				onFocusStart={() => (focusMode.state = 'active')}
+				onFocusPause={() => (focusMode.state = 'paused')}
+				onFocusResume={() => (focusMode.state = 'active')}
+				onFocusComplete={() => (focusMode.state = 'completed')}
+				onFocusExit={() => (focusMode.state = 'idle')}
 			/>
 
 			<ReaderCompactDetail
