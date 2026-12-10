@@ -6,6 +6,7 @@ import app.indelible.core.offline.OutboxPayload
 import app.indelible.core.offline.SessionState
 import app.indelible.core.offline.downloadHarness
 import app.indelible.core.offline.enqueue
+import app.indelible.core.offline.rejected
 import app.indelible.core.offline.seed
 import app.indelible.home.repository.homeRow
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +96,7 @@ class OfflineShelfViewModelTest {
             val create = h.signedIn.enqueue(OutboxPayload.HighlightCreate("hlt_1", "yellow", "quoted", null, null))
             h.signedIn.enqueue(OutboxPayload.HighlightColor("hlt_1", "blue"))
             h.signedIn.enqueue(OutboxPayload.HighlightNote("hlt_1", "a note"))
-            h.store.failCreateAndBlockDependants(DL_SCOPE, create, "hlt_1", "bad locator")
+            h.store.failCreateAndBlockDependants(DL_SCOPE, create, "hlt_1", rejected("bad locator"))
             runCurrent()
 
             assertEquals(1, shelf.progress.value.attention)
@@ -109,7 +110,7 @@ class OfflineShelfViewModelTest {
             val (h, shelf) = shelf()
             val failed = h.signedIn.enqueue(OutboxPayload.DocumentNote("mine", null))
             h.signedIn.enqueue(OutboxPayload.DocumentNote("later", null))
-            h.store.markFailed(DL_SCOPE, failed, "rejected")
+            h.store.markFailed(DL_SCOPE, failed, rejected("rejected"))
             runCurrent()
 
             assertEquals(1, shelf.progress.value.attention)
