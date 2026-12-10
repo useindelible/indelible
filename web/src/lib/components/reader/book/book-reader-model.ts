@@ -19,3 +19,22 @@ export function isImageOnlyPdf(
 		)
 	);
 }
+
+const PDF_SOURCE_ASSET_KINDS = new Set(['pdf', 'original', 'original_upload']);
+
+export function findPdfSourceAsset(
+	assets: DocumentReaderAssetResponse[]
+): DocumentReaderAssetResponse | undefined {
+	return assets.find((asset) => PDF_SOURCE_ASSET_KINDS.has(asset.asset_kind));
+}
+
+export function isBookSourceReady(
+	item: DocumentListEntry,
+	assets: DocumentReaderAssetResponse[]
+): boolean {
+	const sourceAsset =
+		item.item_type === 'book'
+			? assets.find((asset) => asset.asset_kind === 'epub')
+			: findPdfSourceAsset(assets);
+	return sourceAsset?.status.toLowerCase() === 'completed';
+}

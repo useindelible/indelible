@@ -7,6 +7,7 @@ import type { DocumentListEntry, DocumentReaderAssetResponse } from '$lib/api';
 import {
 	hasFailedReadableAsset,
 	isReaderContentReady,
+	isReaderPreparationReady,
 	isTranscriptUnavailableVideo,
 	readerFailurePresentation,
 	shouldReprocessReaderPreparation
@@ -41,6 +42,50 @@ describe('shouldReprocessReaderPreparation', () => {
 
 		expect(isReaderContentReady(staleItem, [readableAsset('failed')])).toBe(false);
 		expect(hasFailedReadableAsset([readableAsset('failed')])).toBe(true);
+	});
+});
+
+describe('isReaderPreparationReady', () => {
+	function asset(asset_kind: string, status: string): DocumentReaderAssetResponse {
+		return { ...readableAsset(status), asset_kind, id: `asset-${asset_kind}` };
+	}
+
+	const bookAssets = [
+		asset('original_upload', 'completed'),
+		asset('epub', 'completed'),
+		asset('thumbnail', 'completed'),
+		asset('extracted_text', 'completed')
+	];
+
+	it('treats a book as ready once its EPUB is prepared, without readable HTML', () => {
+		const book = { item_type: 'book' } as DocumentListEntry;
+
+		expect(isReaderPreparationReady(book, bookAssets)).toBe(true);
+	});
+
+	it('keeps polling a book whose EPUB is still being prepared', () => {
+		const book = { item_type: 'book' } as DocumentListEntry;
+
+		expect(
+			isReaderPreparationReady(book, [
+				asset('original_upload', 'completed'),
+				asset('epub', 'pending')
+			])
+		).toBe(false);
+	});
+
+	it('treats a PDF as ready once the file it renders from is stored', () => {
+		const pdf = { item_type: 'pdf' } as DocumentListEntry;
+
+		expect(isReaderPreparationReady(pdf, [asset('original_upload', 'completed')])).toBe(true);
+		expect(isReaderPreparationReady(pdf, [asset('extracted_text', 'completed')])).toBe(false);
+	});
+
+	it('still requires readable HTML for articles', () => {
+		const article = { item_type: 'article' } as DocumentListEntry;
+
+		expect(isReaderPreparationReady(article, bookAssets)).toBe(false);
+		expect(isReaderPreparationReady(article, [readableAsset('completed')])).toBe(true);
 	});
 });
 

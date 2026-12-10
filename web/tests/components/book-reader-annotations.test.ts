@@ -152,6 +152,27 @@ beforeEach(() => {
 	mocks.updateProgress.mockClear();
 });
 
+describe('BookReader source lifecycle', () => {
+	it('keeps the open EPUB when the same document is refreshed', async () => {
+		const rendered = render(BookReader, {
+			props: { item: item(), assets: [], highlights: [] }
+		});
+		expect(
+			await screen.findByText('Ch. 1: Chapter 1', { selector: '.toolbar-chapter' })
+		).toBeTruthy();
+
+		await rendered.rerender({
+			item: { ...item(), progress_percent: 12 },
+			assets: [],
+			highlights: []
+		});
+		await Promise.resolve();
+
+		expect(mocks.createEpubSource).toHaveBeenCalledTimes(1);
+		expect(mocks.updateProgress).not.toHaveBeenCalled();
+	});
+});
+
 describe('BookReader chapter navigation', () => {
 	it('opens an EPUB at the linked highlight chapter instead of saved progress', async () => {
 		mocks.createEpubSource.mockResolvedValue(mixedDepthSource());

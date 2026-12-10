@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { goto, afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { browser } from '$app/environment';
@@ -24,7 +24,7 @@
 	import EpubScrollView from './EpubScrollView.svelte';
 	import BookNavBar from './BookNavBar.svelte';
 	import BookDetailPanel from './BookDetailPanel.svelte';
-	import { isImageOnlyPdf } from './book-reader-model';
+	import { findPdfSourceAsset, isImageOnlyPdf } from './book-reader-model';
 	import { createProgressSaver } from '$lib/components/reader/progress-saver';
 	import { getReaderPreferences } from '$lib/stores/reader-preferences.svelte';
 	import { getViewport } from '$lib/stores/viewport.svelte';
@@ -172,17 +172,23 @@
 		};
 	});
 
+	const documentId = $derived(item.id);
+
+	// Rebuild the source and progress saver only when the document changes; refreshed
+	// item metadata (progress, favourite) must not reload the open book.
 	$effect(() => {
+		void documentId;
 		if (browser) {
-			initializeSource();
+			untrack(() => initializeSource());
 		}
 	});
 
 	$effect(() => {
 		if (!browser) return;
+		const savingDocumentId = documentId;
 		const saver = createProgressSaver((body) =>
 			apiSdk.updateProgress({
-				path: { document_id: item.id },
+				path: { document_id: savingDocumentId },
 				body
 			})
 		);
@@ -229,12 +235,7 @@
 					}
 				}
 			} else if (item.item_type === 'pdf') {
-				const pdfAsset = assets.find(
-					(a) =>
-						a.asset_kind === 'pdf' ||
-						a.asset_kind === 'original' ||
-						a.asset_kind === 'original_upload'
-				);
+				const pdfAsset = findPdfSourceAsset(assets);
 				if (!pdfAsset) throw new Error('No PDF asset found');
 
 				const { data } = await apiSdk.streamAsset({
