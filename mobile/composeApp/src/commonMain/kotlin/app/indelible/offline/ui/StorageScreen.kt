@@ -36,6 +36,7 @@ import app.indelible.ui.theme.IndelibleTheme
 import indelible.composeapp.generated.resources.Res
 import indelible.composeapp.generated.resources.common_back
 import indelible.composeapp.generated.resources.common_cancel
+import indelible.composeapp.generated.resources.offline_auto_cache_paused
 import indelible.composeapp.generated.resources.offline_remove
 import indelible.composeapp.generated.resources.offline_remove_all
 import indelible.composeapp.generated.resources.offline_remove_downloads_body
@@ -48,11 +49,17 @@ import org.jetbrains.compose.resources.stringResource
 
 class StorageActions(
     val onOpenReader: (String) -> Unit = {},
-    val onUnpin: (String) -> Unit = {},
-    val onRemoveCopy: (String) -> Unit = {},
+    val copies: CopyActions = CopyActions(),
     val onCapChange: (Long) -> Unit = {},
     val onRetry: (String) -> Unit = {},
     val onRemoveDownloads: () -> Unit = {},
+)
+
+/** What the user can do to one copy on the device: pin it, release it, or delete it. */
+class CopyActions(
+    val onKeep: (String) -> Unit = {},
+    val onUnpin: (String) -> Unit = {},
+    val onRemove: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,8 +76,7 @@ fun StorageScreen(
         remember(viewModel, onOpenReader) {
             StorageActions(
                 onOpenReader = onOpenReader,
-                onUnpin = viewModel::unpin,
-                onRemoveCopy = viewModel::removeCopy,
+                copies = CopyActions(viewModel::keep, viewModel::unpin, viewModel::removeCopy),
                 onCapChange = viewModel::setCap,
                 onRetry = viewModel::retry,
                 onRemoveDownloads = viewModel::removeDownloads,
@@ -128,6 +134,7 @@ fun StorageContent(
         listState.scrollToItem(pendingHeadIndex(state, total))
     }
     LazyColumn(state = listState, modifier = modifier.fillMaxSize()) {
+        if (state.autoCachePaused) item { PauseLine() }
         item { UsageSection(state, actions.onCapChange, onManageKept = { filter = DownloadFilter.KEPT }) }
         documentSections(state, filter, onFilterChange = { filter = it }, actions = actions)
         pendingSection(state.changes, actions.onRetry)
@@ -159,6 +166,22 @@ private fun pendingHeadIndex(
     val trailing = 1 + if (state.kept.isNotEmpty() || state.cached.isNotEmpty()) 1 else 0
     val pendingItems = 2 + state.changes.sumOf { 1 + it.blocked.size }
     return (totalItems - trailing - pendingItems).coerceAtLeast(0)
+}
+
+/** The one thing a full disk needs the user to know, before the meter that explains it. */
+@Composable
+private fun PauseLine() {
+    Text(
+        text = stringResource(Res.string.offline_auto_cache_paused),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier =
+            Modifier.padding(
+                start = IndelibleSpacing.rowPaddingH,
+                end = IndelibleSpacing.rowPaddingH,
+                top = IndelibleSpacing.step20,
+            ),
+    )
 }
 
 /** The quiet line under a section: an empty list, or what the section means. */
