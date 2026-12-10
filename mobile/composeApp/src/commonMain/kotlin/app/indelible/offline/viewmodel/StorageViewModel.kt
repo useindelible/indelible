@@ -113,6 +113,7 @@ class StorageViewModel(
                 cached = catalog.filterNot { it.pinned },
                 changes = pendingChanges(rows, catalog),
                 autoCachePaused = paused,
+                queueRead = true,
             )
         }
 
