@@ -131,18 +131,28 @@ impl<R: ApiTokenRepository> ApiTokenService<R> {
         Ok(self.repo.list_by_user(user_id).await?)
     }
 
+    pub async fn get_api_token(
+        &self,
+        user_id: UserId,
+        token_id: ApiTokenId,
+    ) -> Result<ApiToken, AuthError> {
+        self.repo
+            .find_by_id(token_id, user_id)
+            .await?
+            .ok_or_else(|| {
+                AuthError::Repo(AppError::Domain(DomainError::NotFound {
+                    entity: "API token",
+                    id: token_id.to_string(),
+                }))
+            })
+    }
+
     pub async fn revoke_api_token(
         &self,
         user_id: UserId,
         token_id: ApiTokenId,
     ) -> Result<(), AuthError> {
-        if self.repo.find_by_id(token_id, user_id).await?.is_none() {
-            return Err(AuthError::Repo(AppError::Domain(DomainError::NotFound {
-                entity: "API token",
-                id: token_id.to_string(),
-            })));
-        }
-
+        self.get_api_token(user_id, token_id).await?;
         self.repo.delete(token_id, user_id).await?;
         Ok(())
     }

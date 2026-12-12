@@ -55,6 +55,7 @@ pub use ui::{API_DOCS_SPEC_PATH, API_DOCS_UI_PATH, swagger_ui};
         crate::routes::tokens::list_tokens,
         crate::routes::tokens::create_token,
         crate::routes::tokens::revoke_token,
+        crate::routes::tokens::current_token,
         crate::routes::webhooks::handlers::list_webhook_endpoints,
         crate::routes::webhooks::handlers::create_webhook_endpoint,
         crate::routes::webhooks::handlers::update_webhook_endpoint,

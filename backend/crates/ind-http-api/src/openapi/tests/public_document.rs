@@ -84,13 +84,8 @@ fn public_document_authenticates_with_api_tokens_only() {
             serde_json::json!([{ "api_token": [] }]),
             "{method} {path}"
         );
-        assert!(
-            operation["x-indelible-permissions"]
-                .as_array()
-                .is_some_and(|permissions| !permissions.is_empty()),
-            "{method} {path} must keep its required permissions"
-        );
     }
+    super::resource_permissions::validate_public_contract(&public);
 }
 
 #[test]

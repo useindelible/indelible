@@ -7,7 +7,7 @@ use ind_domain::ApiTokenId;
 
 use crate::error::ApiError;
 use crate::extract::ValidatedJson;
-use crate::middleware::RequireVerifiedWebAccess;
+use crate::middleware::{RequirePersonalAccessToken, RequireVerifiedWebAccess};
 use crate::response::{ApiResponse, EmptyResponse};
 use crate::state::AppState;
 pub(crate) use dto::{
@@ -120,8 +120,36 @@ pub async fn revoke_token(
     Ok(EmptyResponse)
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/tokens/current",
+    responses(
+        (status = 200, description = "The API token making this request", body = ApiTokenResponse),
+        (status = 401, description = "Authentication required"),
+        (status = 403, description = "API token required"),
+    ),
+    security(("api_token" = [])),
+    tag = "API Tokens",
+)]
+pub async fn current_token(
+    RequirePersonalAccessToken {
+        principal,
+        token_id,
+    }: RequirePersonalAccessToken,
+    State(state): State<AppState>,
+) -> Result<ApiResponse<ApiTokenResponse>, ApiError> {
+    let token = state
+        .api_token_ops
+        .get_token(principal.user_id, token_id)
+        .await
+        .map_err(ApiError::from)?;
+
+    Ok(ApiResponse::new(ApiTokenResponse::from(token)))
+}
+
 pub fn token_routes() -> Router<AppState> {
     Router::new()
         .route("/api/v1/tokens", get(list_tokens).post(create_token))
+        .route("/api/v1/tokens/current", get(current_token))
         .route("/api/v1/tokens/{token_id}", delete(revoke_token))
 }

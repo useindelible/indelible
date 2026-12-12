@@ -120,6 +120,12 @@ pub trait ApiTokenOperations: Send + Sync {
         user_id: UserId,
         token_id: ApiTokenId,
     ) -> BoxFuture<'_, Result<(), AuthError>>;
+
+    fn get_token(
+        &self,
+        user_id: UserId,
+        token_id: ApiTokenId,
+    ) -> BoxFuture<'_, Result<ApiToken, AuthError>>;
 }
 
 #[derive(Debug, Clone)]
