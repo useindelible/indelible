@@ -216,6 +216,10 @@ export function permissionClass(permission: string): string {
 	return 'other';
 }
 
+export function isExpired(iso: string | null | undefined, now: number = Date.now()): boolean {
+	return !!iso && new Date(iso).getTime() <= now;
+}
+
 export function formatRelative(iso: string | null | undefined): string | null {
 	return relativeTime(iso);
 }

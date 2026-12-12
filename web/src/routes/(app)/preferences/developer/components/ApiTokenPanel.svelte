@@ -6,7 +6,8 @@
 		ResourceAccessLevel,
 		ResourcePermissionKey
 	} from '../developer-model';
-	import { formatDate, formatRelative } from '../developer-model';
+	import { formatDate, formatRelative, isExpired } from '../developer-model';
+	import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
 	import PermissionChip from './PermissionChip.svelte';
 	import TokenIssueDialog from './TokenIssueDialog.svelte';
 	import TokenRevealCard from './TokenRevealCard.svelte';
@@ -67,6 +68,13 @@
 	}: Props = $props();
 
 	let issueOpener: HTMLButtonElement | null = null;
+	let revoking = $state<ApiTokenResponse | null>(null);
+
+	function confirmRevoke() {
+		if (!revoking) return;
+		onRevokeToken(revoking.id);
+		revoking = null;
+	}
 
 	function closeIssue() {
 		onCloseIssue();
@@ -154,20 +162,28 @@
 								<td>
 									<span class="relative-time">
 										{formatDate(token.created_at)}
-										<span class="small">
-											{token.expires_at
-												? $t('prefs_developer_expires_on', {
-														values: { date: formatDate(token.expires_at) }
-													})
-												: $t('prefs_developer_no_expiry')}
-										</span>
+										{#if isExpired(token.expires_at)}
+											<span class="small expired">
+												{$t('prefs_developer_expired_on', {
+													values: { date: formatDate(token.expires_at) }
+												})}
+											</span>
+										{:else}
+											<span class="small">
+												{token.expires_at
+													? $t('prefs_developer_expires_on', {
+															values: { date: formatDate(token.expires_at) }
+														})
+													: $t('prefs_developer_no_expiry')}
+											</span>
+										{/if}
 									</span>
 								</td>
 								<td class="col-actions">
 									<button
 										type="button"
 										class="btn danger compact"
-										onclick={() => onRevokeToken(token.id)}
+										onclick={() => (revoking = token)}
 									>
 										{$t('prefs_developer_revoke')}
 									</button>
@@ -197,6 +213,19 @@
 		/>
 
 		<TokenRevealCard token={revealToken} {copied} onCopy={onCopyToken} onDismiss={onDismissToken} />
+
+		{#if revoking}
+			<ConfirmDialog
+				open
+				title={$t('prefs_developer_revoke_title', { values: { name: revoking.name } })}
+				message={$t('prefs_developer_revoke_body')}
+				confirmLabel={$t('prefs_developer_revoke')}
+				cancelLabel={$t('common_cancel')}
+				variant="destructive"
+				onCancel={() => (revoking = null)}
+				onConfirm={confirmRevoke}
+			/>
+		{/if}
 	</div>
 </section>
 
@@ -390,6 +419,10 @@
 		font-size: 11px;
 		color: var(--text-tertiary);
 		margin-top: 1px;
+	}
+
+	.small.expired {
+		color: var(--destructive);
 	}
 
 	.btn {

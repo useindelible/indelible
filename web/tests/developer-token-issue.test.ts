@@ -200,6 +200,36 @@ describe('developer token issue form', () => {
 		expect(form.getByText('Stays valid until you revoke it.')).toBeTruthy();
 	});
 
+	it('asks before revoking a token and marks an expired one', async () => {
+		tokenApi.loadApiTokens.mockResolvedValue({
+			success: true,
+			data: [token('current', '2999-01-01T00:00:00Z'), token('expired', '2020-01-01T00:00:00Z')]
+		});
+		tokenApi.revokeApiToken.mockResolvedValue({ success: true, data: null });
+		await renderDeveloperPage();
+
+		const expiredRow = (await screen.findByText('Token expired')).closest('tr')!;
+		const currentRow = screen.getByText('Token current').closest('tr')!;
+		expect(within(expiredRow).getByText(/^Expired /)).toBeTruthy();
+		expect(within(currentRow).getByText(/^Expires /)).toBeTruthy();
+
+		await fireEvent.click(within(currentRow).getByRole('button', { name: 'Revoke' }));
+		const dialog = within(screen.getByRole('dialog'));
+		expect(dialog.getByText('Revoke Token current?')).toBeTruthy();
+		expect(tokenApi.revokeApiToken).not.toHaveBeenCalled();
+
+		await fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+		expect(screen.queryByRole('dialog')).toBeNull();
+		expect(tokenApi.revokeApiToken).not.toHaveBeenCalled();
+
+		await fireEvent.click(within(currentRow).getByRole('button', { name: 'Revoke' }));
+		await fireEvent.click(
+			within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke' })
+		);
+		await waitFor(() => expect(tokenApi.revokeApiToken).toHaveBeenCalledWith('current'));
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
 	it('shows only authoritative hero counts and no fabricated activity', async () => {
 		tokenApi.loadApiTokens.mockResolvedValue({
 			success: true,
