@@ -21,7 +21,7 @@ fn location(state: TriageState) -> Location {
     }
 }
 
-fn triage_state(location: Location) -> TriageState {
+pub(super) fn triage_state(location: Location) -> TriageState {
     match location {
         Location::Inbox => TriageState::Inbox,
         Location::Later => TriageState::Later,

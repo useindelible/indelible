@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ind_application::ports::{
-    DocumentContentOperations, DocumentReaderOperations, HighlightOperations, LibraryOperations,
-    SearchOperations, TagOperations,
+    DocumentContentOperations, DocumentReaderOperations, ExtensionSaveOperations,
+    HighlightOperations, LibraryOperations, SearchOperations, TagOperations,
 };
 use ind_domain::{DocumentRef, LibraryEntryWithDocument, UserId};
 use rmcp::handler::server::common::reject_cursor;
@@ -31,6 +31,8 @@ pub struct McpPorts {
     pub search: Arc<dyn SearchOperations>,
     pub reader: Arc<dyn DocumentReaderOperations>,
     pub content: Arc<dyn DocumentContentOperations>,
+    /// Saves that arrive with their content, as the browser extension's do.
+    pub provided_saves: Arc<dyn ExtensionSaveOperations>,
     pub highlights: Arc<dyn HighlightOperations>,
 }
 
@@ -45,6 +47,7 @@ impl McpServer {
         let router = Self::document_tools()
             + Self::content_tools()
             + Self::edit_tools()
+            + Self::save_tools()
             + Self::tag_tools()
             + Self::highlight_tools();
         Self {

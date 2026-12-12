@@ -9,6 +9,7 @@ rust-version.workspace = true
 http = { workspace = true }
 ind-application = { workspace = true }
 ind-domain = { workspace = true }
+ind-html = { workspace = true }
 ind-mcp-types = { workspace = true }
 rmcp = { workspace = true, features = ["server", "macros", "schemars", "transport-streamable-http-server"] }
 tracing = { workspace = true }

@@ -97,6 +97,7 @@ pub async fn extension_reader_save(
                 language: body.language,
                 lead_image_url: body.lead_image_url,
                 item_type,
+                source: ind_domain::ContentSource::Extension,
             },
         )
         .await

@@ -2,6 +2,7 @@ mod content;
 mod documents;
 mod edits;
 mod highlights;
+mod save;
 mod tags;
 
 use ind_mcp_types::MAX_BULK_ITEMS;
