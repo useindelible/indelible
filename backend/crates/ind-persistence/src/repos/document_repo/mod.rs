@@ -8,8 +8,9 @@ use uuid::Uuid;
 
 use ind_application::AppError;
 use ind_application::repos::document::{
-    DocumentRenderedMetadata, DocumentRepository, DocumentYoutubeEnrichment,
+    DocumentMetadataEdit, DocumentRenderedMetadata, DocumentRepository, DocumentYoutubeEnrichment,
 };
+use ind_application::repos::event::MutationSideEffects;
 use ind_domain::{
     Document, DocumentId, DocumentOriginType, DocumentProvenance, NewOriginDocument,
     NewUrlDocument, UserId,
@@ -121,6 +122,17 @@ impl DocumentRepository for PgDocumentRepository {
         lead_image_url: &str,
     ) -> Result<(), AppError> {
         self.set_lead_image_impl(user_id, document_id, lead_image_url)
+            .await
+    }
+
+    async fn edit_metadata(
+        &self,
+        user_id: UserId,
+        document_id: DocumentId,
+        edit: DocumentMetadataEdit,
+        effects: MutationSideEffects,
+    ) -> Result<Document, AppError> {
+        self.edit_metadata_impl(user_id, document_id, edit, effects)
             .await
     }
 

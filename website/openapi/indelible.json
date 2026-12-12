@@ -728,6 +728,27 @@
         ],
         "type": "object"
       },
+      "DocumentMetadataResponse": {
+        "properties": {
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "document_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title"
+        ],
+        "type": "object"
+      },
       "DocumentNoteConflictResponse": {
         "description": "The 409 problem body of a note write whose `base_updated_at` is older than the stored note.",
         "properties": {
@@ -5497,6 +5518,26 @@
         },
         "type": "object"
       },
+      "UpdateDocumentMetadataBody": {
+        "description": "A field that is left out is unchanged. Edited fields are kept as the reader wrote them:\nlater metadata enrichment and reprocessing no longer overwrite them.",
+        "properties": {
+          "author": {
+            "description": "New author, at most 200 characters. `null` or a blank string removes the author.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "New title, 1 to 500 characters.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "UpdateDocumentProgressBody": {
         "description": "`chapter_locator` and `chapter_offset` map onto `ReadingPositionSchema::anchor` / `offset`.",
         "properties": {
@@ -6957,6 +6998,66 @@
         ],
         "x-indelible-permissions": [
           "library:read"
+        ]
+      },
+      "patch": {
+        "operationId": "update_document_metadata",
+        "parameters": [
+          {
+            "description": "Document id with doc_ prefix",
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDocumentMetadataBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentMetadataResponse"
+                }
+              }
+            },
+            "description": "Document updated"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Document not found"
+          },
+          "422": {
+            "description": "Validation error"
+          },
+          "503": {
+            "description": "Document reader service not configured"
+          }
+        },
+        "security": [
+          {
+            "api_token": []
+          }
+        ],
+        "summary": "Edit a document's title or author",
+        "tags": [
+          "Documents"
+        ],
+        "x-indelible-permissions": [
+          "library:write"
         ]
       }
     },
