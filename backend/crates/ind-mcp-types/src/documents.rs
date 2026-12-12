@@ -161,3 +161,33 @@ pub struct EditDocumentsInput {
     /// One entry per document to change, at most 50.
     pub documents: Vec<DocumentEdit>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SaveDocumentInput {
+    /// The document's address, a full http or https URL. It identifies the
+    /// document: saving a URL that is already in the library returns the
+    /// existing document.
+    pub url: String,
+    pub title: Option<String>,
+    pub author: Option<String>,
+    /// The document's content as HTML. When content is given it is stored as
+    /// the readable text and the URL is not fetched.
+    pub html: Option<String>,
+    /// The document's content as Markdown, in place of `html`.
+    pub markdown: Option<String>,
+    /// Tags to add to the document, at most 20.
+    pub tags: Option<Vec<String>>,
+    /// Where to put the document. Left out, a new document lands in the inbox
+    /// and one that was already saved stays where it is.
+    pub location: Option<Location>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SaveDocumentOutput {
+    /// Document id (`doc_...`).
+    pub document_id: String,
+    /// The caller's library entry for the document (`lib_...`).
+    pub library_id: String,
+    /// False when the URL was already in the library.
+    pub created: bool,
+}

@@ -11,7 +11,8 @@ pub use bulk::{BulkResult, ItemResult, ItemStatus, MAX_BULK_ITEMS};
 pub use documents::{
     ContentFormat, DocumentContent, DocumentEdit, DocumentSummary, EditDocumentsInput,
     GetDocumentInput, GetDocumentOutput, ListDocumentsInput, ListDocumentsOutput, Location,
-    MoveDocumentsInput, SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult,
+    MoveDocumentsInput, SaveDocumentInput, SaveDocumentOutput, SearchDocumentsInput,
+    SearchDocumentsOutput, SearchMode, SearchResult,
 };
 pub use highlights::{
     DeleteHighlightInput, DeleteHighlightOutput, GetDocumentHighlightsInput,
@@ -35,6 +36,7 @@ pub mod tool {
     pub const MOVE_DOCUMENTS: &str = "move_documents";
     pub const REMOVE_TAGS_FROM_DOCUMENT: &str = "remove_tags_from_document";
     pub const REMOVE_TAGS_FROM_HIGHLIGHT: &str = "remove_tags_from_highlight";
+    pub const SAVE_DOCUMENT: &str = "save_document";
     pub const SEARCH_DOCUMENTS: &str = "search_documents";
     pub const SET_HIGHLIGHT_NOTE: &str = "set_highlight_note";
 
@@ -56,6 +58,7 @@ pub mod tool {
         MOVE_DOCUMENTS,
         REMOVE_TAGS_FROM_DOCUMENT,
         REMOVE_TAGS_FROM_HIGHLIGHT,
+        SAVE_DOCUMENT,
         SET_HIGHLIGHT_NOTE,
     ];
 }
