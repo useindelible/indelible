@@ -276,6 +276,14 @@ impl<R: ApiTokenRepository> ApiTokenOperations for ApiTokenOperationsService<R> 
     ) -> BoxFuture<'_, Result<(), AuthError>> {
         Box::pin(self.0.revoke_api_token(user_id, token_id))
     }
+
+    fn get_token(
+        &self,
+        user_id: UserId,
+        token_id: ApiTokenId,
+    ) -> BoxFuture<'_, Result<ApiToken, AuthError>> {
+        Box::pin(self.0.get_api_token(user_id, token_id))
+    }
 }
 
 impl ExtensionAuthOperations for ExtensionAuthOperationsService {

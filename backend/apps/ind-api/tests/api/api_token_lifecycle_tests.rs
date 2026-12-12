@@ -112,3 +112,52 @@ async fn last_use_is_recorded_at_most_once_per_staleness_window() {
         .expect("a stale timestamp is refreshed");
     assert!(refreshed >= first, "{refreshed} should not precede {first}");
 }
+
+#[tokio::test]
+async fn any_api_token_can_inspect_itself_and_nothing_else_can() {
+    let app = spawn_app().await;
+    let session = app.create_web_session().await;
+    let created = json_response(
+        app.authed_client(&session)
+            .post_json(
+                "/api/v1/tokens",
+                &json!({"name": "feeds only", "permissions": ["feeds:read"]}),
+            )
+            .await,
+        StatusCode::CREATED,
+    )
+    .await;
+    let token = TestPersonalAccessToken::new(created["raw_token"].as_str().unwrap());
+
+    let current = json_response(
+        app.authed_client(&token)
+            .get("/api/v1/tokens/current")
+            .await,
+        StatusCode::OK,
+    )
+    .await;
+    assert_eq!(current["id"], created["id"]);
+    assert_eq!(current["name"], "feeds only");
+    assert_eq!(current["permissions"], json!(["feeds:read"]));
+    assert!(current.get("raw_token").is_none());
+
+    let with_session = app
+        .authed_client(&session)
+        .get("/api/v1/tokens/current")
+        .await;
+    assert_eq!(with_session.status(), StatusCode::FORBIDDEN);
+
+    let revoke = app
+        .authed_client(&session)
+        .delete(&format!(
+            "/api/v1/tokens/{}",
+            created["id"].as_str().unwrap()
+        ))
+        .await;
+    assert_eq!(revoke.status(), StatusCode::NO_CONTENT);
+    let after_revoke = app
+        .authed_client(&token)
+        .get("/api/v1/tokens/current")
+        .await;
+    assert_eq!(after_revoke.status(), StatusCode::UNAUTHORIZED);
+}
