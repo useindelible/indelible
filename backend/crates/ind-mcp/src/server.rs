@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ind_application::ports::{
-    DocumentReaderOperations, HighlightOperations, LibraryOperations, SearchOperations,
-    TagOperations,
+    DocumentContentOperations, DocumentReaderOperations, HighlightOperations, LibraryOperations,
+    SearchOperations, TagOperations,
 };
 use ind_domain::{DocumentRef, LibraryEntryWithDocument, UserId};
 use rmcp::handler::server::common::reject_cursor;
@@ -30,6 +30,7 @@ pub struct McpPorts {
     pub tags: Arc<dyn TagOperations>,
     pub search: Arc<dyn SearchOperations>,
     pub reader: Arc<dyn DocumentReaderOperations>,
+    pub content: Arc<dyn DocumentContentOperations>,
     pub highlights: Arc<dyn HighlightOperations>,
 }
 
@@ -41,7 +42,10 @@ pub struct McpServer {
 
 impl McpServer {
     pub fn new(ports: McpPorts) -> Self {
-        let router = Self::document_tools() + Self::tag_tools() + Self::highlight_tools();
+        let router = Self::document_tools()
+            + Self::content_tools()
+            + Self::tag_tools()
+            + Self::highlight_tools();
         Self {
             ports,
             router: Arc::new(router),

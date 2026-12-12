@@ -21,6 +21,7 @@ use crate::{
 
 mod article_toc;
 mod collections;
+mod document_content;
 mod document_reader;
 mod entities;
 mod extension;
@@ -36,6 +37,7 @@ mod tags;
 
 pub use article_toc::*;
 pub use collections::*;
+pub use document_content::*;
 pub use document_reader::*;
 pub use entities::*;
 pub use extension::*;

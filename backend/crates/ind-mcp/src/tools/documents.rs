@@ -29,7 +29,7 @@ fn triage_state(location: Location) -> TriageState {
     }
 }
 
-fn summary(saved: LibraryEntryWithDocument) -> DocumentSummary {
+pub(super) fn summary(saved: LibraryEntryWithDocument) -> DocumentSummary {
     let LibraryEntryWithDocument {
         entry,
         document,

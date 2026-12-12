@@ -9,8 +9,9 @@ mod tags;
 
 pub use bulk::{BulkResult, ItemResult, ItemStatus, MAX_BULK_ITEMS};
 pub use documents::{
-    DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location, MoveDocumentsInput,
-    SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult,
+    ContentFormat, DocumentContent, DocumentSummary, GetDocumentInput, GetDocumentOutput,
+    ListDocumentsInput, ListDocumentsOutput, Location, MoveDocumentsInput, SearchDocumentsInput,
+    SearchDocumentsOutput, SearchMode, SearchResult,
 };
 pub use highlights::{
     DeleteHighlightInput, DeleteHighlightOutput, GetDocumentHighlightsInput,
@@ -26,6 +27,7 @@ pub mod tool {
     pub const ADD_TAGS_TO_DOCUMENT: &str = "add_tags_to_document";
     pub const ADD_TAGS_TO_HIGHLIGHT: &str = "add_tags_to_highlight";
     pub const DELETE_HIGHLIGHT: &str = "delete_highlight";
+    pub const GET_DOCUMENT: &str = "get_document";
     pub const GET_DOCUMENT_HIGHLIGHTS: &str = "get_document_highlights";
     pub const LIST_DOCUMENTS: &str = "list_documents";
     pub const LIST_TAGS: &str = "list_tags";
@@ -37,6 +39,7 @@ pub mod tool {
 
     /// Tools a key with `library:read` can run.
     pub const READ: &[&str] = &[
+        GET_DOCUMENT,
         GET_DOCUMENT_HIGHLIGHTS,
         LIST_DOCUMENTS,
         LIST_TAGS,
