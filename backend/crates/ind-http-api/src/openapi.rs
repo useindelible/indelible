@@ -1,7 +1,10 @@
 use utoipa::OpenApi;
 
+mod document;
+mod postprocess;
 mod ui;
 
+pub use document::{openapi_document, public_api_document};
 use ui::SecurityAddon;
 pub use ui::{scalar_ui, swagger_ui};
 
