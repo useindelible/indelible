@@ -12,6 +12,7 @@ path = "src/main.rs"
 [dependencies]
 mimalloc = { workspace = true }
 ind-http-api = { workspace = true }
+ind-mcp = { workspace = true }
 ind-config = { workspace = true }
 ind-persistence = { workspace = true }
 ind-auth = { workspace = true }
@@ -46,6 +47,7 @@ base64 = { workspace = true }
 bytes = { workspace = true }
 
 [dev-dependencies]
+ind-mcp-types = { workspace = true }
 ind-test-support = { workspace = true }
 ind-worker = { workspace = true, features = ["test-helpers"] }
 serde_json = { workspace = true }

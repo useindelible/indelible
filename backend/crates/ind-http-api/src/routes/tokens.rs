@@ -135,6 +135,7 @@ pub async fn current_token(
     RequirePersonalAccessToken {
         principal,
         token_id,
+        ..
     }: RequirePersonalAccessToken,
     State(state): State<AppState>,
 ) -> Result<ApiResponse<ApiTokenResponse>, ApiError> {

@@ -1,12 +1,12 @@
 use futures::future::BoxFuture;
 use ind_domain::{
-    ArchivalSettings, ArchiveAssetKind, CollectionId, DocumentId, DocumentNote, EntityDetail,
-    EntityId, EntitySummary, EntityType, FeedSearchSurface, FeedSource, FeedSubscription,
-    FeedSubscriptionId, FilterNode, Highlight, HighlightId, HighlightLocator, HighlightNote,
-    HighlightSourceLocator, HomeWidgetKind, LibraryEntryId, LibraryEntryWithDocument,
-    NotificationPreferences, PreferencesSettings, RecentSearch, RecentSearchId, SearchPage,
-    SearchRateLimitStatus, SearchSuggestion, SmartList, SmartListId, Tag, TagId, Theme,
-    TriageState, UserId,
+    ArchivalSettings, ArchiveAssetKind, CollectionId, DocumentId, DocumentNote, DocumentRef,
+    EntityDetail, EntityId, EntitySummary, EntityType, FeedSearchSurface, FeedSource,
+    FeedSubscription, FeedSubscriptionId, FilterNode, Highlight, HighlightId, HighlightLocator,
+    HighlightNote, HighlightSourceLocator, HomeWidgetKind, LibraryEntryId,
+    LibraryEntryWithDocument, NotificationPreferences, PreferencesSettings, RecentSearch,
+    RecentSearchId, SearchPage, SearchRateLimitStatus, SearchSuggestion, SmartList, SmartListId,
+    Tag, TagId, Theme, TriageState, UserId,
 };
 
 use crate::handlers::extension_save::{
