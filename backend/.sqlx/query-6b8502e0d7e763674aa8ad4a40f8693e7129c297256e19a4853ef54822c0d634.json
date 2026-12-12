@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO library_entry_tags (user_id, library_entry_id, tag_id, source, added_at) SELECT $1, $2, t.id, 'manual', now() FROM tags t WHERE t.id = ANY($3) AND t.user_id = $1 ON CONFLICT (library_entry_id, tag_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6b8502e0d7e763674aa8ad4a40f8693e7129c297256e19a4853ef54822c0d634"
+}

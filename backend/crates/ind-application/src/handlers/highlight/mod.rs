@@ -12,11 +12,12 @@ use ind_domain::{DomainError, Highlight, HighlightId, HighlightNote, Tag, UserId
 
 use crate::AppError;
 use crate::event_intents::{highlight_deleted, highlight_noted, highlight_updated};
+use crate::handlers::tag::tag_ids_for_change;
 use crate::ports::HighlightOperations;
 use crate::repos::event::MutationSideEffects;
 use crate::repos::highlight::HighlightRepository;
 use crate::repos::lifecycle_outbox::search_reindex_document_outbox;
-use crate::repos::tag::TagRepository;
+use crate::repos::tag::{TagChange, TagRepository};
 
 use validation::validate_color;
 
@@ -160,7 +161,7 @@ impl HighlightService {
         highlight_id: HighlightId,
         tag_names: Vec<String>,
     ) -> Result<Vec<Tag>, AppError> {
-        self.require_highlight(user_id, highlight_id).await?;
+        let highlight = self.require_highlight(user_id, highlight_id).await?;
 
         let mut tag_ids = Vec::with_capacity(tag_names.len());
         for name in &tag_names {
@@ -168,11 +169,37 @@ impl HighlightService {
             tag_ids.push(tag.id);
         }
 
+        let effects = MutationSideEffects::with_event(highlight_updated(
+            user_id,
+            highlight.document_id,
+            highlight_id,
+        ));
         self.tag_repo
-            .replace_for_highlight(user_id, highlight_id, &tag_ids, MutationSideEffects::none())
+            .replace_for_highlight(user_id, highlight_id, &tag_ids, effects)
             .await?;
 
         self.highlight_repo.list_tags(highlight_id, user_id).await
+    }
+
+    pub async fn change_highlight_tags(
+        &self,
+        user_id: UserId,
+        highlight_id: HighlightId,
+        tag_names: Vec<String>,
+        change: TagChange,
+    ) -> Result<Vec<Tag>, AppError> {
+        let highlight = self.require_highlight(user_id, highlight_id).await?;
+        let tag_ids =
+            tag_ids_for_change(self.tag_repo.as_ref(), user_id, &tag_names, change).await?;
+
+        let effects = MutationSideEffects::with_event(highlight_updated(
+            user_id,
+            highlight.document_id,
+            highlight_id,
+        ));
+        self.tag_repo
+            .change_highlight_tags(user_id, highlight_id, &tag_ids, change, effects)
+            .await
     }
 
     async fn require_highlight(
@@ -250,5 +277,15 @@ impl HighlightOperations for HighlightService {
         tag_names: Vec<String>,
     ) -> BoxFuture<'_, Result<Vec<Tag>, AppError>> {
         Box::pin(self.set_highlight_tags(user_id, highlight_id, tag_names))
+    }
+
+    fn change_highlight_tags(
+        &self,
+        user_id: UserId,
+        highlight_id: HighlightId,
+        tag_names: Vec<String>,
+        change: TagChange,
+    ) -> BoxFuture<'_, Result<Vec<Tag>, AppError>> {
+        Box::pin(self.change_highlight_tags(user_id, highlight_id, tag_names, change))
     }
 }

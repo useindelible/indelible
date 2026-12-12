@@ -16,6 +16,13 @@ pub struct TaggedHighlight {
     pub note: Option<String>,
 }
 
+/// A change to the tags on one target that leaves its other tags alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TagChange {
+    Add,
+    Remove,
+}
+
 #[async_trait::async_trait]
 pub trait TagRepository: Send + Sync {
     async fn find_by_id(&self, id: TagId) -> Result<Option<Tag>, AppError>;
@@ -36,6 +43,27 @@ pub trait TagRepository: Send + Sync {
         tag_ids: &[TagId],
         effects: MutationSideEffects,
     ) -> Result<(), AppError>;
+
+    /// Applies `change` and returns the tags the highlight ends up with. `effects` are
+    /// committed only when the membership actually changed, so a repeated call emits nothing.
+    async fn change_highlight_tags(
+        &self,
+        user_id: UserId,
+        highlight_id: HighlightId,
+        tag_ids: &[TagId],
+        change: TagChange,
+        effects: MutationSideEffects,
+    ) -> Result<Vec<Tag>, AppError>;
+
+    /// Applies `change` and returns the tags the entry ends up with. A `library_entry.tagged`
+    /// event carrying that resulting set is committed with it when the membership changed.
+    async fn change_library_entry_tags(
+        &self,
+        user_id: UserId,
+        library_entry_id: LibraryEntryId,
+        tag_ids: &[TagId],
+        change: TagChange,
+    ) -> Result<Vec<Tag>, AppError>;
 
     async fn list_by_library_entry(
         &self,

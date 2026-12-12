@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM highlight_tags WHERE highlight_id = $1 AND tag_id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "77b24dd8ccb6d6ce052d775deacd964ada3195db4c20c0e5c2c194f2e55d3109"
+}

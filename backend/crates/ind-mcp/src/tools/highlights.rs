@@ -29,7 +29,7 @@ pub(crate) fn summary(item: HighlightWithNote) -> HighlightSummary {
     }
 }
 
-fn highlight_id(value: &str) -> Result<HighlightId, ToolError> {
+pub(super) fn highlight_id(value: &str) -> Result<HighlightId, ToolError> {
     value
         .parse()
         .map_err(|_| ToolError::new("expected a highlight id (hlt_...)"))

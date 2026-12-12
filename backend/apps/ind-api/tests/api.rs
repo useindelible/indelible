@@ -38,6 +38,7 @@ mod api {
     mod library_route_permission_tests;
     mod mark_unread_tests;
     mod mcp_support;
+    mod mcp_tag_tests;
     mod mcp_tests;
     mod mcp_write_tests;
     mod media_journey_tests;
