@@ -2,6 +2,7 @@ mod content;
 mod documents;
 mod edits;
 mod highlight_lists;
+mod highlight_writes;
 mod highlights;
 mod save;
 mod tags;

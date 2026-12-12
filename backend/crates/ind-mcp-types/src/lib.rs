@@ -15,9 +15,11 @@ pub use documents::{
     SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult,
 };
 pub use highlights::{
+    CreateHighlightOutput, CreateHighlightsInput, CreateHighlightsOutput, CreatedHighlight,
     DeleteHighlightInput, DeleteHighlightOutput, GetDocumentHighlightsInput,
-    GetDocumentHighlightsOutput, HighlightSummary, ListHighlightsInput, ListHighlightsOutput,
-    SearchHighlightsInput, SetHighlightNoteInput, SetHighlightNoteOutput,
+    GetDocumentHighlightsOutput, HighlightColor, HighlightDraft, HighlightSummary,
+    ListHighlightsInput, ListHighlightsOutput, SearchHighlightsInput, SetHighlightNoteInput,
+    SetHighlightNoteOutput, UpdateHighlightInput, UpdateHighlightOutput,
 };
 pub use tags::{
     DocumentTagsInput, DocumentTagsOutput, HighlightTagsInput, HighlightTagsOutput, ListTagsInput,
@@ -28,6 +30,8 @@ pub use tags::{
 pub mod tool {
     pub const ADD_TAGS_TO_DOCUMENT: &str = "add_tags_to_document";
     pub const ADD_TAGS_TO_HIGHLIGHT: &str = "add_tags_to_highlight";
+    pub const CREATE_HIGHLIGHT: &str = "create_highlight";
+    pub const CREATE_HIGHLIGHTS: &str = "create_highlights";
     pub const DELETE_HIGHLIGHT: &str = "delete_highlight";
     pub const EDIT_DOCUMENTS: &str = "edit_documents";
     pub const GET_DOCUMENT: &str = "get_document";
@@ -42,6 +46,7 @@ pub mod tool {
     pub const SEARCH_DOCUMENTS: &str = "search_documents";
     pub const SEARCH_HIGHLIGHTS: &str = "search_highlights";
     pub const SET_HIGHLIGHT_NOTE: &str = "set_highlight_note";
+    pub const UPDATE_HIGHLIGHT: &str = "update_highlight";
 
     /// Tools a key with `library:read` can run.
     pub const READ: &[&str] = &[
@@ -58,6 +63,8 @@ pub mod tool {
     pub const WRITE: &[&str] = &[
         ADD_TAGS_TO_DOCUMENT,
         ADD_TAGS_TO_HIGHLIGHT,
+        CREATE_HIGHLIGHT,
+        CREATE_HIGHLIGHTS,
         DELETE_HIGHLIGHT,
         EDIT_DOCUMENTS,
         MOVE_DOCUMENTS,
@@ -65,5 +72,6 @@ pub mod tool {
         REMOVE_TAGS_FROM_HIGHLIGHT,
         SAVE_DOCUMENT,
         SET_HIGHLIGHT_NOTE,
+        UPDATE_HIGHLIGHT,
     ];
 }

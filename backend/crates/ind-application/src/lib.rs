@@ -33,7 +33,7 @@ pub use error::AppError;
 pub use handlers::collection::{
     CollectionService, CollectionWithCount, CreateCollectionInput, UpdateCollectionInput,
 };
-pub use handlers::document_content::DocumentContentService;
+pub use handlers::document_content::{DocumentContentService, comparable as comparable_text};
 pub use handlers::document_reader::DocumentReaderService;
 pub use handlers::entity::{EntityOperationsService, EntityService, UpdateEntityInput};
 pub use handlers::extension_save::ExtensionSaveService;

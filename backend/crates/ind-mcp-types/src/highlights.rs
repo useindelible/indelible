@@ -101,3 +101,90 @@ pub struct ListHighlightsOutput {
     /// Present when more highlights follow.
     pub next_cursor: Option<String>,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HighlightColor {
+    Yellow,
+    Blue,
+    Green,
+    Pink,
+    Purple,
+}
+
+/// A passage to highlight, named by quoting it.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct HighlightDraft {
+    /// Document id (`doc_...`) or library id (`lib_...`).
+    pub document: String,
+    /// The passage, quoted as it reads in the document. It has to occur
+    /// exactly once there: quote more of the surrounding text if it repeats.
+    pub quote: String,
+    /// A note to put on the highlight.
+    pub note: Option<String>,
+    /// Defaults to yellow.
+    pub color: Option<HighlightColor>,
+    /// Tags to add to the highlight, at most 20.
+    pub tags: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct CreateHighlightOutput {
+    pub highlight_id: String,
+    /// Document id (`doc_...`) the highlight was made on.
+    pub document_id: String,
+    /// False when the document already had a highlight of this passage; the
+    /// note and tags given are applied to it all the same.
+    pub created: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct CreateHighlightsInput {
+    /// The passages to highlight, at most 50. They may be on different
+    /// documents.
+    pub highlights: Vec<HighlightDraft>,
+}
+
+/// What happened to one passage of a `create_highlights` call.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct CreatedHighlight {
+    /// Position of the passage in the request, counted from 0.
+    pub index: usize,
+    pub status: crate::ItemStatus,
+    /// Why the passage was not highlighted.
+    pub message: Option<String>,
+    pub highlight_id: Option<String>,
+    /// False when the document already had a highlight of this passage.
+    pub created: Option<bool>,
+}
+
+/// Passages are highlighted one by one, so some can succeed while others
+/// fail; repeating the call is safe.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct CreateHighlightsOutput {
+    /// One entry per passage, in the order given.
+    pub results: Vec<CreatedHighlight>,
+    pub succeeded: usize,
+    pub failed: usize,
+}
+
+/// Fields left out are untouched. The highlighted passage itself cannot be
+/// changed: delete the highlight and make a new one.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct UpdateHighlightInput {
+    /// Highlight id (`hlt_...`).
+    pub highlight: String,
+    /// The note to keep on the highlight. An empty string removes the note.
+    pub note: Option<String>,
+    pub color: Option<HighlightColor>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct UpdateHighlightOutput {
+    pub highlight_id: String,
+    /// The note this call left on the highlight; absent when the note was
+    /// removed or not part of the call.
+    pub note: Option<String>,
+    /// The color this call set; absent when color was not part of the call.
+    pub color: Option<HighlightColor>,
+}
