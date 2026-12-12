@@ -4,13 +4,14 @@ use sqlx::PgPool;
 
 use ind_application::AppError;
 use ind_application::repos::event::MutationSideEffects;
-use ind_application::repos::tag::{TagRepository, TaggedHighlight};
+use ind_application::repos::tag::{TagChange, TagRepository, TaggedHighlight};
 use ind_application::repos::{Cursor, Page};
 use ind_domain::{
     HighlightId, LibraryEntryId, LibraryEntryWithDocument, Tag, TagAlias, TagId, TagSource, UserId,
 };
 
 mod base;
+mod changes;
 mod library_relations;
 mod listing;
 mod merge;
@@ -70,6 +71,29 @@ impl TagRepository for PgTagRepository {
         effects: MutationSideEffects,
     ) -> Result<(), AppError> {
         PgTagRepository::replace_for_highlight_impl(self, user_id, highlight_id, tag_ids, effects)
+            .await
+    }
+
+    async fn change_highlight_tags(
+        &self,
+        user_id: UserId,
+        highlight_id: HighlightId,
+        tag_ids: &[TagId],
+        change: TagChange,
+        effects: MutationSideEffects,
+    ) -> Result<Vec<Tag>, AppError> {
+        self.change_highlight_tags_impl(user_id, highlight_id, tag_ids, change, effects)
+            .await
+    }
+
+    async fn change_library_entry_tags(
+        &self,
+        user_id: UserId,
+        library_entry_id: LibraryEntryId,
+        tag_ids: &[TagId],
+        change: TagChange,
+    ) -> Result<Vec<Tag>, AppError> {
+        self.change_library_entry_tags_impl(user_id, library_entry_id, tag_ids, change)
             .await
     }
 

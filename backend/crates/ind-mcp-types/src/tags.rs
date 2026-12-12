@@ -25,3 +25,38 @@ pub struct ListTagsOutput {
     /// Present when more tags follow.
     pub next_cursor: Option<String>,
 }
+
+/// Input of both `add_tags_to_document` and `remove_tags_from_document`.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct DocumentTagsInput {
+    /// Document id (`doc_...`) or library id (`lib_...`).
+    pub document: String,
+    /// Tag names, 1 to 20. Case and surrounding spaces are ignored.
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct DocumentTagsOutput {
+    /// Document id (`doc_...`).
+    pub document_id: String,
+    /// The caller's library entry for the document (`lib_...`).
+    pub library_id: String,
+    /// Every tag now on the document.
+    pub tags: Vec<String>,
+}
+
+/// Input of both `add_tags_to_highlight` and `remove_tags_from_highlight`.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct HighlightTagsInput {
+    /// Highlight id (`hlt_...`).
+    pub highlight: String,
+    /// Tag names, 1 to 20. Case and surrounding spaces are ignored.
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct HighlightTagsOutput {
+    pub highlight_id: String,
+    /// Every tag now on the highlight.
+    pub tags: Vec<String>,
+}
