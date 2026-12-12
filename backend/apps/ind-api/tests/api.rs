@@ -7,6 +7,7 @@ mod api {
     mod ai_action_journey_tests;
     mod ai_asset_route_permission_tests;
     mod api_credential_boundary_tests;
+    mod api_docs_tests;
     mod api_permission_enforcement_tests;
     mod api_token_issuance_tests;
     mod article_toc_journey_tests;

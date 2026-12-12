@@ -6,7 +6,7 @@ mod ui;
 
 pub use document::{openapi_document, public_api_document};
 use ui::SecurityAddon;
-pub use ui::{scalar_ui, swagger_ui};
+pub use ui::{API_DOCS_SPEC_PATH, API_DOCS_UI_PATH, swagger_ui};
 
 #[derive(OpenApi)]
 #[openapi(

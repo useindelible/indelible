@@ -1,19 +1,19 @@
 use std::time::Duration;
 
 use axum::Router;
+use axum::response::Redirect;
 use axum::routing::get;
 use http::Method;
 use http::header::{self, HeaderName, HeaderValue};
 use ind_http_api::middleware::ip_extract::TrustedProxies;
 use ind_http_api::middleware::rate_limit::{RateLimitConfig, RateLimiters};
 use ind_http_api::{
-    AppState, account_routes, archive_routes, asset_proxy_routes, auth_routes, collection_routes,
-    document_routes, email_alias_routes, email_sender_routes, entity_routes, epub_routes,
-    event_routes, export_routes, extension_routes, feed_delivery_routes, feed_routes,
+    API_DOCS_UI_PATH, AppState, account_routes, archive_routes, asset_proxy_routes, auth_routes,
+    collection_routes, document_routes, email_alias_routes, email_sender_routes, entity_routes,
+    epub_routes, event_routes, export_routes, extension_routes, feed_delivery_routes, feed_routes,
     highlight_routes, home_routes, import_routes, integration_routes, library_routes, mila_routes,
-    onboarding_routes, rate_limited_auth_routes, scalar_ui, search_routes, server_routes,
-    settings_routes, smart_list_routes, swagger_ui, tag_routes, token_routes, tts_routes,
-    webhook_routes,
+    onboarding_routes, rate_limited_auth_routes, search_routes, server_routes, settings_routes,
+    smart_list_routes, swagger_ui, tag_routes, token_routes, tts_routes, webhook_routes,
 };
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::set_header::SetResponseHeaderLayer;
@@ -74,19 +74,18 @@ pub fn build(
         state.clone(),
         ind_http_api::csrf_middleware,
     ));
-    // Security headers are applied here, before the dev-only API-docs merge, so
-    // the restrictive `default-src 'none'` CSP does not break Swagger/Scalar in
-    // development (Axum `layer` only wraps routes added before the call).
-    let mut app = apply_security_headers(app).with_state(state);
+    // Each surface carries the CSP it needs, so the API headers are applied
+    // before the reference page and the web app are added (Axum `layer` only
+    // wraps routes added before the call).
+    let mut app = apply_security_headers(app, API_CSP).with_state(state);
 
-    if !config.is_production() {
-        app = app.merge(swagger_ui());
-        app = app.merge(scalar_ui());
+    if config.server.api_docs_enabled {
+        app = app.merge(api_docs_routes());
     }
 
     // Mounted last so every API route wins the match, and after the security
-    // headers for the same reason the API docs are: `default-src 'none'` would
-    // stop the SPA loading its own bundle.
+    // headers because `default-src 'none'` would stop the SPA loading its own
+    // bundle.
     if let Some(web_ui) = crate::web_ui::spa_service(std::path::Path::new(&config.server.web_root))
     {
         tracing::info!(web_root = %config.server.web_root, "serving web app");
@@ -134,16 +133,42 @@ fn is_browser_extension_origin(origin: &HeaderValue) -> bool {
     })
 }
 
-/// Baseline security response headers for every API route.
+/// API responses are JSON or access-controlled asset streams, so the document
+/// context never needs to load its own scripts or styles.
+const API_CSP: &str =
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+/// The reference page runs its own bundled script and stylesheet and calls the
+/// API on this origin. Swagger UI sets inline styles, hence `'unsafe-inline'`
+/// for styles only.
+const API_DOCS_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+fn api_docs_routes() -> Router {
+    match swagger_ui() {
+        Ok(ui) => {
+            let docs = Router::new()
+                .route(
+                    "/api-docs",
+                    get(|| async { Redirect::temporary(API_DOCS_UI_PATH) }),
+                )
+                .merge(ui);
+            apply_security_headers(docs, API_DOCS_CSP)
+        }
+        Err(error) => {
+            tracing::error!(%error, "API reference not served: the OpenAPI document failed to serialize");
+            Router::new()
+        }
+    }
+}
+
+/// Baseline security response headers.
 ///
-/// CSP is API-appropriate (`default-src 'none'`): responses are JSON or
-/// access-controlled asset streams, so the document context never needs to load
-/// its own scripts/styles. `frame-ancestors 'none'` (plus `X-Frame-Options`)
+/// `frame-ancestors 'none'` (plus `X-Frame-Options`)
 /// closes clickjacking; `Cache-Control: private, no-store` keeps authenticated
 /// bodies out of shared caches. HSTS omits `preload` deliberately so self-hosters
 /// on shared parent domains are not forced into the preload list — the hosted
 /// edge can add it.
-fn security_header_pairs() -> [(HeaderName, HeaderValue); 7] {
+fn security_header_pairs(csp: &'static str) -> [(HeaderName, HeaderValue); 7] {
     [
         (
             header::STRICT_TRANSPORT_SECURITY,
@@ -151,9 +176,7 @@ fn security_header_pairs() -> [(HeaderName, HeaderValue); 7] {
         ),
         (
             header::CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static(
-                "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-            ),
+            HeaderValue::from_static(csp),
         ),
         (header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY")),
         (
@@ -180,12 +203,12 @@ fn security_header_pairs() -> [(HeaderName, HeaderValue); 7] {
 /// Attach the baseline security headers with `if_not_present` semantics so routes
 /// that set a stricter value themselves (the asset proxy's `Cache-Control` and
 /// `Content-Disposition`) are never clobbered.
-fn apply_security_headers<S>(router: Router<S>) -> Router<S>
+fn apply_security_headers<S>(router: Router<S>, csp: &'static str) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
     let mut router = router;
-    for (name, value) in security_header_pairs() {
+    for (name, value) in security_header_pairs(csp) {
         router = router.layer(SetResponseHeaderLayer::if_not_present(name, value));
     }
     router
