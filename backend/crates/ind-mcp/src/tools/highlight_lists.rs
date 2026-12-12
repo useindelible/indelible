@@ -1,4 +1,3 @@
-use chrono::{DateTime, Utc};
 use ind_application::{HighlightFilter, LibraryHighlightItem};
 use ind_domain::UserId;
 use ind_mcp_types::{
@@ -8,7 +7,7 @@ use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::{tool, tool_router};
 
 use super::highlights::summary;
-use super::page_size;
+use super::{page_size, timestamp};
 use crate::access::ReadAccess;
 use crate::errors::ToolError;
 use crate::server::McpServer;
@@ -18,14 +17,6 @@ fn library_summary(item: LibraryHighlightItem) -> HighlightSummary {
         document_title: Some(item.document_title),
         ..summary(item.highlight)
     }
-}
-
-fn timestamp(field: &str, value: &str) -> Result<DateTime<Utc>, ToolError> {
-    value.trim().parse().map_err(|_| {
-        ToolError::new(format!(
-            "{field} must be an RFC 3339 time such as 2026-01-31T09:00:00Z"
-        ))
-    })
 }
 
 impl McpServer {
