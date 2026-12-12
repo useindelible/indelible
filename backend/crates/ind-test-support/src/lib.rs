@@ -2,6 +2,7 @@ pub mod db;
 pub mod epub;
 pub mod epub_format;
 pub mod factories;
+mod mcp;
 pub mod mock_renderer;
 pub mod test_app;
 pub mod worker_harness;

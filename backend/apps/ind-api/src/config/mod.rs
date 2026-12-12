@@ -33,7 +33,7 @@ impl ServerConfig {
     /// validation in `validate()` rejects any startup that still uses those placeholder values.
     ///
     /// The following environment variables are recognised:
-    ///   IND_ENV, IND_HOST, IND_PORT, IND_BASE_URL, API_DOCS_ENABLED, DATABASE_URL, CSRF_SECRET,
+    ///   IND_ENV, IND_HOST, IND_PORT, IND_BASE_URL, API_DOCS_ENABLED, MCP_ENABLED, DATABASE_URL, CSRF_SECRET,
     ///   COOKIE_DOMAIN, CORS_ORIGINS (comma-separated), JWT_SECRET, FRONTEND_URL,
     ///   EXTENSION_REDIRECT_URIS (comma-separated),
     ///   RUST_LOG, GOOGLE_CLIENT_ID/SECRET, APPLE_CLIENT_ID/TEAM_ID/KEY_ID,
@@ -90,6 +90,7 @@ impl ServerConfig {
             )?
             .set_default("server.web_root", "./web")?
             .set_default("server.api_docs_enabled", true)?
+            .set_default("server.mcp_enabled", false)?
             .set_default("log_level", "info")?
             .set_default("rate_limit.login.requests", 5_i64)?
             .set_default("rate_limit.login.window_secs", 30_i64)?
@@ -180,6 +181,7 @@ impl ServerConfig {
                 "server.api_docs_enabled",
                 parse_bool(env, "API_DOCS_ENABLED"),
             )?
+            .set_override_option("server.mcp_enabled", parse_bool(env, "MCP_ENABLED"))?
             .set_override_option("database_url", env.get("DATABASE_URL"))?
             .set_override_option("auth.csrf_secret", env.get("CSRF_SECRET"))?
             .set_override_option("auth.jwt_secret", env.get("JWT_SECRET"))?

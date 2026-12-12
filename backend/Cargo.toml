@@ -15,6 +15,8 @@ members = [
     "crates/ind-ingest",
     "crates/ind-integrations",
     "crates/ind-http-api",
+    "crates/ind-mcp-types",
+    "crates/ind-mcp",
     "crates/ind-observability",
     "crates/ind-test-support",
 ]
@@ -55,6 +57,8 @@ ind-egress = { path = "crates/ind-egress" }
 ind-ingest = { path = "crates/ind-ingest" }
 ind-integrations = { path = "crates/ind-integrations" }
 ind-http-api = { path = "crates/ind-http-api" }
+ind-mcp-types = { path = "crates/ind-mcp-types" }
+ind-mcp = { path = "crates/ind-mcp" }
 ind-observability = { path = "crates/ind-observability" }
 ind-test-support = { path = "crates/ind-test-support" }
 ind-worker = { path = "apps/ind-worker" }
@@ -112,6 +116,8 @@ apalis = { version = "1.0.0-rc.6", features = ["default"] }
 apalis-postgres = "1.0.0-rc.6"
 chromiumoxide = { version = "0.9.1", default-features = false }
 futures = "0.3"
+rmcp = { version = "3.13", default-features = false }
+schemars = "1"
 tokio-util = { version = "0.7", features = ["io"] }
 ulid = "1"
 mimalloc = { version = "0.1", default-features = false }

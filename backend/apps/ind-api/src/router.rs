@@ -77,7 +77,8 @@ pub fn build(
     // Each surface carries the CSP it needs, so the API headers are applied
     // before the reference page and the web app are added (Axum `layer` only
     // wraps routes added before the call).
-    let mut app = apply_security_headers(app, API_CSP).with_state(state);
+    let mcp = crate::mcp::routes(&state, config);
+    let mut app = apply_security_headers(app.with_state(state).merge(mcp), API_CSP);
 
     if config.server.api_docs_enabled {
         app = app.merge(api_docs_routes());

@@ -37,6 +37,8 @@ mod api {
     mod library_read_state_tests;
     mod library_route_permission_tests;
     mod mark_unread_tests;
+    mod mcp_support;
+    mod mcp_tests;
     mod media_journey_tests;
     mod mila_action_retry_journey_tests;
     mod mila_journey_tests;
