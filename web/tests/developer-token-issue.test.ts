@@ -21,7 +21,10 @@ const webhookApi = vi.hoisted(() => ({
 	updateWebhookEndpoint: vi.fn()
 }));
 
+const serverApi = vi.hoisted(() => ({ loadServerCapabilities: vi.fn() }));
+
 vi.mock('$app/state', () => ({ page: pageState }));
+vi.mock('$lib/api/server', () => serverApi);
 vi.mock('$lib/api/tokens', () => tokenApi);
 vi.mock('$lib/api/webhooks', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/api/webhooks')>()),
@@ -97,6 +100,7 @@ describe('developer token issue form', () => {
 		vi.clearAllMocks();
 		tokenApi.loadApiTokens.mockResolvedValue({ success: true, data: [] });
 		webhookApi.listWebhookEndpoints.mockResolvedValue([]);
+		serverApi.loadServerCapabilities.mockResolvedValue([]);
 	});
 
 	it.each([
@@ -198,6 +202,50 @@ describe('developer token issue form', () => {
 			target: { value: 'never' }
 		});
 		expect(form.getByText('Stays valid until you revoke it.')).toBeTruthy();
+	});
+
+	it('offers MCP connection details and token presets when the server serves MCP', async () => {
+		serverApi.loadServerCapabilities.mockResolvedValue(['mcp', 'api_docs']);
+		await renderDeveloperPage();
+
+		const panel = within(
+			(await screen.findByText('AI assistants')).closest('section') as HTMLElement
+		);
+		expect(panel.getByText(/^http:\/\/localhost:\d+\/mcp$/)).toBeTruthy();
+		expect(panel.getByText(/^claude mcp add --transport http indelible/)).toBeTruthy();
+		expect((screen.getByRole('link', { name: 'API reference' }) as HTMLAnchorElement).href).toMatch(
+			/\/swagger-ui\/$/
+		);
+
+		await fireEvent.click(panel.getByRole('button', { name: 'Read and write token' }));
+		const form = tokenIssueForm();
+		expect((form.getByPlaceholderText('e.g. Personal MacBook') as HTMLInputElement).value).toBe(
+			'AI assistant'
+		);
+		expect(form.getByText('library:write', { selector: '.permission' })).toBeTruthy();
+		expect(form.queryByText('feeds:read', { selector: '.permission' })).toBeNull();
+	});
+
+	it('says MCP is off instead of showing an endpoint that would not answer', async () => {
+		await renderDeveloperPage();
+
+		const panel = within(
+			(await screen.findByText('AI assistants')).closest('section') as HTMLElement
+		);
+		expect(panel.getByText(/MCP is switched off on this server/)).toBeTruthy();
+		expect(panel.queryByRole('button', { name: 'Read-only token' })).toBeNull();
+		expect(screen.queryByRole('link', { name: 'API reference' })).toBeNull();
+	});
+
+	it('opens the token form from an MCP preset link', async () => {
+		await renderDeveloperPage('http://localhost/preferences/developer?preset=mcp');
+
+		const form = tokenIssueForm();
+		expect((form.getByPlaceholderText('e.g. Personal MacBook') as HTMLInputElement).value).toBe(
+			'AI assistant'
+		);
+		expect(form.getByText('library:read', { selector: '.permission' })).toBeTruthy();
+		expect(form.queryByText('library:write', { selector: '.permission' })).toBeNull();
 	});
 
 	it('asks before revoking a token and marks an expired one', async () => {
