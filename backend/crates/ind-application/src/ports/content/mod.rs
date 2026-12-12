@@ -13,11 +13,12 @@ use crate::handlers::extension_save::{
     FullArchiveInput, QuickSaveInput, ReaderSaveInput, SaveResult,
 };
 use crate::repos::Page;
+use crate::repos::highlight::HighlightFilter;
 use crate::repos::library::LibraryFlag;
 use crate::repos::tag::TagChange;
 use crate::{
-    AppError, CollectionWithCount, HighlightWithNote, HomeDashboardData, PreferencesSection,
-    TagWithMeta, TaggedHighlight, UpdateSubscriptionInput,
+    AppError, CollectionWithCount, HighlightWithNote, HomeDashboardData, LibraryHighlightItem,
+    PreferencesSection, TagWithMeta, TaggedHighlight, UpdateSubscriptionInput,
 };
 
 mod article_toc;

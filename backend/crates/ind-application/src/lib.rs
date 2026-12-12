@@ -43,7 +43,7 @@ pub use handlers::feed::{
 };
 pub use handlers::feed_delivery::FeedDeliveryService;
 pub use handlers::feed_preparation::{FeedPreparationConfig, FeedPreparationService};
-pub use handlers::highlight::{HighlightService, HighlightWithNote};
+pub use handlers::highlight::{HighlightService, HighlightWithNote, LibraryHighlightItem};
 pub use handlers::home::{HomeDashboardData, HomeService};
 pub use handlers::library::LibraryService;
 pub use handlers::library_upload::LibraryUploadService;
@@ -53,6 +53,7 @@ pub use handlers::settings::{PreferencesSection, SettingsService};
 pub use handlers::smart_list::{CreateSmartListInput, SmartListService, UpdateSmartListInput};
 pub use handlers::tag::{CreateTagInput, TagService, TagWithMeta, UpdateTagInput};
 pub use ind_domain::{FilterNode, FilterOp};
+pub use repos::highlight::HighlightFilter;
 pub use repos::library::LibraryFlag;
 pub use repos::mila_config::{ApiKeyUpdate, UpsertMilaConfigInput};
 pub use repos::tag::{TagChange, TaggedHighlight};

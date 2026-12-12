@@ -6,6 +6,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+chrono = { workspace = true }
 http = { workspace = true }
 ind-application = { workspace = true }
 ind-domain = { workspace = true }

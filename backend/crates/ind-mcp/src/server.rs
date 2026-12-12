@@ -51,7 +51,8 @@ impl McpServer {
             + Self::edit_tools()
             + Self::save_tools()
             + Self::tag_tools()
-            + Self::highlight_tools();
+            + Self::highlight_tools()
+            + Self::highlight_list_tools();
         Self {
             ports,
             router: Arc::new(router),

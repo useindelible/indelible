@@ -16,7 +16,8 @@ pub use documents::{
 };
 pub use highlights::{
     DeleteHighlightInput, DeleteHighlightOutput, GetDocumentHighlightsInput,
-    GetDocumentHighlightsOutput, HighlightSummary, SetHighlightNoteInput, SetHighlightNoteOutput,
+    GetDocumentHighlightsOutput, HighlightSummary, ListHighlightsInput, ListHighlightsOutput,
+    SearchHighlightsInput, SetHighlightNoteInput, SetHighlightNoteOutput,
 };
 pub use tags::{
     DocumentTagsInput, DocumentTagsOutput, HighlightTagsInput, HighlightTagsOutput, ListTagsInput,
@@ -32,12 +33,14 @@ pub mod tool {
     pub const GET_DOCUMENT: &str = "get_document";
     pub const GET_DOCUMENT_HIGHLIGHTS: &str = "get_document_highlights";
     pub const LIST_DOCUMENTS: &str = "list_documents";
+    pub const LIST_HIGHLIGHTS: &str = "list_highlights";
     pub const LIST_TAGS: &str = "list_tags";
     pub const MOVE_DOCUMENTS: &str = "move_documents";
     pub const REMOVE_TAGS_FROM_DOCUMENT: &str = "remove_tags_from_document";
     pub const REMOVE_TAGS_FROM_HIGHLIGHT: &str = "remove_tags_from_highlight";
     pub const SAVE_DOCUMENT: &str = "save_document";
     pub const SEARCH_DOCUMENTS: &str = "search_documents";
+    pub const SEARCH_HIGHLIGHTS: &str = "search_highlights";
     pub const SET_HIGHLIGHT_NOTE: &str = "set_highlight_note";
 
     /// Tools a key with `library:read` can run.
@@ -45,8 +48,10 @@ pub mod tool {
         GET_DOCUMENT,
         GET_DOCUMENT_HIGHLIGHTS,
         LIST_DOCUMENTS,
+        LIST_HIGHLIGHTS,
         LIST_TAGS,
         SEARCH_DOCUMENTS,
+        SEARCH_HIGHLIGHTS,
     ];
 
     /// Tools a key with `library:write` can run.
