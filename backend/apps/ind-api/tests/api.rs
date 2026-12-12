@@ -43,6 +43,7 @@ mod api {
     mod mcp_highlight_list_tests;
     mod mcp_highlight_write_tests;
     mod mcp_save_tests;
+    mod mcp_search_tests;
     mod mcp_support;
     mod mcp_tag_tests;
     mod mcp_tests;

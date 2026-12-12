@@ -30,4 +30,17 @@ impl MilaChatPort for MilaOperationsService {
             Ok(mapped)
         })
     }
+
+    fn search_library(
+        &self,
+        user_id: UserId,
+        query: String,
+        limit: u32,
+    ) -> BoxFuture<'_, Result<Option<LibrarySearch>, AppError>> {
+        Box::pin(async move {
+            self.chat_service
+                .search_library(user_id, &query, limit)
+                .await
+        })
+    }
 }

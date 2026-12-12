@@ -1,7 +1,7 @@
 use ind_application::AppError;
 use ind_domain::{
     DocumentRef, DocumentType, DomainError, FilterNode, FilterOp, LibraryEntryWithDocument,
-    TriageState, UserId,
+    SearchHit, TriageState, UserId,
 };
 use ind_mcp_types::{
     BulkResult, DocumentKind, DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location,
@@ -11,7 +11,7 @@ use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::{tool, tool_router};
 
 use super::{check_bulk_size, page_size};
-use crate::access::{ReadAccess, WriteAccess};
+use crate::access::{AiAccess, ReadAccess, WriteAccess};
 use crate::errors::{ToolError, item_result};
 use crate::server::McpServer;
 
@@ -206,12 +206,13 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Search the text and titles of saved documents. Returns the best matches with the passage that matched; page with next_cursor.",
+        description = "Search the text and titles of saved documents. Returns the best matches with the passage that matched, and mode says how they were matched: by keyword, paged with next_cursor, or hybrid, which also matches on meaning and needs a key with the ai:use permission and Mila switched on.",
         annotations(read_only_hint = true)
     )]
     async fn search_documents(
         &self,
         ReadAccess(user_id): ReadAccess,
+        AiAccess(may_use_ai): AiAccess,
         Parameters(input): Parameters<SearchDocumentsInput>,
     ) -> Result<Json<SearchDocumentsOutput>, ToolError> {
         let query = input.query.trim();
@@ -227,36 +228,83 @@ impl McpServer {
             )));
         }
 
+        let limit = page_size(input.limit, 20, 50);
+        // A cursor continues a keyword listing; the hybrid ranking has no pages to continue.
+        if may_use_ai
+            && input.cursor.is_none()
+            && let Some(results) = self.hybrid_results(user_id, query, limit).await?
+        {
+            return Ok(Json(SearchDocumentsOutput {
+                mode: SearchMode::Hybrid,
+                results,
+                next_cursor: None,
+            }));
+        }
+
         let page = self
             .ports
             .search
-            .search(
-                user_id,
-                query.to_owned(),
-                input.cursor,
-                page_size(input.limit, 20, 50),
-            )
+            .search(user_id, query.to_owned(), input.cursor, limit)
             .await?;
-
         Ok(Json(SearchDocumentsOutput {
             mode: SearchMode::Keyword,
             // Feed previews match too but are not documents yet, so they have
             // nothing the other tools could act on.
-            results: page
-                .results
-                .into_iter()
-                .filter_map(|hit| {
-                    Some(SearchResult {
-                        id: hit.document_id?.to_string(),
-                        title: hit.title,
-                        snippet: hit.snippet,
-                        url: hit.url,
-                        score: hit.score,
-                        saved_at: hit.saved_at.to_rfc3339(),
-                    })
-                })
-                .collect(),
+            results: page.results.into_iter().filter_map(search_result).collect(),
             next_cursor: page.next_cursor,
         }))
+    }
+}
+
+fn search_result(hit: SearchHit) -> Option<SearchResult> {
+    Some(SearchResult {
+        id: hit.document_id?.to_string(),
+        title: hit.title,
+        snippet: hit.snippet,
+        url: hit.url,
+        score: hit.score,
+        saved_at: hit.saved_at.to_rfc3339(),
+    })
+}
+
+impl McpServer {
+    /// `None` when the search could not use meaning: no provider on the instance, Mila
+    /// switched off for the user, or the provider unreachable. The caller then answers
+    /// with a plain keyword search and says so, instead of passing off a keyword ranking
+    /// as a hybrid one.
+    async fn hybrid_results(
+        &self,
+        user_id: UserId,
+        query: &str,
+        limit: u32,
+    ) -> Result<Option<Vec<SearchResult>>, ToolError> {
+        let Some(mila) = self.ports.mila.as_ref() else {
+            return Ok(None);
+        };
+        let Some(found) = mila
+            .search_library(user_id, query.to_owned(), limit)
+            .await?
+            .filter(|found| found.semantic)
+        else {
+            return Ok(None);
+        };
+
+        // Mila indexes every prepared document, including ones read in the feed and never
+        // saved. Only saved documents are something the other tools can act on.
+        let mut results = Vec::with_capacity(found.hits.len());
+        for hit in found.hits {
+            let Some(document_id) = hit.document_id else {
+                continue;
+            };
+            let saved = self
+                .ports
+                .library
+                .resolve(user_id, DocumentRef::Document(document_id))
+                .await?;
+            if saved.is_some() {
+                results.extend(search_result(hit));
+            }
+        }
+        Ok(Some(results))
     }
 }
