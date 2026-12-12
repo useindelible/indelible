@@ -3,6 +3,8 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import SavePill from '$lib/components/settings/SavePill.svelte';
+	import { getApiBaseUrl } from '$lib/api';
+	import { loadServerCapabilities } from '$lib/api/server';
 	import { createApiToken, loadApiTokens, revokeApiToken } from '$lib/api/tokens';
 	import {
 		createWebhookEndpoint,
@@ -19,17 +21,21 @@
 	import { t } from '$lib/i18n';
 	import ApiTokenPanel from './components/ApiTokenPanel.svelte';
 	import DeveloperHero from './components/DeveloperHero.svelte';
+	import McpPanel from './components/McpPanel.svelte';
 	import WebhookPanel from './components/WebhookPanel.svelte';
 	import {
 		allPermissionsSelected,
 		issuePresetFromSearchParams,
 		ISSUE_DEFAULTS,
+		mcpEndpoint,
+		mcpIssuePreset,
 		nextIssuePermissions,
 		setResourceAccess,
 		setsEqual,
 		toggleAllPermissions,
 		tokenRequest,
 		type ExpiryOption,
+		type IssuePreset,
 		type PermissionKey,
 		type ResourceAccessLevel,
 		type ResourcePermissionKey
@@ -46,6 +52,7 @@
 	let issueError = $state<string | null>(null);
 	let revealToken = $state<string | null>(null);
 	let copied = $state(false);
+	let capabilities = $state<string[] | null>(null);
 
 	let endpoints = $state<WebhookEndpoint[]>([]);
 	let expandedEndpoint = $state<string | null>(null);
@@ -81,13 +88,18 @@
 	onMount(() => {
 		void refreshTokens();
 		void refreshEndpoints();
+		void loadServerCapabilities().then((loaded) => (capabilities = loaded));
 		const preset = issuePresetFromSearchParams(page.url.searchParams);
-		if (preset) {
-			replaceIssuePermissions(preset.permissions);
-			issueName = $t('prefs_developer_obsidian_plugin');
-			issueOpen = true;
-		}
+		if (preset) openIssueWith(preset);
 	});
+
+	function openIssueWith(preset: IssuePreset) {
+		replaceIssuePermissions(preset.permissions);
+		issueName = $t(preset.nameKey);
+		issueError = null;
+		revealToken = null;
+		issueOpen = true;
+	}
 
 	async function refreshTokens() {
 		tokensLoading = true;
@@ -312,6 +324,7 @@
 			loading={tokensLoading}
 			error={tokensError}
 			{tokenCount}
+			apiReferenceUrl={capabilities?.includes('api_docs') ? `${getApiBaseUrl()}/swagger-ui/` : null}
 			{issueOpen}
 			{issueName}
 			{issuePermissions}
@@ -339,6 +352,14 @@
 			}}
 			onRevokeToken={revoke}
 		/>
+
+		{#if capabilities}
+			<McpPanel
+				endpoint={mcpEndpoint(getApiBaseUrl(), window.location.origin)}
+				available={capabilities.includes('mcp')}
+				onCreateToken={(access) => openIssueWith(mcpIssuePreset(access))}
+			/>
+		{/if}
 
 		<WebhookPanel
 			{endpoints}

@@ -199,11 +199,53 @@ export function tokenRequest(
 	};
 }
 
-export function issuePresetFromSearchParams(
-	searchParams: URLSearchParams
-): { name: string; permissions: PermissionKey[] } | null {
-	if (searchParams.get('permission') !== 'obsidian:sync') return null;
-	return { name: 'Obsidian plugin', permissions: ['obsidian:sync'] };
+export interface IssuePreset {
+	nameKey: MessageKey;
+	permissions: PermissionKey[];
+}
+
+export type McpAccess = 'read' | 'write';
+
+export function mcpIssuePreset(access: McpAccess): IssuePreset {
+	return {
+		nameKey: 'prefs_developer_mcp_token_name',
+		permissions: access === 'write' ? ['library:read', 'library:write'] : ['library:read']
+	};
+}
+
+/** A token form opened from a link: `?permission=obsidian:sync`, `?preset=mcp`, `?preset=mcp-write`. */
+export function issuePresetFromSearchParams(searchParams: URLSearchParams): IssuePreset | null {
+	if (searchParams.get('permission') === 'obsidian:sync') {
+		return { nameKey: 'prefs_developer_obsidian_plugin', permissions: ['obsidian:sync'] };
+	}
+	const preset = searchParams.get('preset');
+	if (preset === 'mcp') return mcpIssuePreset('read');
+	if (preset === 'mcp-write') return mcpIssuePreset('write');
+	return null;
+}
+
+export const MCP_TOKEN_PLACEHOLDER = 'YOUR_TOKEN';
+export const MCP_SETTING = 'MCP_ENABLED';
+
+export function mcpEndpoint(apiBaseUrl: string, pageOrigin: string): string {
+	return `${(apiBaseUrl || pageOrigin).replace(/\/+$/, '')}/mcp`;
+}
+
+/** What to paste into a client to connect it, with a placeholder where the token goes. */
+export function mcpSnippets(endpoint: string): { claudeCode: string; json: string } {
+	const authorization = `Bearer ${MCP_TOKEN_PLACEHOLDER}`;
+	return {
+		claudeCode: `claude mcp add --transport http indelible ${endpoint} --header "Authorization: ${authorization}"`,
+		json: JSON.stringify(
+			{
+				mcpServers: {
+					indelible: { type: 'http', url: endpoint, headers: { Authorization: authorization } }
+				}
+			},
+			null,
+			2
+		)
+	};
 }
 
 // Blue reads, amber acts, indigo leaves the building. `ai:use` groups with

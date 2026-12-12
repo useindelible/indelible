@@ -18,6 +18,7 @@
 		loading: boolean;
 		error: string | null;
 		tokenCount: number;
+		apiReferenceUrl: string | null;
 		issueOpen: boolean;
 		issueName: string;
 		issuePermissions: Set<PermissionKey>;
@@ -45,6 +46,7 @@
 		loading,
 		error,
 		tokenCount,
+		apiReferenceUrl,
 		issueOpen,
 		issueName,
 		issuePermissions,
@@ -90,6 +92,12 @@
 			<div class="zone-desc">{$t('prefs_developer_api_tokens_hint')}</div>
 		</div>
 		<div class="zone-actions">
+			{#if apiReferenceUrl}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the API reference is a page the server serves, not an app route. -->
+				<a class="btn ghost" href={apiReferenceUrl} target="_blank" rel="noopener"
+					>{$t('prefs_developer_api_reference')}</a
+				>
+			{/if}
 			<button
 				type="button"
 				class="btn primary"
@@ -446,6 +454,12 @@
 	.btn.primary {
 		background: var(--dev-accent);
 		color: var(--text-on-color);
+	}
+
+	.btn.ghost {
+		color: var(--text-primary);
+		text-decoration: none;
+		box-shadow: inset 0 0 0 0.5px var(--border-primary);
 	}
 
 	.btn.danger {

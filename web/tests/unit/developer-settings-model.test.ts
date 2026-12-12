@@ -10,6 +10,8 @@ import {
 	ISSUE_DEFAULTS,
 	lastStatusClass,
 	lastStatusLabel,
+	mcpEndpoint,
+	mcpSnippets,
 	nextIssuePermissions,
 	PERMISSION_CATALOGUE,
 	permissionClass,
@@ -54,6 +56,27 @@ describe('developer settings model', () => {
 		expect(isExpired('2026-06-10T14:00:00Z', now)).toBe(true);
 		expect(isExpired('2026-06-10T14:00:01Z', now)).toBe(false);
 		expect(isExpired(null, now)).toBe(false);
+	});
+
+	it('builds the MCP endpoint and client snippets from where the API lives', () => {
+		expect(mcpEndpoint('', 'https://read.example')).toBe('https://read.example/mcp');
+		expect(mcpEndpoint('https://api.example/', 'https://read.example')).toBe(
+			'https://api.example/mcp'
+		);
+
+		const snippets = mcpSnippets('https://read.example/mcp');
+		expect(snippets.claudeCode).toBe(
+			'claude mcp add --transport http indelible https://read.example/mcp --header "Authorization: Bearer YOUR_TOKEN"'
+		);
+		expect(JSON.parse(snippets.json)).toEqual({
+			mcpServers: {
+				indelible: {
+					type: 'http',
+					url: 'https://read.example/mcp',
+					headers: { Authorization: 'Bearer YOUR_TOKEN' }
+				}
+			}
+		});
 	});
 
 	it('classifies webhook delivery and endpoint status', () => {
@@ -144,9 +167,18 @@ describe('developer settings model', () => {
 
 	it('preselects only Obsidian sync from the developer deep link', () => {
 		expect(issuePresetFromSearchParams(new URLSearchParams('permission=obsidian%3Async'))).toEqual({
-			name: 'Obsidian plugin',
+			nameKey: 'prefs_developer_obsidian_plugin',
 			permissions: ['obsidian:sync']
 		});
+		expect(issuePresetFromSearchParams(new URLSearchParams('preset=mcp'))).toEqual({
+			nameKey: 'prefs_developer_mcp_token_name',
+			permissions: ['library:read']
+		});
+		expect(issuePresetFromSearchParams(new URLSearchParams('preset=mcp-write'))).toEqual({
+			nameKey: 'prefs_developer_mcp_token_name',
+			permissions: ['library:read', 'library:write']
+		});
+		expect(issuePresetFromSearchParams(new URLSearchParams('preset=other'))).toBeNull();
 		expect(
 			issuePresetFromSearchParams(new URLSearchParams('permission=library%3Aread'))
 		).toBeNull();
