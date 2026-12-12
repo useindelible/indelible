@@ -18,6 +18,7 @@ use super::*;
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Documents",
+    summary = "Create a highlight on a document",
 )]
 pub async fn create_document_highlight(
     RequireLibraryWrite {
@@ -68,6 +69,7 @@ pub async fn create_document_highlight(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Documents",
+    summary = "List a document's highlights with their notes",
 )]
 pub async fn list_document_highlights(
     RequireLibraryRead {

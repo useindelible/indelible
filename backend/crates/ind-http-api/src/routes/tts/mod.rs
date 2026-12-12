@@ -37,7 +37,7 @@ fn require_tts_ops(state: &AppState) -> Result<&dyn TtsOperations, ApiError> {
         })
 }
 
-/// List the user's voice personas (including built-ins).
+/// List voice personas, including the built-in ones
 #[utoipa::path(
     get,
     path = "/api/v1/tts/voice-personas",
@@ -69,7 +69,7 @@ pub async fn list_personas(
     }))
 }
 
-/// Create a new voice persona.
+/// Create a voice persona
 #[utoipa::path(
     post,
     path = "/api/v1/tts/voice-personas",
@@ -135,6 +135,7 @@ pub async fn create_persona(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:use", "library:read"]))),
     tag = "TTS",
+    summary = "Start a TTS session for a document",
 )]
 pub async fn start_document_tts_session(
     RequireAiUseAndLibraryRead {
@@ -206,6 +207,7 @@ pub async fn start_document_tts_session(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:read", "library:read"]))),
     tag = "TTS",
+    summary = "Get metadata for a TTS chunk",
 )]
 pub async fn resolve_document_tts_chunk(
     RequireAiReadAndLibraryRead {
@@ -261,6 +263,7 @@ pub struct TimestampQuery {
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:read", "library:read"]))),
     tag = "TTS",
+    summary = "Get an element's timestamps within a TTS chunk",
 )]
 pub async fn resolve_document_tts_timestamp(
     RequireAiReadAndLibraryRead {
@@ -306,6 +309,7 @@ pub async fn resolve_document_tts_timestamp(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:write"]))),
     tag = "TTS",
+    summary = "Save a document's playback state",
 )]
 pub async fn upsert_document_playback_state(
     RequireAiWrite {
@@ -358,6 +362,7 @@ pub async fn upsert_document_playback_state(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:read"]))),
     tag = "TTS",
+    summary = "Get a document's playback state",
 )]
 pub async fn get_document_playback_state(
     RequireAiRead {

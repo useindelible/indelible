@@ -33,6 +33,7 @@ pub use dto::{
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["obsidian:sync"]))),
     tag = "Export",
+    summary = "Start an Obsidian export run",
 )]
 pub async fn create_obsidian_run(
     RequireObsidianSync {
@@ -72,6 +73,7 @@ pub async fn create_obsidian_run(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["obsidian:sync"]))),
     tag = "Export",
+    summary = "Get the status of an Obsidian export run",
 )]
 pub async fn get_obsidian_run(
     RequireObsidianSync {
@@ -113,6 +115,7 @@ pub async fn get_obsidian_run(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["obsidian:sync"]))),
     tag = "Export",
+    summary = "Download an Obsidian export artifact",
 )]
 pub async fn download_obsidian_artifact(
     RequireObsidianSync {
@@ -161,6 +164,7 @@ pub async fn download_obsidian_artifact(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["obsidian:sync"]))),
     tag = "Export",
+    summary = "Acknowledge the results of an Obsidian export run",
 )]
 pub async fn ack_obsidian_run(
     RequireObsidianSync {
@@ -201,6 +205,7 @@ pub async fn ack_obsidian_run(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["obsidian:sync"]))),
     tag = "Export",
+    summary = "Queue library entries for an Obsidian refresh",
 )]
 pub async fn refresh_obsidian_subjects(
     RequireObsidianSync {
@@ -250,6 +255,7 @@ pub async fn refresh_obsidian_subjects(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["obsidian:sync"]))),
     tag = "Export",
+    summary = "Record a renamed Obsidian note path",
 )]
 pub async fn record_obsidian_rename(
     RequireObsidianSync {

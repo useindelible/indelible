@@ -36,6 +36,7 @@ fn require_smart_list_ops(state: &AppState) -> Result<&dyn SmartListOperations, 
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Smart Lists",
+    summary = "List smart lists",
 )]
 pub async fn list_smart_lists(
     RequireLibraryRead {
@@ -74,6 +75,7 @@ pub async fn list_smart_lists(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Smart Lists",
+    summary = "Create a smart list",
 )]
 pub async fn create_smart_list(
     RequireLibraryWrite {
@@ -116,6 +118,7 @@ pub async fn create_smart_list(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Smart Lists",
+    summary = "Get a smart list",
 )]
 pub async fn get_smart_list(
     RequireLibraryRead {
@@ -150,6 +153,7 @@ pub async fn get_smart_list(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Smart Lists",
+    summary = "Update a smart list",
 )]
 pub async fn update_smart_list(
     RequireLibraryWrite {
@@ -192,6 +196,7 @@ pub async fn update_smart_list(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Smart Lists",
+    summary = "Delete a smart list",
 )]
 pub async fn delete_smart_list(
     RequireLibraryWrite {
@@ -228,6 +233,7 @@ use crate::routes::library::{dto::LibraryEntryResponse, library_entry_responses}
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Smart Lists",
+    summary = "List library entries that match a smart list",
 )]
 pub async fn evaluate_smart_list_entries(
     RequireLibraryRead {
@@ -266,6 +272,7 @@ pub async fn evaluate_smart_list_entries(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Smart Lists",
+    summary = "Pin or unpin a smart list",
 )]
 pub async fn pin_smart_list(
     RequireLibraryWrite {

@@ -14,6 +14,7 @@ use super::*;
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Move a library entry to inbox, later or archive",
 )]
 pub async fn triage_entry(
     RequireLibraryWrite {
@@ -56,6 +57,7 @@ pub async fn triage_entry(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Toggle a library entry's favorite status",
 )]
 pub async fn toggle_favorite(
     RequireLibraryWrite {
@@ -87,6 +89,7 @@ pub async fn toggle_favorite(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Toggle a library entry's shortlist status",
 )]
 pub async fn toggle_shortlist(
     RequireLibraryWrite {
@@ -117,6 +120,7 @@ pub async fn toggle_shortlist(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Move a library entry to the trash",
 )]
 pub async fn delete_library_entry(
     RequireLibraryWrite {
@@ -146,6 +150,7 @@ pub async fn delete_library_entry(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Restore a library entry from the trash",
 )]
 pub async fn restore_entry(
     RequireLibraryWrite {
@@ -176,6 +181,7 @@ pub async fn restore_entry(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Permanently delete a library entry",
 )]
 pub async fn purge_entry(
     RequireLibraryWrite {
@@ -204,6 +210,7 @@ pub async fn purge_entry(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Empty the library trash",
 )]
 pub async fn empty_trash(
     RequireLibraryWrite {
@@ -232,6 +239,7 @@ pub async fn empty_trash(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Library",
+    summary = "List library entries in the trash",
 )]
 pub async fn list_trash(
     RequireLibraryRead {
@@ -271,6 +279,7 @@ pub async fn list_trash(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Replace a library entry's tags",
 )]
 pub async fn set_entry_tags(
     RequireLibraryWrite {
@@ -327,6 +336,7 @@ pub async fn set_entry_tags(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Library",
+    summary = "List a library entry's tags",
 )]
 pub async fn get_entry_tags(
     RequireLibraryRead {

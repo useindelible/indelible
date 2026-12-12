@@ -15,6 +15,7 @@ use super::*;
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Documents",
+    summary = "Record reading progress for a document",
 )]
 pub async fn update_document_progress(
     RequireLibraryWrite {
@@ -54,6 +55,7 @@ pub async fn update_document_progress(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Documents",
+    summary = "Mark a document as unread",
 )]
 pub async fn mark_document_unread(
     RequireLibraryWrite {

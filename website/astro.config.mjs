@@ -22,7 +22,7 @@ export default defineConfig({
 					{
 						base: 'docs/reference/api',
 						schema: './openapi/indelible.json',
-						sidebar: { label: 'API', operations: { badges: true, labels: 'path' } },
+						sidebar: { label: 'API', operations: { badges: true } },
 					},
 				]),
 			],

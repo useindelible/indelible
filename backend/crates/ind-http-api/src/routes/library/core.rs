@@ -27,6 +27,7 @@ fn parse_triage_filter(value: Option<&str>) -> Result<Option<TriageState>, ApiEr
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Save a URL to the library",
 )]
 pub async fn save_url(
     RequireLibraryWrite {
@@ -72,6 +73,7 @@ pub async fn save_url(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Save a feed delivery to the library",
 )]
 pub async fn save_from_delivery(
     RequireLibraryWrite {
@@ -114,6 +116,7 @@ pub async fn save_from_delivery(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Library",
+    summary = "List library entries",
 )]
 pub async fn list_library(
     RequireLibraryRead {
@@ -153,6 +156,7 @@ pub async fn list_library(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Library",
+    summary = "Query library entries with a filter expression",
 )]
 pub async fn query_library(
     RequireLibraryRead {
@@ -195,6 +199,7 @@ pub async fn query_library(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Library",
+    summary = "Count active library entries",
 )]
 pub async fn count_library(
     RequireLibraryRead {
@@ -220,6 +225,7 @@ pub async fn count_library(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Library",
+    summary = "Get read-state and item-type counts for the library",
 )]
 pub async fn library_counts(
     RequireLibraryRead {
@@ -251,6 +257,7 @@ pub async fn library_counts(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Library",
+    summary = "Get a library entry",
 )]
 pub async fn get_library_entry(
     RequireLibraryRead {

@@ -9,7 +9,7 @@ use crate::error::ApiError;
 use crate::middleware::TtsAssetAccess;
 use crate::state::AppState;
 
-/// Stream a TTS audio chunk with optional HTTP Range support.
+/// Stream a TTS audio chunk, with HTTP Range support
 ///
 /// The URL is scoped by document, session, and stable chunk id so the same
 /// `chunk_id` can safely exist for multiple voices, formats, and speeds.
