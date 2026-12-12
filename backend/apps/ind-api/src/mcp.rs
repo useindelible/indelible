@@ -45,14 +45,15 @@ fn ports(state: &AppState) -> Option<McpPorts> {
 async fn authenticate(
     RequirePersonalAccessToken {
         principal,
+        token_id,
         permissions,
-        ..
     }: RequirePersonalAccessToken,
     mut request: Request,
     next: Next,
 ) -> Response {
     request.extensions_mut().insert(McpCaller {
         user_id: principal.user_id,
+        token_id,
         permissions,
     });
     next.run(request).await.into_response()

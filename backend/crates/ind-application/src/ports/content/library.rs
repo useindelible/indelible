@@ -145,6 +145,15 @@ pub trait LibraryOperations: Send + Sync {
         id: LibraryEntryId,
     ) -> BoxFuture<'_, Result<LibraryEntry, AppError>>;
 
+    /// Sets favorite or shortlist to a stated value; repeating the call changes nothing.
+    fn set_flag(
+        &self,
+        user_id: UserId,
+        id: LibraryEntryId,
+        flag: LibraryFlag,
+        value: bool,
+    ) -> BoxFuture<'_, Result<LibraryEntry, AppError>>;
+
     fn delete(&self, user_id: UserId, id: LibraryEntryId) -> BoxFuture<'_, Result<(), AppError>>;
 
     fn restore(

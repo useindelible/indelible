@@ -39,6 +39,7 @@ mod api {
     mod library_route_permission_tests;
     mod mark_unread_tests;
     mod mcp_document_tests;
+    mod mcp_edit_tests;
     mod mcp_support;
     mod mcp_tag_tests;
     mod mcp_tests;

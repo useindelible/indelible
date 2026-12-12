@@ -53,6 +53,7 @@ pub use handlers::settings::{PreferencesSection, SettingsService};
 pub use handlers::smart_list::{CreateSmartListInput, SmartListService, UpdateSmartListInput};
 pub use handlers::tag::{CreateTagInput, TagService, TagWithMeta, UpdateTagInput};
 pub use ind_domain::{FilterNode, FilterOp};
+pub use repos::library::LibraryFlag;
 pub use repos::mila_config::{ApiKeyUpdate, UpsertMilaConfigInput};
 pub use repos::tag::{TagChange, TaggedHighlight};
 pub use repos::{Cursor, Page};
