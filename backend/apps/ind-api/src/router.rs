@@ -21,6 +21,7 @@ use tower_http::trace::TraceLayer;
 
 use crate::config::ServerConfig;
 use crate::health;
+use crate::request_span::request_span;
 
 pub fn build(
     mut state: AppState,
@@ -93,23 +94,7 @@ pub fn build(
     }
 
     app.layer(cors)
-        .layer(
-            TraceLayer::new_for_http().make_span_with(|request: &http::Request<_>| {
-                let request_id = request
-                    .headers()
-                    .get("x-request-id")
-                    .and_then(|v| v.to_str().ok())
-                    .map(String::from)
-                    .unwrap_or_else(|| uuid::Uuid::now_v7().to_string());
-
-                tracing::info_span!(
-                    "http_request",
-                    method = %request.method(),
-                    uri = %request.uri(),
-                    request_id = %request_id,
-                )
-            }),
-        )
+        .layer(TraceLayer::new_for_http().make_span_with(request_span))
 }
 
 fn build_cors_layer(origins: &[String]) -> CorsLayer {
