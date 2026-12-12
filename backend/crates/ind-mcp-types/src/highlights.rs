@@ -33,3 +33,33 @@ pub struct GetDocumentHighlightsOutput {
     pub title: String,
     pub highlights: Vec<HighlightSummary>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SetHighlightNoteInput {
+    /// Highlight id (`hlt_...`).
+    pub highlight: String,
+    /// The note to keep on the highlight, replacing any existing one. Omit or
+    /// leave blank to remove the note.
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SetHighlightNoteOutput {
+    pub highlight_id: String,
+    /// The note now on the highlight; absent when it was removed.
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct DeleteHighlightInput {
+    /// Highlight id (`hlt_...`).
+    pub highlight: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct DeleteHighlightOutput {
+    pub highlight_id: String,
+    /// False when the caller has no such highlight, so there was nothing to
+    /// delete.
+    pub deleted: bool,
+}

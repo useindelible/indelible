@@ -55,6 +55,15 @@ pub(crate) fn required_permission(tool: &Tool) -> ApiPermission {
     }
 }
 
+/// The caller, proven to hold `library:write`.
+pub(crate) struct WriteAccess(pub UserId);
+
+impl<C: AsRequestContext> FromContextPart<C> for WriteAccess {
+    fn from_context_part(context: &mut C) -> Result<Self, ErrorData> {
+        authorize(context.as_request_context(), ApiPermission::LibraryWrite).map(Self)
+    }
+}
+
 /// The caller, proven to hold `library:read`. A tool has no other way to learn
 /// whose library it is working on.
 pub(crate) struct ReadAccess(pub UserId);

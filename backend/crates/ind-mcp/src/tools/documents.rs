@@ -1,15 +1,16 @@
+use ind_application::AppError;
 use ind_application::repos::Cursor;
-use ind_domain::{LibraryEntryWithDocument, TriageState};
+use ind_domain::{DocumentRef, DomainError, LibraryEntryWithDocument, TriageState, UserId};
 use ind_mcp_types::{
-    DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location, SearchDocumentsInput,
-    SearchDocumentsOutput, SearchMode, SearchResult,
+    BulkResult, DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location,
+    MoveDocumentsInput, SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult,
 };
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::{tool, tool_router};
 
-use super::page_size;
-use crate::access::ReadAccess;
-use crate::errors::ToolError;
+use super::{check_bulk_size, page_size};
+use crate::access::{ReadAccess, WriteAccess};
+use crate::errors::{ToolError, item_result};
 use crate::server::McpServer;
 
 fn location(state: TriageState) -> Location {
@@ -54,8 +55,57 @@ fn summary(saved: LibraryEntryWithDocument) -> DocumentSummary {
     }
 }
 
+impl McpServer {
+    async fn move_document(
+        &self,
+        user_id: UserId,
+        document: &str,
+        state: TriageState,
+    ) -> Result<(), AppError> {
+        let reference: DocumentRef = document.parse()?;
+        let saved = self
+            .ports
+            .library
+            .resolve(user_id, reference)
+            .await?
+            .ok_or_else(|| DomainError::NotFound {
+                entity: "saved document",
+                id: document.to_owned(),
+            })?;
+        self.ports
+            .library
+            .set_triage(user_id, saved.entry.id, state)
+            .await?;
+        Ok(())
+    }
+}
+
 #[tool_router(router = document_tools, vis = "pub(crate)")]
 impl McpServer {
+    #[tool(
+        description = "Move saved documents to the inbox, later or archive. Each document is moved on its own and reported in results, so some can succeed while others fail; repeating the call is safe.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true
+        )
+    )]
+    async fn move_documents(
+        &self,
+        WriteAccess(user_id): WriteAccess,
+        Parameters(input): Parameters<MoveDocumentsInput>,
+    ) -> Result<Json<BulkResult>, ToolError> {
+        check_bulk_size(input.documents.len())?;
+        let state = triage_state(input.location);
+
+        let mut results = Vec::with_capacity(input.documents.len());
+        for document in input.documents {
+            let outcome = self.move_document(user_id, &document, state).await;
+            results.push(item_result(document, outcome));
+        }
+        Ok(Json(BulkResult::new(results)))
+    }
+
     #[tool(
         description = "List saved documents, newest first. Filter by location (inbox, later or archive) or omit it for the whole library. Returns metadata only; page with next_cursor.",
         annotations(read_only_hint = true)

@@ -2,28 +2,40 @@
 //! back. The server and the `ind` command line both build on these, so a field
 //! renamed here is renamed for both at once.
 
+mod bulk;
 mod documents;
 mod highlights;
 mod tags;
 
+pub use bulk::{BulkResult, ItemResult, ItemStatus, MAX_BULK_ITEMS};
 pub use documents::{
-    DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location, SearchDocumentsInput,
-    SearchDocumentsOutput, SearchMode, SearchResult,
+    DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location, MoveDocumentsInput,
+    SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult,
 };
-pub use highlights::{GetDocumentHighlightsInput, GetDocumentHighlightsOutput, HighlightSummary};
+pub use highlights::{
+    DeleteHighlightInput, DeleteHighlightOutput, GetDocumentHighlightsInput,
+    GetDocumentHighlightsOutput, HighlightSummary, SetHighlightNoteInput, SetHighlightNoteOutput,
+};
 pub use tags::{ListTagsInput, ListTagsOutput, TagSummary};
 
 /// Tool names as they appear on the wire.
 pub mod tool {
+    pub const DELETE_HIGHLIGHT: &str = "delete_highlight";
     pub const GET_DOCUMENT_HIGHLIGHTS: &str = "get_document_highlights";
     pub const LIST_DOCUMENTS: &str = "list_documents";
     pub const LIST_TAGS: &str = "list_tags";
+    pub const MOVE_DOCUMENTS: &str = "move_documents";
     pub const SEARCH_DOCUMENTS: &str = "search_documents";
+    pub const SET_HIGHLIGHT_NOTE: &str = "set_highlight_note";
 
-    pub const ALL: &[&str] = &[
+    /// Tools a key with `library:read` can run.
+    pub const READ: &[&str] = &[
         GET_DOCUMENT_HIGHLIGHTS,
         LIST_DOCUMENTS,
         LIST_TAGS,
         SEARCH_DOCUMENTS,
     ];
+
+    /// Tools a key with `library:write` can run.
+    pub const WRITE: &[&str] = &[DELETE_HIGHLIGHT, MOVE_DOCUMENTS, SET_HIGHLIGHT_NOTE];
 }

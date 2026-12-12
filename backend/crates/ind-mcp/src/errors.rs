@@ -1,5 +1,6 @@
 use ind_application::AppError;
 use ind_domain::DomainError;
+use ind_mcp_types::{ItemResult, ItemStatus};
 use rmcp::ErrorData;
 use rmcp::handler::server::tool::IntoCallToolResult;
 use rmcp::model::{CallToolResponse, CallToolResult, ContentBlock};
@@ -32,6 +33,25 @@ impl From<AppError> for ToolError {
                 Self::new("internal error")
             }
         }
+    }
+}
+
+/// The outcome of one item of a bulk call.
+pub(crate) fn item_result(id: String, outcome: Result<(), AppError>) -> ItemResult {
+    let (status, message) = match outcome {
+        Ok(()) => (ItemStatus::Ok, None),
+        Err(AppError::Domain(error @ DomainError::NotFound { .. })) => {
+            (ItemStatus::NotFound, Some(error.to_string()))
+        }
+        Err(AppError::Domain(
+            error @ (DomainError::Validation { .. } | DomainError::Conflict { .. }),
+        )) => (ItemStatus::Invalid, Some(error.to_string())),
+        Err(error) => (ItemStatus::Failed, Some(ToolError::from(error).0)),
+    };
+    ItemResult {
+        id,
+        status,
+        message,
     }
 }
 

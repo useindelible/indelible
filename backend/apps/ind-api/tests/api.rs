@@ -39,6 +39,7 @@ mod api {
     mod mark_unread_tests;
     mod mcp_support;
     mod mcp_tests;
+    mod mcp_write_tests;
     mod media_journey_tests;
     mod mila_action_retry_journey_tests;
     mod mila_journey_tests;

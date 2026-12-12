@@ -46,6 +46,25 @@ impl McpFixture {
     }
 }
 
+/// Highlights `text` on a document through the web API and returns its id.
+pub async fn highlight(client: &AuthedClient<'_>, document_id: &str, text: &str) -> String {
+    let created = assert_json_response(
+        client
+            .post_json(
+                &format!("/api/v1/documents/{document_id}/highlights"),
+                &json!({
+                    "color": "yellow",
+                    "text_content": text,
+                    "locator": {"type": "html", "start_offset": 0, "end_offset": text.len()}
+                }),
+            )
+            .await,
+        StatusCode::CREATED,
+    )
+    .await;
+    created["id"].as_str().expect("highlight id").to_owned()
+}
+
 pub async fn issue_key(
     app: &TestApp,
     session: &TestAuthSession,
