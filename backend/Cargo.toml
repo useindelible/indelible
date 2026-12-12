@@ -74,7 +74,6 @@ tower = "0.5.3"
 sqlx = { version = "0.8.6", features = ["runtime-tokio", "postgres", "uuid", "chrono", "migrate", "ipnetwork"] }
 utoipa = { version = "5.4.0", features = ["axum_extras", "chrono"] }
 utoipa-swagger-ui = { version = "9", features = ["axum", "vendored"] }
-utoipa-scalar = { version = "0.3", features = ["axum"] }
 tower-http = { version = "0.6", features = ["cors", "trace", "request-id", "propagate-header", "set-header", "fs"] }
 http = "1"
 oauth2 = "5"

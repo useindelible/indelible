@@ -20,7 +20,6 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 utoipa = { workspace = true }
 utoipa-swagger-ui = { workspace = true }
-utoipa-scalar = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 chrono = { workspace = true }
