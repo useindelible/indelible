@@ -39,6 +39,7 @@ fn ports(state: &AppState) -> Option<McpPorts> {
         content: state.document_content_ops.clone()?,
         provided_saves: state.extension_save_ops.clone()?,
         highlights: state.highlight_ops.clone()?,
+        exports: state.library_export_ops.clone()?,
     };
     Some(ports)
 }

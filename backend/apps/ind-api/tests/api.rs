@@ -41,6 +41,7 @@ mod api {
     mod mark_unread_tests;
     mod mcp_document_tests;
     mod mcp_edit_tests;
+    mod mcp_export_tests;
     mod mcp_highlight_list_tests;
     mod mcp_highlight_write_tests;
     mod mcp_save_tests;

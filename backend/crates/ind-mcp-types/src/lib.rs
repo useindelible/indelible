@@ -4,6 +4,7 @@
 
 mod bulk;
 mod documents;
+mod exports;
 mod highlights;
 mod tags;
 
@@ -13,6 +14,9 @@ pub use documents::{
     EditDocumentsInput, GetDocumentInput, GetDocumentOutput, ListDocumentsInput,
     ListDocumentsOutput, Location, MoveDocumentsInput, SaveDocumentInput, SaveDocumentOutput,
     SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult,
+};
+pub use exports::{
+    ExportDocumentsInput, ExportDocumentsOutput, ExportState, ExportStatus, GetExportStatusInput,
 };
 pub use highlights::{
     CreateHighlightOutput, CreateHighlightsInput, CreateHighlightsOutput, CreatedHighlight,
@@ -34,8 +38,10 @@ pub mod tool {
     pub const CREATE_HIGHLIGHTS: &str = "create_highlights";
     pub const DELETE_HIGHLIGHT: &str = "delete_highlight";
     pub const EDIT_DOCUMENTS: &str = "edit_documents";
+    pub const EXPORT_DOCUMENTS: &str = "export_documents";
     pub const GET_DOCUMENT: &str = "get_document";
     pub const GET_DOCUMENT_HIGHLIGHTS: &str = "get_document_highlights";
+    pub const GET_EXPORT_STATUS: &str = "get_export_status";
     pub const LIST_DOCUMENTS: &str = "list_documents";
     pub const LIST_HIGHLIGHTS: &str = "list_highlights";
     pub const LIST_TAGS: &str = "list_tags";
@@ -50,8 +56,10 @@ pub mod tool {
 
     /// Tools a key with `library:read` can run.
     pub const READ: &[&str] = &[
+        EXPORT_DOCUMENTS,
         GET_DOCUMENT,
         GET_DOCUMENT_HIGHLIGHTS,
+        GET_EXPORT_STATUS,
         LIST_DOCUMENTS,
         LIST_HIGHLIGHTS,
         LIST_TAGS,

@@ -1,12 +1,14 @@
 mod content;
 mod documents;
 mod edits;
+mod exports;
 mod highlight_lists;
 mod highlight_writes;
 mod highlights;
 mod save;
 mod tags;
 
+use chrono::{DateTime, Utc};
 use ind_mcp_types::MAX_BULK_ITEMS;
 
 use crate::errors::ToolError;
@@ -25,4 +27,12 @@ fn check_bulk_size(count: usize) -> Result<(), ToolError> {
 
 fn page_size(requested: Option<u32>, default: u32, max: u32) -> u32 {
     requested.unwrap_or(default).clamp(1, max)
+}
+
+fn timestamp(field: &str, value: &str) -> Result<DateTime<Utc>, ToolError> {
+    value.trim().parse().map_err(|_| {
+        ToolError::new(format!(
+            "{field} must be an RFC 3339 time such as 2026-01-31T09:00:00Z"
+        ))
+    })
 }
