@@ -5,6 +5,7 @@ import {
 	formatRelative,
 	formatTime,
 	groupCount,
+	isExpired,
 	issuePresetFromSearchParams,
 	ISSUE_DEFAULTS,
 	lastStatusClass,
@@ -45,6 +46,14 @@ describe('developer settings model', () => {
 		expect(formatDate('2026-06-10T12:00:00Z')).toContain('10');
 		expect(formatTime('2026-06-10T12:34:56Z')).toMatch(/12:34:56|13:34:56|14:34:56/);
 		vi.useRealTimers();
+	});
+
+	it('treats a token as expired from its expiry time on', () => {
+		const now = Date.parse('2026-06-10T14:00:00Z');
+		expect(isExpired('2026-06-10T13:59:59Z', now)).toBe(true);
+		expect(isExpired('2026-06-10T14:00:00Z', now)).toBe(true);
+		expect(isExpired('2026-06-10T14:00:01Z', now)).toBe(false);
+		expect(isExpired(null, now)).toBe(false);
 	});
 
 	it('classifies webhook delivery and endpoint status', () => {
