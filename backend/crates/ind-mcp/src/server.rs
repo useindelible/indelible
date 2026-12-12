@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ind_application::ports::{
     DocumentContentOperations, DocumentReaderOperations, ExtensionSaveOperations,
-    HighlightOperations, LibraryOperations, SearchOperations, TagOperations,
+    HighlightOperations, LibraryOperations, SearchOperations, SmartListOperations, TagOperations,
 };
 use ind_domain::{DocumentRef, LibraryEntryWithDocument, UserId};
 use rmcp::handler::server::common::reject_cursor;
@@ -27,6 +27,8 @@ document id (doc_...) or a library id (lib_...); every tool accepts either.";
 #[derive(Clone)]
 pub struct McpPorts {
     pub library: Arc<dyn LibraryOperations>,
+    /// Evaluates filter expressions over the library; `list_documents` builds one.
+    pub filters: Arc<dyn SmartListOperations>,
     pub tags: Arc<dyn TagOperations>,
     pub search: Arc<dyn SearchOperations>,
     pub reader: Arc<dyn DocumentReaderOperations>,

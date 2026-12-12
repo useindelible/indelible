@@ -1,8 +1,10 @@
 use ind_application::AppError;
-use ind_application::repos::Cursor;
-use ind_domain::{DocumentRef, DomainError, LibraryEntryWithDocument, TriageState, UserId};
+use ind_domain::{
+    DocumentRef, DocumentType, DomainError, FilterNode, FilterOp, LibraryEntryWithDocument,
+    TriageState, UserId,
+};
 use ind_mcp_types::{
-    BulkResult, DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location,
+    BulkResult, DocumentKind, DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location,
     MoveDocumentsInput, SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult,
 };
 use rmcp::handler::server::wrapper::{Json, Parameters};
@@ -29,6 +31,68 @@ pub(super) fn triage_state(location: Location) -> TriageState {
     }
 }
 
+fn kind(document_type: DocumentType) -> DocumentKind {
+    match document_type {
+        DocumentType::Article => DocumentKind::Article,
+        DocumentType::Book => DocumentKind::Book,
+        DocumentType::Email => DocumentKind::Email,
+        DocumentType::Pdf => DocumentKind::Pdf,
+        DocumentType::Tweet => DocumentKind::Tweet,
+        DocumentType::Video => DocumentKind::Video,
+        DocumentType::Podcast => DocumentKind::Podcast,
+    }
+}
+
+fn document_type(kind: DocumentKind) -> DocumentType {
+    match kind {
+        DocumentKind::Article => DocumentType::Article,
+        DocumentKind::Book => DocumentType::Book,
+        DocumentKind::Email => DocumentType::Email,
+        DocumentKind::Pdf => DocumentType::Pdf,
+        DocumentKind::Tweet => DocumentType::Tweet,
+        DocumentKind::Video => DocumentType::Video,
+        DocumentKind::Podcast => DocumentType::Podcast,
+    }
+}
+
+/// The list filters as the filter expression smart lists use, so the tool and the app
+/// read the library through the same query.
+fn list_filter(input: &ListDocumentsInput) -> FilterNode {
+    let condition = |field: &str, op: FilterOp, value: serde_json::Value| FilterNode::Condition {
+        field: field.to_owned(),
+        op,
+        value,
+    };
+    let equals = |field: &str, value: serde_json::Value| condition(field, FilterOp::Eq, value);
+
+    let conditions = [
+        input
+            .location
+            .map(|location| equals("triage_state", triage_state(location).as_str().into())),
+        input
+            .tag
+            .as_deref()
+            .map(|tag| equals("tag", tag.trim().into())),
+        input
+            .kind
+            .map(|kind| equals("item_type", document_type(kind).as_str().into())),
+        input
+            .favorite
+            .map(|value| equals("is_favorite", value.into())),
+        input
+            .shortlisted
+            .map(|value| equals("is_shortlisted", value.into())),
+        input.read.map(|value| equals("is_read", value.into())),
+        input
+            .updated_since
+            .as_deref()
+            .map(|since| condition("updated_at", FilterOp::Gte, since.trim().into())),
+    ];
+    FilterNode::And {
+        conditions: conditions.into_iter().flatten().collect(),
+    }
+}
+
 pub(super) fn summary(saved: LibraryEntryWithDocument) -> DocumentSummary {
     let LibraryEntryWithDocument {
         entry,
@@ -39,6 +103,7 @@ pub(super) fn summary(saved: LibraryEntryWithDocument) -> DocumentSummary {
     DocumentSummary {
         id: document.id.to_string(),
         library_id: entry.id.to_string(),
+        kind: kind(document.document_type),
         title: document.title,
         author: document.author,
         url: document.canonical_url.or(document.original_url),
@@ -115,7 +180,7 @@ impl McpServer {
     }
 
     #[tool(
-        description = "List saved documents, newest first. Filter by location (inbox, later or archive) or omit it for the whole library. Returns metadata only; page with next_cursor.",
+        description = "List saved documents, newest first. Narrow the list by location, tag, kind, favorite, shortlisted, read state or time of last change; omit every filter for the whole library. Returns metadata only; page with next_cursor.",
         annotations(read_only_hint = true)
     )]
     async fn list_documents(
@@ -125,12 +190,12 @@ impl McpServer {
     ) -> Result<Json<ListDocumentsOutput>, ToolError> {
         let page = self
             .ports
-            .library
-            .list(
+            .filters
+            .evaluate_library_filter(
                 user_id,
-                input.location.map(triage_state),
-                input.cursor.map(Cursor),
-                page_size(input.limit, 25, 100),
+                list_filter(&input),
+                input.cursor,
+                Some(page_size(input.limit, 25, 100)),
             )
             .await?;
 

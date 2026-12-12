@@ -10,10 +10,35 @@ pub enum Location {
     Archive,
 }
 
+/// What kind of thing a saved document is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DocumentKind {
+    Article,
+    Book,
+    Email,
+    Pdf,
+    Tweet,
+    Video,
+    Podcast,
+}
+
+/// Every filter that is given must match. Omit them all for the whole library.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 pub struct ListDocumentsInput {
-    /// Only documents in this location. Omit for the whole library.
+    /// Only documents in this location.
     pub location: Option<Location>,
+    /// Only documents carrying this tag.
+    pub tag: Option<String>,
+    /// Only documents of this kind.
+    pub kind: Option<DocumentKind>,
+    pub favorite: Option<bool>,
+    pub shortlisted: Option<bool>,
+    /// True for finished documents only, false for the ones not finished yet.
+    pub read: Option<bool>,
+    /// Only documents changed at or after this time, RFC 3339. A change is an
+    /// edit to the document or to its place in the library.
+    pub updated_since: Option<String>,
     /// `next_cursor` from the previous page.
     pub cursor: Option<String>,
     /// Documents per page, 1 to 100. Defaults to 25.
@@ -27,6 +52,7 @@ pub struct DocumentSummary {
     /// The caller's library entry for the document (`lib_...`). Tools accept
     /// either id.
     pub library_id: String,
+    pub kind: DocumentKind,
     pub title: String,
     pub author: Option<String>,
     pub url: Option<String>,
