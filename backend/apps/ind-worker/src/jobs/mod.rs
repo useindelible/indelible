@@ -7,6 +7,7 @@ pub mod email_ingest;
 pub mod email_unsubscribe;
 pub mod feed;
 pub mod integrations;
+pub mod library_export;
 pub mod reading_metrics;
 pub mod render;
 pub mod reprocess;

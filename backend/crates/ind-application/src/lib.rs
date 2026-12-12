@@ -46,6 +46,7 @@ pub use handlers::feed_preparation::{FeedPreparationConfig, FeedPreparationServi
 pub use handlers::highlight::{HighlightService, HighlightWithNote, LibraryHighlightItem};
 pub use handlers::home::{HomeDashboardData, HomeService};
 pub use handlers::library::LibraryService;
+pub use handlers::library_export::LibraryExportService;
 pub use handlers::library_upload::LibraryUploadService;
 pub use handlers::mila::{ChatTarget, MilaSessionService};
 pub use handlers::mila_config::MilaConfigService;

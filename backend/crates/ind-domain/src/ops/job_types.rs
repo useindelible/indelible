@@ -15,6 +15,7 @@ pub const WEBHOOK_DELIVER: &str = "webhook.deliver";
 pub const EMAIL_INGEST: &str = "email.ingest";
 pub const EMAIL_UNSUBSCRIBE: &str = "email.unsubscribe";
 pub const ACCOUNT_STORAGE_PURGE: &str = "account.storage_purge";
+pub const LIBRARY_EXPORT_MARKDOWN: &str = "library.export_markdown";
 pub const INTEGRATION_OBSIDIAN_SYNC_CONNECTION: &str = "integration.obsidian.sync_connection";
 pub const INTEGRATION_NOTION_EXPORT_DOCUMENT: &str = "integration.notion.export_document";
 pub const INTEGRATION_NOTION_SYNC_CONNECTION: &str = "integration.notion.sync_connection";

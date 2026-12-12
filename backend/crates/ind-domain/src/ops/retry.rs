@@ -105,6 +105,16 @@ pub fn retry_policy_for(job_type: &str) -> RetryPolicy {
             max_attempts: 2,
             backoff_durations: vec![Duration::from_secs(60), Duration::from_secs(300)],
         },
+        // Someone is waiting on the result, and an export that has not finished within
+        // its stall deadline is reported as failed whatever the queue still intends.
+        job_types::LIBRARY_EXPORT_MARKDOWN => RetryPolicy {
+            max_attempts: 3,
+            backoff_durations: vec![
+                Duration::from_secs(30),
+                Duration::from_secs(120),
+                Duration::from_secs(300),
+            ],
+        },
         // Not latency-sensitive: the account's rows are already gone and the
         // bucket cleanup only needs to happen eventually.
         job_types::ACCOUNT_STORAGE_PURGE => RetryPolicy {

@@ -364,6 +364,13 @@ pub async fn build_with_overrides(
         ),
     );
 
+    let library_export_ops = storage::build_library_export_ops(
+        &pool,
+        storage.as_ref(),
+        &config.server.base_url,
+        config.auth.csrf_secret.expose_secret().as_bytes(),
+    );
+
     let article_toc_ops: Option<Arc<dyn ind_application::ports::ArticleTocOperations>> =
         storage.clone().map(|storage| {
             Arc::new(
@@ -412,6 +419,7 @@ pub async fn build_with_overrides(
         highlight_ops,
         document_reader_ops,
         document_content_ops,
+        library_export_ops,
         article_toc_ops,
         home_ops,
         search_ops,

@@ -228,6 +228,7 @@ const UNSEEDED_ACKNOWLEDGED: &[(&str, &str)] = &[
     ("feed_deliveries", "user_id"),
     ("import_jobs", "user_id"),
     ("integration_connections", "user_id"),
+    ("library_exports", "user_id"),
     ("integration_oauth_tokens", "user_id"),
     ("library_entry_tags", "user_id"),
     ("lifecycle_actions", "user_id"),
