@@ -10,6 +10,7 @@ mod api {
     mod api_docs_tests;
     mod api_permission_enforcement_tests;
     mod api_token_issuance_tests;
+    mod api_token_lifecycle_tests;
     mod article_toc_journey_tests;
     mod asset_cookie_verification_tests;
     mod asset_serving_mode_tests;

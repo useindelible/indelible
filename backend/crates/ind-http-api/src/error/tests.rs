@@ -73,3 +73,19 @@ async fn insufficient_permissions_is_an_rfc_6750_problem_response() {
         "https://indelible.app/problems/insufficient-permissions"
     );
 }
+
+#[tokio::test]
+async fn unauthorized_responses_name_the_bearer_scheme() {
+    let response = ApiError::Unauthorized {
+        message: "authentication required".into(),
+    }
+    .into_response();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        response
+            .headers()
+            .get(http::header::WWW_AUTHENTICATE)
+            .expect("WWW-Authenticate header"),
+        "Bearer"
+    );
+}
