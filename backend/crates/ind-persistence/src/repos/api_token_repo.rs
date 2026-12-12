@@ -155,20 +155,18 @@ impl ApiTokenRepository for PgApiTokenRepository {
     }
 
     async fn update_last_used(&self, id: ApiTokenId) -> Result<(), AppError> {
-        let result = sqlx::query!(
-            "UPDATE api_tokens SET last_used_at = now() WHERE id = $1",
+        // Every authenticated request lands here, so the timestamp only moves
+        // once it is stale. Minute-level precision is all the UI shows.
+        sqlx::query!(
+            "UPDATE api_tokens
+             SET last_used_at = now()
+             WHERE id = $1
+               AND (last_used_at IS NULL OR last_used_at < now() - interval '5 minutes')",
             id.into_uuid(),
         )
         .execute(&self.pool)
         .await
         .map_err(map_sqlx_error)?;
-
-        if result.rows_affected() == 0 {
-            return Err(AppError::Domain(DomainError::NotFound {
-                entity: "api_token",
-                id: id.to_string(),
-            }));
-        }
 
         Ok(())
     }

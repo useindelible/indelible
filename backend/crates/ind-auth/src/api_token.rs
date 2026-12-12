@@ -174,7 +174,11 @@ impl<R: ApiTokenRepository> ApiTokenService<R> {
             return Err(AuthError::TokenExpired);
         }
 
-        self.repo.update_last_used(token.id).await?;
+        // Usage tracking is bookkeeping: a failed write must not turn a valid
+        // token into a rejected request.
+        if let Err(error) = self.repo.update_last_used(token.id).await {
+            tracing::warn!(%error, token_id = %token.id, "could not record API token use");
+        }
 
         Ok(ValidatedToken { token })
     }

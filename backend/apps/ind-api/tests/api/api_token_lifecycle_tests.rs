@@ -1,4 +1,5 @@
-use ind_test_support::{TestApp, TestAuthSession, spawn_app};
+use chrono::{DateTime, Utc};
+use ind_test_support::{TestApp, TestAuthSession, TestPersonalAccessToken, spawn_app};
 use reqwest::StatusCode;
 use serde_json::json;
 
@@ -59,4 +60,55 @@ async fn token_names_are_limited_by_characters_not_bytes() {
         )
         .await;
     assert_eq!(too_long.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+async fn last_used_at(app: &TestApp, session: &TestAuthSession) -> Option<DateTime<Utc>> {
+    let listed = json_response(
+        app.authed_client(session).get("/api/v1/tokens").await,
+        StatusCode::OK,
+    )
+    .await;
+    listed["data"][0]["last_used_at"]
+        .as_str()
+        .map(|value| value.parse().expect("last_used_at is a timestamp"))
+}
+
+#[tokio::test]
+async fn last_use_is_recorded_at_most_once_per_staleness_window() {
+    let app = spawn_app().await;
+    let session = app.create_web_session().await;
+    let created = json_response(
+        app.authed_client(&session)
+            .post_json(
+                "/api/v1/tokens",
+                &json!({"name": "tracked", "permissions": ["library:read"]}),
+            )
+            .await,
+        StatusCode::CREATED,
+    )
+    .await;
+    let token = TestPersonalAccessToken::new(created["raw_token"].as_str().unwrap());
+    assert_eq!(last_used_at(&app, &session).await, None);
+
+    let use_token = || async {
+        let response = app.authed_client(&token).get("/api/v1/tags").await;
+        assert_eq!(response.status(), StatusCode::OK);
+    };
+
+    use_token().await;
+    let first = last_used_at(&app, &session)
+        .await
+        .expect("first use is recorded");
+    use_token().await;
+    assert_eq!(last_used_at(&app, &session).await, Some(first));
+
+    sqlx::query("UPDATE api_tokens SET last_used_at = last_used_at - interval '10 minutes'")
+        .execute(app.pool())
+        .await
+        .unwrap();
+    use_token().await;
+    let refreshed = last_used_at(&app, &session)
+        .await
+        .expect("a stale timestamp is refreshed");
+    assert!(refreshed >= first, "{refreshed} should not precede {first}");
 }
