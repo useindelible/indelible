@@ -389,7 +389,7 @@ pub async fn build_with_overrides(
             ) as Arc<dyn ind_application::ports::ArticleTocOperations>
         });
 
-    let state = AppState {
+    let mut state = AppState {
         db: pool,
         config: app_config,
         jwt_secret,
@@ -397,6 +397,7 @@ pub async fn build_with_overrides(
             rate_limit_config.user_api,
         ),
         trusted_proxies: ind_http_api::middleware::ip_extract::TrustedProxies::default(),
+        optional_capabilities: Vec::new(),
         token_validator: api_token_service.clone(),
         user_lookup,
         auth_service: auth_service.clone(),
@@ -444,6 +445,12 @@ pub async fn build_with_overrides(
         event_repo: Some(event_repo),
         realtime_hub,
     };
+    if config.server.api_docs_enabled {
+        state.optional_capabilities.push("api_docs");
+    }
+    if crate::mcp::is_served(&state, config) {
+        state.optional_capabilities.push("mcp");
+    }
 
     Ok(ServiceBundle {
         state,

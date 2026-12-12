@@ -133,7 +133,7 @@ pub struct ServerSettings {
     #[serde(default = "default_api_docs_enabled")]
     pub api_docs_enabled: bool,
     /// Serves the Model Context Protocol endpoint at `/mcp`.
-    #[serde(default)]
+    #[serde(default = "default_mcp_enabled")]
     pub mcp_enabled: bool,
 }
 
@@ -159,6 +159,12 @@ fn default_web_root() -> String {
 }
 
 fn default_api_docs_enabled() -> bool {
+    true
+}
+
+// On by default like the rest of the API: the endpoint answers nothing without an API
+// key, and a key reaches no more through it than through the HTTP routes.
+fn default_mcp_enabled() -> bool {
     true
 }
 

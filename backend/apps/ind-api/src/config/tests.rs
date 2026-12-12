@@ -95,10 +95,10 @@ fn environment_projection_and_shared_boolean_grammar() {
 }
 
 #[test]
-fn mcp_is_off_until_switched_on() {
-    assert!(!production(&[]).unwrap().server.mcp_enabled);
+fn mcp_is_served_unless_switched_off() {
+    assert!(production(&[]).unwrap().server.mcp_enabled);
     assert!(
-        production(&[("MCP_ENABLED", "true")])
+        !production(&[("MCP_ENABLED", "false")])
             .unwrap()
             .server
             .mcp_enabled

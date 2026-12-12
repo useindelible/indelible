@@ -37,6 +37,9 @@ pub struct AppState {
     /// (trust no forwarded headers); populated in `ind-api`'s router from
     /// `TRUSTED_PROXIES`.
     pub trusted_proxies: TrustedProxies,
+    /// Capabilities that depend on how this instance is configured, listed after the
+    /// ones every instance of this version has.
+    pub optional_capabilities: Vec<&'static str>,
     pub token_validator: Arc<dyn TokenValidator>,
     pub user_lookup: Arc<dyn UserLookup>,
     pub auth_service: Arc<dyn AuthOperations>,
