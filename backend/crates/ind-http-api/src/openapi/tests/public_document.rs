@@ -140,3 +140,20 @@ fn documents_reference_paginated_items_instead_of_inlining_them() {
         }
     }
 }
+
+#[test]
+fn the_committed_api_reference_matches_the_public_document() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../website/openapi/indelible.json"
+    );
+    let committed: Value = serde_json::from_str(
+        &std::fs::read_to_string(path).expect("website/openapi/indelible.json is committed"),
+    )
+    .expect("the committed API document is JSON");
+
+    assert!(
+        committed == public_api_document().unwrap(),
+        "website/openapi/indelible.json is out of date; run scripts/export-openapi.sh"
+    );
+}
