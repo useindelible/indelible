@@ -44,6 +44,23 @@ impl McpFixture {
     pub async fn saved_document(&self, title: &str, body: &str) -> SavedDocument {
         save_document(&self.app, self.web.user.id, title, body).await
     }
+
+    /// A saved document whose readable HTML really is in object storage, for tools that
+    /// read the text.
+    pub async fn readable_document(&self, title: &str, html: &'static str) -> SavedDocument {
+        let saved = self.saved_document(title, "body").await;
+        self.app
+            .storage()
+            .await
+            .upload(
+                &format!("tests/mcp/{}", saved.document_id),
+                "text/html",
+                bytes::Bytes::from_static(html.as_bytes()),
+            )
+            .await
+            .expect("upload readable html");
+        saved
+    }
 }
 
 /// Highlights `text` on a document through the web API and returns its id.

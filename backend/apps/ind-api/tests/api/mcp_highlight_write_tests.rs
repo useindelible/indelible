@@ -1,0 +1,198 @@
+use ind_domain::{DocumentId, DocumentType};
+use ind_mcp_types::tool;
+use ind_test_support::{DocumentFactory, LibraryEntryFactory};
+use reqwest::StatusCode;
+use serde_json::{Value, json};
+
+use super::common::assert_json_response;
+use super::mcp_support::McpFixture;
+
+const PAGE: &str = "<html><body><h1>Ownership</h1>\
+    <p>Each value has <em>one</em> owner. Values move.</p>\
+    <p>Each value is dropped once.</p></body></html>";
+
+#[tokio::test]
+async fn a_quoted_passage_is_highlighted_once() {
+    let fixture = McpFixture::new().await;
+    let saved = fixture.readable_document("Ownership", PAGE).await;
+    let key = fixture.key(&["library:read", "library:write"]).await;
+    let mcp = fixture.app.authed_client(&key);
+
+    let created = mcp
+        .mcp_call(
+            tool::CREATE_HIGHLIGHT,
+            json!({
+                "document": saved.library_id,
+                "quote": "has one owner.",
+                "note": "the key rule",
+                "color": "blue",
+                "tags": ["Rust"]
+            }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(created["created"], true);
+    assert_eq!(created["document_id"], saved.document_id);
+
+    let repeated = mcp
+        .mcp_call(
+            tool::CREATE_HIGHLIGHT,
+            json!({"document": saved.document_id, "quote": "has  one\nowner."}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(repeated["created"], false);
+    assert_eq!(repeated["highlight_id"], created["highlight_id"]);
+
+    let stored = assert_json_response(
+        fixture
+            .web_client()
+            .get(&format!(
+                "/api/v1/documents/{}/highlights",
+                saved.document_id
+            ))
+            .await,
+        StatusCode::OK,
+    )
+    .await;
+    let highlights = stored["highlights"].as_array().unwrap();
+    assert_eq!(highlights.len(), 1);
+    assert_eq!(highlights[0]["text_content"], "has one owner.");
+    assert_eq!(highlights[0]["color"], "blue");
+    let anchor = &highlights[0]["source_locator"];
+    assert_eq!(anchor["type"], "text_quote");
+    assert!(
+        anchor["prefix"].as_str().unwrap().ends_with("Each value "),
+        "{anchor}"
+    );
+    assert!(
+        anchor["suffix"]
+            .as_str()
+            .unwrap()
+            .starts_with(" Values move."),
+        "{anchor}"
+    );
+
+    let unprepared = DocumentFactory::new(fixture.web.user.id)
+        .with_document_type(DocumentType::Article)
+        .insert(fixture.app.pool())
+        .await;
+    LibraryEntryFactory::new(fixture.web.user.id, unprepared.id)
+        .insert(fixture.app.pool())
+        .await;
+    for (document, quote, reason) in [
+        (saved.document_id.clone(), "Each value", "occurs 2 times"),
+        (
+            saved.document_id.clone(),
+            "no such words",
+            "not in the document",
+        ),
+        (saved.document_id.clone(), " ", "blank"),
+        (DocumentId::new().to_string(), "has one owner.", "not found"),
+        (unprepared.id.to_string(), "anything", ""),
+    ] {
+        let error = mcp
+            .mcp_call(
+                tool::CREATE_HIGHLIGHT,
+                json!({"document": document, "quote": quote}),
+            )
+            .await
+            .unwrap_err();
+        assert!(error.contains(reason), "{quote}: {error}");
+    }
+}
+
+#[tokio::test]
+async fn several_passages_are_highlighted_and_a_highlight_is_updated() {
+    let fixture = McpFixture::new().await;
+    let saved = fixture.readable_document("Ownership", PAGE).await;
+    let key = fixture.key(&["library:read", "library:write"]).await;
+    let mcp = fixture.app.authed_client(&key);
+
+    let request = json!({"highlights": [
+        {"document": saved.document_id, "quote": "Values move."},
+        {"document": saved.library_id, "quote": "is dropped once", "note": "RAII"},
+        {"document": saved.document_id, "quote": "never written"},
+        {"document": DocumentId::new().to_string(), "quote": "Values move."}
+    ]});
+    let first = mcp
+        .mcp_call(tool::CREATE_HIGHLIGHTS, request.clone())
+        .await
+        .unwrap();
+    let outcomes = |output: &Value| -> Vec<(String, Value)> {
+        output["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|result| {
+                (
+                    result["status"].as_str().unwrap().to_owned(),
+                    result["created"].clone(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(
+        outcomes(&first),
+        [
+            ("ok".to_owned(), json!(true)),
+            ("ok".to_owned(), json!(true)),
+            ("invalid".to_owned(), Value::Null),
+            ("not_found".to_owned(), Value::Null),
+        ]
+    );
+    assert_eq!(
+        (&first["succeeded"], &first["failed"]),
+        (&json!(2), &json!(2))
+    );
+    assert_eq!(first["results"][2]["index"], 2);
+
+    let second = mcp
+        .mcp_call(tool::CREATE_HIGHLIGHTS, request)
+        .await
+        .unwrap();
+    assert_eq!(
+        outcomes(&second)[..2],
+        [
+            ("ok".to_owned(), json!(false)),
+            ("ok".to_owned(), json!(false)),
+        ]
+    );
+    assert_eq!(
+        second["results"][1]["highlight_id"],
+        first["results"][1]["highlight_id"]
+    );
+
+    let noted = first["results"][1]["highlight_id"].clone();
+    let updated = mcp
+        .mcp_call(
+            tool::UPDATE_HIGHLIGHT,
+            json!({"highlight": noted, "note": "", "color": "green"}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(updated["color"], "green");
+    assert_eq!(updated["note"], Value::Null);
+    let listed = mcp
+        .mcp_call(
+            tool::LIST_HIGHLIGHTS,
+            json!({"document": saved.document_id}),
+        )
+        .await
+        .unwrap();
+    let changed = listed["highlights"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|highlight| highlight["id"] == noted)
+        .unwrap();
+    assert_eq!(changed["color"], "green");
+    assert_eq!(changed["note"], Value::Null);
+    assert_eq!(listed["highlights"].as_array().unwrap().len(), 2);
+
+    let nothing = mcp
+        .mcp_call(tool::UPDATE_HIGHLIGHT, json!({"highlight": noted}))
+        .await
+        .unwrap_err();
+    assert!(nothing.contains("note or a color"), "{nothing}");
+}
