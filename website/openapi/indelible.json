@@ -2833,6 +2833,83 @@
         ],
         "type": "object"
       },
+      "LibraryExportResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "document_count": {
+            "description": "Documents in the ZIP, once the export has completed.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "download_url": {
+            "description": "Where to download the ZIP, once the export has completed. The link needs no\ncredentials and works for fifteen minutes; fetch this resource again for a new one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "description": "Why the export failed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "description": "When the export and its file are removed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Export id with `exp_` prefix.",
+            "type": "string"
+          },
+          "size_bytes": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/LibraryExportState"
+          },
+          "updated_since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "document_count",
+          "created_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "LibraryExportState": {
+        "enum": [
+          "pending",
+          "running",
+          "completed",
+          "failed"
+        ],
+        "type": "string"
+      },
       "LibraryItemTypeCountResponse": {
         "properties": {
           "count": {
@@ -5201,6 +5278,19 @@
         "required": [
           "type"
         ],
+        "type": "object"
+      },
+      "StartLibraryExportRequest": {
+        "properties": {
+          "updated_since": {
+            "description": "Export only documents changed at or after this time. Omit for the whole library.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "StartSessionBody": {
@@ -8681,6 +8771,119 @@
         ],
         "x-indelible-permissions": [
           "library:write"
+        ]
+      }
+    },
+    "/api/v1/export/markdown": {
+      "post": {
+        "operationId": "start_library_export",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartLibraryExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryExportResponse"
+                }
+              }
+            },
+            "description": "The same export is already being built"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryExportResponse"
+                }
+              }
+            },
+            "description": "Export started"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "library:read permission required"
+          },
+          "409": {
+            "description": "A different export is still being built"
+          },
+          "503": {
+            "description": "Library export not configured"
+          }
+        },
+        "security": [
+          {
+            "api_token": []
+          }
+        ],
+        "summary": "Export the library as a ZIP of Markdown files",
+        "tags": [
+          "Export"
+        ],
+        "x-indelible-permissions": [
+          "library:read"
+        ]
+      }
+    },
+    "/api/v1/export/markdown/{export_id}": {
+      "get": {
+        "operationId": "get_library_export",
+        "parameters": [
+          {
+            "description": "Export id with exp_ prefix",
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryExportResponse"
+                }
+              }
+            },
+            "description": "Export status"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "library:read permission required"
+          },
+          "404": {
+            "description": "Export not found"
+          },
+          "503": {
+            "description": "Library export not configured"
+          }
+        },
+        "security": [
+          {
+            "api_token": []
+          }
+        ],
+        "summary": "Get a library export's status and download link",
+        "tags": [
+          "Export"
+        ],
+        "x-indelible-permissions": [
+          "library:read"
         ]
       }
     },

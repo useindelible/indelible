@@ -34,6 +34,7 @@ mod api {
     mod jwt_only_route_permission_tests;
     mod knowledge_settings_journey_tests;
     mod library_counts_journey_tests;
+    mod library_export_tests;
     mod library_ingest_failure_tests;
     mod library_read_state_tests;
     mod library_route_permission_tests;

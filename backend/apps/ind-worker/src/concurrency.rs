@@ -31,6 +31,12 @@ impl ConcurrencyLimiter {
             Arc::new(Semaphore::new(2)),
         );
 
+        // An export holds its whole ZIP in memory until it is uploaded.
+        semaphores.insert(
+            ind_domain::job_types::LIBRARY_EXPORT_MARKDOWN.into(),
+            Arc::new(Semaphore::new(1)),
+        );
+
         Self {
             semaphores,
             default_semaphore: Arc::new(Semaphore::new(5)),

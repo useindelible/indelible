@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE library_exports              SET status = 'failed', error = $2, finished_at = $3              WHERE id = $1 AND status = ANY (ARRAY['pending', 'running'])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c1b7abf431da120df445163a108b81e9df28196694e4b35e84220b50b8477f8c"
+}

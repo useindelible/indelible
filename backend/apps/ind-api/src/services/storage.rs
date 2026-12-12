@@ -1,13 +1,16 @@
 use std::sync::Arc;
 
 use crate::config::ServerConfig;
-use ind_application::ports::{DocumentContentOperations, ExtensionSaveOperations};
+use ind_application::ports::{
+    DocumentContentOperations, ExtensionSaveOperations, LibraryExportOperations,
+};
 use ind_application::repos::mila_config::MilaConfigRepository;
 use ind_application::storage::ObjectStorage;
+use ind_http_api::routes::asset_urls::SignedExportLinks;
 use ind_ingest::AssetBackedPreparedContentProvider;
 use ind_persistence::repos::{
     PgDocumentAssetRepository, PgDocumentLifecycle, PgDocumentRepository,
-    PgUserPreferencesRepository,
+    PgLibraryExportRepository, PgUserPreferencesRepository,
 };
 
 pub(super) struct StorageServices {
@@ -55,6 +58,20 @@ pub(super) fn build_extension_save_ops(
 }
 
 /// Document text is read from stored assets, so it exists only with object storage.
+/// Exports are files in object storage, so without storage there is nothing to offer.
+pub(super) fn build_library_export_ops(
+    pool: &sqlx::PgPool,
+    storage: Option<&Arc<dyn ObjectStorage>>,
+    base_url: &str,
+    server_secret: &[u8],
+) -> Option<Arc<dyn LibraryExportOperations>> {
+    storage?;
+    Some(Arc::new(ind_application::LibraryExportService::new(
+        Arc::new(PgLibraryExportRepository::new(pool.clone())),
+        Arc::new(SignedExportLinks::new(base_url, server_secret)),
+    )))
+}
+
 pub(super) fn build_document_content_ops(
     pool: &sqlx::PgPool,
     storage: Option<&Arc<dyn ObjectStorage>>,

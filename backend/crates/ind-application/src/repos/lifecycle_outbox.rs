@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 
 use ind_domain::{
     ArchiveAssetKind, AttachProvidedContentJob, DocumentId, EmbedDocumentJob,
-    ExtractEntitiesDocumentJob, PrepareDocumentJob, SearchReindexDocumentJob,
+    ExtractEntitiesDocumentJob, LibraryExportJob, PrepareDocumentJob, SearchReindexDocumentJob,
     SuggestTagsDocumentJob, SummarizeDocumentJob, UserId, YoutubeIngestDocumentJob, job_types,
 };
 
@@ -224,6 +224,24 @@ pub fn youtube_ingest_document_outbox(
         dedupe_key: Some(format!(
             "{}:{document_id}",
             job_types::DOCUMENT_YOUTUBE_INGEST
+        )),
+        available_at,
+    }
+}
+
+pub fn library_export_outbox(job: &LibraryExportJob, available_at: DateTime<Utc>) -> OutboxEntry {
+    #[expect(
+        clippy::expect_used,
+        reason = "serializing a plain owned struct with no map keys or non-string keys into serde_json::Value cannot fail"
+    )]
+    let payload = serde_json::to_value(job).expect("LibraryExportJob serializes");
+    OutboxEntry {
+        job_type: job_types::LIBRARY_EXPORT_MARKDOWN.into(),
+        payload,
+        dedupe_key: Some(format!(
+            "{}:{}",
+            job_types::LIBRARY_EXPORT_MARKDOWN,
+            job.export_id
         )),
         available_at,
     }
