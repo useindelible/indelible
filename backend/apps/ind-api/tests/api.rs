@@ -40,6 +40,7 @@ mod api {
     mod mark_unread_tests;
     mod mcp_document_tests;
     mod mcp_edit_tests;
+    mod mcp_highlight_list_tests;
     mod mcp_save_tests;
     mod mcp_support;
     mod mcp_tag_tests;

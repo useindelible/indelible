@@ -6,7 +6,10 @@ use uuid::Uuid;
 
 use ind_application::AppError;
 use ind_application::repos::event::MutationSideEffects;
-use ind_application::repos::highlight::{HighlightRepository, HighlightWrite};
+use ind_application::repos::highlight::{
+    HighlightFilter, HighlightRepository, HighlightWrite, LibraryHighlight,
+};
+use ind_application::repos::{Cursor, Page};
 use ind_domain::{
     DocumentId, DomainError, Highlight, HighlightId, HighlightNote, NewHighlight, Tag, UserId,
 };
@@ -15,6 +18,7 @@ use super::write_helpers::apply_mutation_side_effects_tx;
 use rows::{HighlightNoteRow, HighlightRow, HighlightTagRow, TagRow};
 
 mod document;
+mod library;
 mod rows;
 
 pub struct PgHighlightRepository {
@@ -33,6 +37,17 @@ pub(super) fn map_sqlx_error(err: sqlx::Error) -> AppError {
 
 #[async_trait::async_trait]
 impl HighlightRepository for PgHighlightRepository {
+    async fn list_library_page(
+        &self,
+        user_id: UserId,
+        filter: &HighlightFilter,
+        cursor: Option<Cursor>,
+        limit: u32,
+    ) -> Result<Page<LibraryHighlight>, AppError> {
+        self.list_library_page_impl(user_id, filter, cursor, limit)
+            .await
+    }
+
     async fn create(
         &self,
         highlight: &NewHighlight,

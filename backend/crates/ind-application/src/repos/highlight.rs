@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 
 use crate::error::AppError;
 use crate::repos::event::MutationSideEffects;
+use crate::repos::{Cursor, Page};
 use ind_domain::{DocumentId, Highlight, HighlightId, HighlightNote, NewHighlight, Tag, UserId};
 
 /// Result of a create keyed on a caller-supplied id. `IdTaken` means the row already existed
@@ -14,8 +15,35 @@ pub enum HighlightWrite {
     IdTaken,
 }
 
+/// Narrows a library-wide highlight listing. Every field that is set must match.
+#[derive(Debug, Clone, Default)]
+pub struct HighlightFilter {
+    /// Words to find in the highlighted text or in its note.
+    pub query: Option<String>,
+    pub document_id: Option<DocumentId>,
+    pub tag: Option<String>,
+    pub updated_since: Option<DateTime<Utc>>,
+}
+
+/// A highlight together with the title of the document it was made on.
+#[derive(Debug, Clone)]
+pub struct LibraryHighlight {
+    pub highlight: Highlight,
+    pub document_title: String,
+}
+
 #[async_trait::async_trait]
 pub trait HighlightRepository: Send + Sync {
+    /// Highlights on the documents saved in the library, newest first. Highlights on a
+    /// trashed or never-saved document are left out.
+    async fn list_library_page(
+        &self,
+        user_id: UserId,
+        filter: &HighlightFilter,
+        cursor: Option<Cursor>,
+        limit: u32,
+    ) -> Result<Page<LibraryHighlight>, AppError>;
+
     async fn create(
         &self,
         highlight: &NewHighlight,

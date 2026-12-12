@@ -15,9 +15,10 @@ use crate::event_intents::{highlight_deleted, highlight_noted, highlight_updated
 use crate::handlers::tag::tag_ids_for_change;
 use crate::ports::HighlightOperations;
 use crate::repos::event::MutationSideEffects;
-use crate::repos::highlight::HighlightRepository;
+use crate::repos::highlight::{HighlightFilter, HighlightRepository};
 use crate::repos::lifecycle_outbox::search_reindex_document_outbox;
 use crate::repos::tag::{TagChange, TagRepository};
+use crate::repos::{Cursor, Page};
 
 use validation::validate_color;
 
@@ -26,6 +27,13 @@ pub struct HighlightWithNote {
     pub highlight: Highlight,
     pub note: Option<HighlightNote>,
     pub tags: Vec<Tag>,
+}
+
+/// A highlight in a library-wide listing, where the document it belongs to has to be named.
+#[derive(Debug, Clone)]
+pub struct LibraryHighlightItem {
+    pub highlight: HighlightWithNote,
+    pub document_title: String,
 }
 
 pub struct HighlightService {
@@ -83,6 +91,56 @@ impl HighlightService {
             .highlight_repo
             .list_recent_by_user(user_id, limit)
             .await?;
+        self.with_notes_and_tags(user_id, highlights).await
+    }
+
+    pub async fn list_library_highlights(
+        &self,
+        user_id: UserId,
+        filter: HighlightFilter,
+        cursor: Option<String>,
+        limit: u32,
+    ) -> Result<Page<LibraryHighlightItem>, AppError> {
+        if filter
+            .query
+            .as_deref()
+            .is_some_and(|query| query.trim().is_empty())
+        {
+            return Err(AppError::Domain(DomainError::Validation {
+                field: "query".into(),
+                message: "must not be blank".into(),
+            }));
+        }
+        let page = self
+            .highlight_repo
+            .list_library_page(user_id, &filter, cursor.map(Cursor), limit)
+            .await?;
+        let (highlights, titles): (Vec<Highlight>, Vec<String>) = page
+            .items
+            .into_iter()
+            .map(|item| (item.highlight, item.document_title))
+            .unzip();
+        let items = self
+            .with_notes_and_tags(user_id, highlights)
+            .await?
+            .into_iter()
+            .zip(titles)
+            .map(|(highlight, document_title)| LibraryHighlightItem {
+                highlight,
+                document_title,
+            })
+            .collect();
+        Ok(Page {
+            items,
+            next_cursor: page.next_cursor,
+        })
+    }
+
+    async fn with_notes_and_tags(
+        &self,
+        user_id: UserId,
+        highlights: Vec<Highlight>,
+    ) -> Result<Vec<HighlightWithNote>, AppError> {
         let highlight_ids: Vec<HighlightId> = highlights.iter().map(|hl| hl.id).collect();
         let mut tags_by_highlight: HashMap<HighlightId, Vec<Tag>> = self
             .highlight_repo
@@ -260,6 +318,16 @@ impl HighlightOperations for HighlightService {
         limit: i64,
     ) -> BoxFuture<'_, Result<Vec<HighlightWithNote>, AppError>> {
         Box::pin(self.list_recent_highlights(user_id, limit))
+    }
+
+    fn list_library_highlights(
+        &self,
+        user_id: UserId,
+        filter: HighlightFilter,
+        cursor: Option<String>,
+        limit: u32,
+    ) -> BoxFuture<'_, Result<Page<LibraryHighlightItem>, AppError>> {
+        Box::pin(self.list_library_highlights(user_id, filter, cursor, limit))
     }
 
     fn list_highlight_tags(
