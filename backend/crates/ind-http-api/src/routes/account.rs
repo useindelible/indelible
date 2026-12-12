@@ -1,4 +1,4 @@
-mod dto;
+pub(crate) mod dto;
 
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Multipart, State};

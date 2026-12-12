@@ -19,6 +19,7 @@ mod api {
     mod common;
     mod disconnect_revocation_tests;
     mod document_annotation_journey_tests;
+    mod document_metadata_tests;
     mod document_search_tests;
     mod entity_resolution_journey_tests;
     mod epub_toc_chapter_list_tests;
