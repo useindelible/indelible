@@ -28,7 +28,7 @@ tower = { workspace = true }
 http = { workspace = true }
 reqwest = { version = "0.13", features = ["json", "multipart"] }
 jsonwebtoken = { workspace = true }
-testcontainers = "0.24"
+testcontainers = { version = "0.24", features = ["watchdog"] }
 fake = { version = "3", features = ["derive", "chrono", "uuid"] }
 rstest = "0.25"
 rand = { workspace = true }
