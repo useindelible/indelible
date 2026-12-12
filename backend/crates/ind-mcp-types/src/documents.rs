@@ -54,6 +54,14 @@ pub struct ListDocumentsOutput {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct MoveDocumentsInput {
+    /// Document ids (`doc_...`) or library ids (`lib_...`), at most 50.
+    pub documents: Vec<String>,
+    /// Where to move them.
+    pub location: Location,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct SearchDocumentsInput {
     /// Words or a quoted phrase to look for in titles and document text.
     pub query: String,

@@ -34,6 +34,7 @@ fn ports(state: &AppState) -> Option<McpPorts> {
         tags: state.tag_ops.clone()?,
         search: state.search_ops.clone()?,
         reader: state.document_reader_ops.clone()?,
+        highlights: state.highlight_ops.clone()?,
     };
     Some(ports)
 }

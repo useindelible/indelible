@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use ind_application::ports::{
-    DocumentReaderOperations, LibraryOperations, SearchOperations, TagOperations,
+    DocumentReaderOperations, HighlightOperations, LibraryOperations, SearchOperations,
+    TagOperations,
 };
 use ind_domain::{DocumentRef, LibraryEntryWithDocument, UserId};
 use rmcp::handler::server::common::reject_cursor;
@@ -29,6 +30,7 @@ pub struct McpPorts {
     pub tags: Arc<dyn TagOperations>,
     pub search: Arc<dyn SearchOperations>,
     pub reader: Arc<dyn DocumentReaderOperations>,
+    pub highlights: Arc<dyn HighlightOperations>,
 }
 
 #[derive(Clone)]

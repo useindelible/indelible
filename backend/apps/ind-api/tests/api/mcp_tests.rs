@@ -3,7 +3,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use super::common::assert_json_response;
-use super::mcp_support::{McpFixture, issue_key, save_document};
+use super::mcp_support::{McpFixture, highlight, issue_key, save_document};
 
 #[tokio::test]
 async fn a_key_lists_and_runs_only_the_tools_its_permissions_cover() {
@@ -22,7 +22,7 @@ async fn a_key_lists_and_runs_only_the_tools_its_permissions_cover() {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ind_mcp_types::tool::ALL);
+    assert_eq!(names, ind_mcp_types::tool::READ);
     for tool in tools {
         let name = &tool["name"];
         assert!(
@@ -38,7 +38,7 @@ async fn a_key_lists_and_runs_only_the_tools_its_permissions_cover() {
 
     let outsider = fixture.app.authed_client(&feeds_only);
     assert!(outsider.mcp_tool_names().await.is_empty());
-    for name in ind_mcp_types::tool::ALL {
+    for name in ind_mcp_types::tool::READ {
         let refused = outsider.mcp_call(name, json!({})).await.unwrap_err();
         assert!(refused.contains("library:read"), "{name}: {refused}");
     }
@@ -63,25 +63,10 @@ async fn read_tools_serve_the_callers_library_and_nobody_elses() {
         StatusCode::OK,
     )
     .await;
-    let highlight = assert_json_response(
-        web.post_json(
-            &format!("/api/v1/documents/{}/highlights", saved.document_id),
-            &json!({
-                "color": "yellow",
-                "text_content": "ownership",
-                "locator": {"type": "html", "start_offset": 0, "end_offset": 9}
-            }),
-        )
-        .await,
-        StatusCode::CREATED,
-    )
-    .await;
+    let highlight_id = highlight(&web, &saved.document_id, "ownership").await;
     assert_json_response(
         web.put_json(
-            &format!(
-                "/api/v1/highlights/{}/note",
-                highlight["id"].as_str().unwrap()
-            ),
+            &format!("/api/v1/highlights/{highlight_id}/note"),
             &json!({"body": "the core idea"}),
         )
         .await,
