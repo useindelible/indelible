@@ -353,6 +353,17 @@ pub async fn build_with_overrides(
             )) as Arc<dyn ind_application::ports::DocumentReaderOperations>
         });
 
+    let document_content_ops = storage::build_document_content_ops(
+        &pool,
+        storage.as_ref(),
+        Arc::new(
+            ind_application::repos::mila_config::DefaultingMilaConfigRepository::new(
+                repos.mila_config.clone(),
+                config.mila.clone(),
+            ),
+        ),
+    );
+
     let article_toc_ops: Option<Arc<dyn ind_application::ports::ArticleTocOperations>> =
         storage.clone().map(|storage| {
             Arc::new(
@@ -400,6 +411,7 @@ pub async fn build_with_overrides(
         feed_preparation_ops,
         highlight_ops,
         document_reader_ops,
+        document_content_ops,
         article_toc_ops,
         home_ops,
         search_ops,

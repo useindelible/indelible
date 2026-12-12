@@ -7,6 +7,7 @@ use rmcp::model::{CallToolResponse, CallToolResult, ContentBlock};
 
 /// A failure the calling model can read and act on. Reported as a tool result
 /// rather than a protocol error, which most clients hide from the model.
+#[derive(Debug)]
 pub(crate) struct ToolError(String);
 
 impl ToolError {

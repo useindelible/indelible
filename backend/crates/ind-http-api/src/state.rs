@@ -4,14 +4,15 @@ use ind_application::FeedPreparationConfig;
 use ind_application::asset_serving::AssetServingMode;
 use ind_application::ports::{
     AccountOperations, ApiTokenOperations, ArticleTocOperations, AuthOperations,
-    CollectionOperations, DocumentReaderOperations, EmailAliasOperations, EmailIngestOperations,
-    EmailSenderOperations, EntityOperations, ExportOperations, ExtensionAuthOperations,
-    ExtensionSaveOperations, FeedDeliveryOperations, FeedOperations, FeedPreparationOperations,
-    HighlightOperations, HomeOperations, ImportOperations, IntegrationOperations,
-    LibraryOperations, LibraryUploadOperations, MilaActionRetryPort, MilaChatPort, MilaConfigPort,
-    MilaPromptPresetPort, MilaSessionPort, OAuthOperations, OnboardingOperations, SearchOperations,
-    SettingsOperations, SmartListOperations, TagOperations, TokenValidator, TtsOperations,
-    UserLookup, WebhookOperations,
+    CollectionOperations, DocumentContentOperations, DocumentReaderOperations,
+    EmailAliasOperations, EmailIngestOperations, EmailSenderOperations, EntityOperations,
+    ExportOperations, ExtensionAuthOperations, ExtensionSaveOperations, FeedDeliveryOperations,
+    FeedOperations, FeedPreparationOperations, HighlightOperations, HomeOperations,
+    ImportOperations, IntegrationOperations, LibraryOperations, LibraryUploadOperations,
+    MilaActionRetryPort, MilaChatPort, MilaConfigPort, MilaPromptPresetPort, MilaSessionPort,
+    OAuthOperations, OnboardingOperations, SearchOperations, SettingsOperations,
+    SmartListOperations, TagOperations, TokenValidator, TtsOperations, UserLookup,
+    WebhookOperations,
 };
 use ind_application::repos::event::EventRepository;
 use ind_application::repos::oauth_flow::OAuthFlowRepository;
@@ -57,6 +58,7 @@ pub struct AppState {
     pub feed_preparation_ops: Option<Arc<dyn FeedPreparationOperations>>,
     pub highlight_ops: Option<Arc<dyn HighlightOperations>>,
     pub document_reader_ops: Option<Arc<dyn DocumentReaderOperations>>,
+    pub document_content_ops: Option<Arc<dyn DocumentContentOperations>>,
     pub article_toc_ops: Option<Arc<dyn ArticleTocOperations>>,
     pub home_ops: Option<Arc<dyn HomeOperations>>,
     pub search_ops: Option<Arc<dyn SearchOperations>>,

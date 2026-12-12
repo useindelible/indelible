@@ -54,6 +54,47 @@ pub struct ListDocumentsOutput {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct GetDocumentInput {
+    /// Document id (`doc_...`) or library id (`lib_...`).
+    pub document: String,
+    /// Character to start the content from. Defaults to 0; pass `next_offset`
+    /// from the previous call to continue.
+    pub offset: Option<usize>,
+    /// Most characters of content to return, 1 to 200000. Defaults to 50000.
+    pub max_chars: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ContentFormat {
+    Markdown,
+    /// Plain text, for documents with no rendered page such as PDFs and EPUBs.
+    Text,
+}
+
+/// One page of a document's content.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct DocumentContent {
+    pub format: ContentFormat,
+    pub text: String,
+    /// Where this page starts in the whole content, in characters.
+    pub offset: usize,
+    /// Length of the whole content, in characters.
+    pub total_chars: usize,
+    /// Present when more content follows; pass it as `offset`.
+    pub next_offset: Option<usize>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct GetDocumentOutput {
+    pub document: DocumentSummary,
+    pub tags: Vec<String>,
+    /// Absent while the document is still being prepared or has no readable
+    /// text.
+    pub content: Option<DocumentContent>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct MoveDocumentsInput {
     /// Document ids (`doc_...`) or library ids (`lib_...`), at most 50.
     pub documents: Vec<String>,

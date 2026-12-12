@@ -1,10 +1,13 @@
 use std::sync::Arc;
 
 use crate::config::ServerConfig;
-use ind_application::ports::ExtensionSaveOperations;
+use ind_application::ports::{DocumentContentOperations, ExtensionSaveOperations};
+use ind_application::repos::mila_config::MilaConfigRepository;
 use ind_application::storage::ObjectStorage;
+use ind_ingest::AssetBackedPreparedContentProvider;
 use ind_persistence::repos::{
-    PgDocumentAssetRepository, PgDocumentLifecycle, PgUserPreferencesRepository,
+    PgDocumentAssetRepository, PgDocumentLifecycle, PgDocumentRepository,
+    PgUserPreferencesRepository,
 };
 
 pub(super) struct StorageServices {
@@ -49,4 +52,24 @@ pub(super) fn build_extension_save_ops(
         tracing::warn!("S3 not configured — extension save endpoints will return 400");
         None
     }
+}
+
+/// Document text is read from stored assets, so it exists only with object storage.
+pub(super) fn build_document_content_ops(
+    pool: &sqlx::PgPool,
+    storage: Option<&Arc<dyn ObjectStorage>>,
+    mila_config: Arc<dyn MilaConfigRepository>,
+) -> Option<Arc<dyn DocumentContentOperations>> {
+    let storage = storage?;
+    let documents = Arc::new(PgDocumentRepository::new(pool.clone()));
+    let provider = AssetBackedPreparedContentProvider::new(
+        documents.clone(),
+        Arc::new(PgDocumentAssetRepository::new(pool.clone())),
+        mila_config,
+        Some(storage.clone()),
+    );
+    Some(Arc::new(ind_application::DocumentContentService::new(
+        documents,
+        Arc::new(provider),
+    )))
 }
