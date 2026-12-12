@@ -18,6 +18,7 @@ use super::dto::{note_conflict_response, note_response};
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Documents",
+    summary = "Get a document's note",
 )]
 pub async fn get_document_note(
     RequireLibraryRead {
@@ -56,6 +57,7 @@ pub async fn get_document_note(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Documents",
+    summary = "Create or update a document's note",
 )]
 pub async fn upsert_document_note(
     RequireLibraryWrite {

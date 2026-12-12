@@ -38,6 +38,7 @@ fn require_entity_ops(state: &AppState) -> Result<&dyn EntityOperations, ApiErro
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Entities",
+    summary = "List entities",
 )]
 pub async fn list_entities(
     RequireLibraryRead {
@@ -85,6 +86,7 @@ pub async fn list_entities(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Entities",
+    summary = "Get an entity with its co-occurrence stats",
 )]
 pub async fn get_entity(
     RequireLibraryRead {
@@ -120,6 +122,7 @@ pub async fn get_entity(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Entities",
+    summary = "List documents that mention an entity",
 )]
 pub async fn list_entity_documents(
     RequireLibraryRead {
@@ -163,6 +166,7 @@ pub async fn list_entity_documents(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Entities",
+    summary = "Update an entity's name or description",
 )]
 pub async fn update_entity(
     RequireLibraryWrite {
@@ -205,6 +209,7 @@ pub async fn update_entity(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Entities",
+    summary = "Merge an entity into another entity",
 )]
 pub async fn merge_entity(
     RequireLibraryWrite {

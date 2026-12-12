@@ -43,6 +43,7 @@ fn require_highlight_ops(state: &AppState) -> Result<&dyn HighlightOperations, A
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Highlights",
+    summary = "Change a highlight's color",
 )]
 pub async fn patch_highlight(
     RequireLibraryWrite {
@@ -86,6 +87,7 @@ pub async fn patch_highlight(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Highlights",
+    summary = "Delete a highlight",
 )]
 pub async fn delete_highlight(
     RequireLibraryWrite {
@@ -122,6 +124,7 @@ pub async fn delete_highlight(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Highlights",
+    summary = "Create or update a highlight's note",
 )]
 pub async fn upsert_note(
     RequireLibraryWrite {
@@ -159,6 +162,7 @@ pub async fn upsert_note(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Highlights",
+    summary = "Delete a highlight's note",
 )]
 pub async fn delete_note(
     RequireLibraryWrite {
@@ -191,6 +195,7 @@ pub async fn delete_note(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Highlights",
+    summary = "List a highlight's tags",
 )]
 pub async fn get_highlight_tags(
     RequireLibraryRead {
@@ -225,6 +230,7 @@ pub async fn get_highlight_tags(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Highlights",
+    summary = "Replace a highlight's tags",
 )]
 pub async fn set_highlight_tags(
     RequireLibraryWrite {

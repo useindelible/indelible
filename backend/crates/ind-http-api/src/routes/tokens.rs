@@ -130,6 +130,7 @@ pub async fn revoke_token(
     ),
     security(("api_token" = [])),
     tag = "API Tokens",
+    summary = "Get the API token making this request",
 )]
 pub async fn current_token(
     RequirePersonalAccessToken {

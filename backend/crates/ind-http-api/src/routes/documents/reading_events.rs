@@ -16,6 +16,7 @@ use super::*;
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Documents",
+    summary = "Append reading events for a document",
 )]
 pub async fn append_reading_events(
     RequireLibraryWrite {

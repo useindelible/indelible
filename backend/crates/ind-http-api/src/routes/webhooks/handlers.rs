@@ -12,6 +12,7 @@ use super::*;
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["webhooks:read"]))),
     tag = "Webhooks",
+    summary = "List webhook endpoints",
 )]
 pub async fn list_webhook_endpoints(
     RequireWebhooksRead {
@@ -51,6 +52,7 @@ pub async fn list_webhook_endpoints(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["webhooks:write"]))),
     tag = "Webhooks",
+    summary = "Create a webhook endpoint",
 )]
 pub async fn create_webhook_endpoint(
     RequireWebhooksWrite {
@@ -93,6 +95,7 @@ pub async fn create_webhook_endpoint(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["webhooks:write"]))),
     tag = "Webhooks",
+    summary = "Update a webhook endpoint",
 )]
 pub async fn update_webhook_endpoint(
     RequireWebhooksWrite {
@@ -155,6 +158,7 @@ pub async fn update_webhook_endpoint(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["webhooks:write"]))),
     tag = "Webhooks",
+    summary = "Delete a webhook endpoint",
 )]
 pub async fn delete_webhook_endpoint(
     RequireWebhooksWrite {
@@ -185,6 +189,7 @@ pub async fn delete_webhook_endpoint(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["webhooks:write"]))),
     tag = "Webhooks",
+    summary = "Rotate a webhook endpoint's secret",
 )]
 pub async fn rotate_webhook_secret(
     RequireWebhooksWrite {
@@ -226,6 +231,7 @@ pub async fn rotate_webhook_secret(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["webhooks:write"]))),
     tag = "Webhooks",
+    summary = "Send a test event to a webhook endpoint",
 )]
 pub async fn test_webhook_endpoint(
     RequireWebhooksWrite {
@@ -269,6 +275,7 @@ pub async fn test_webhook_endpoint(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["webhooks:read"]))),
     tag = "Webhooks",
+    summary = "List recent deliveries for a webhook endpoint",
 )]
 pub async fn list_webhook_deliveries(
     RequireWebhooksRead {

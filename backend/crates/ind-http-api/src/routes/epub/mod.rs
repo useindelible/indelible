@@ -18,7 +18,7 @@ use crate::middleware::RequireLibraryRead;
 use crate::routes::documents::parse_document_id;
 use crate::state::AppState;
 
-/// Get EPUB table of contents and metadata.
+/// Get an EPUB's table of contents and metadata
 ///
 /// Reads `epub_toc.json` from S3 via the Epub asset record.
 #[utoipa::path(
@@ -98,7 +98,7 @@ pub async fn get_epub_toc(
     Ok(response)
 }
 
-/// Get a single EPUB chapter by index.
+/// Get an EPUB chapter by index
 ///
 /// Reads `epub_ch_{index}.html` from S3. The S3 key prefix is derived
 /// from the Epub asset record's key by stripping the `epub_toc.json` suffix.

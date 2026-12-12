@@ -116,6 +116,7 @@ fn rate_limited_response(status: &ind_domain::SearchRateLimitStatus) -> Result<R
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Search",
+    summary = "Search documents and feed items",
 )]
 pub async fn search(
     RequireLibraryRead {
@@ -198,6 +199,7 @@ async fn enrich_results_with_senders(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Search",
+    summary = "Get search suggestions",
 )]
 pub async fn suggestions(
     RequireLibraryRead {
@@ -245,6 +247,7 @@ pub async fn suggestions(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Search",
+    summary = "List recent searches",
 )]
 pub async fn list_recent_searches(
     RequireLibraryRead {
@@ -272,6 +275,7 @@ pub async fn list_recent_searches(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Search",
+    summary = "Clear all recent searches",
 )]
 pub async fn clear_recent_searches(
     RequireLibraryWrite {
@@ -302,6 +306,7 @@ pub async fn clear_recent_searches(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Search",
+    summary = "Delete a recent search",
 )]
 pub async fn delete_recent_search(
     RequireLibraryWrite {

@@ -14,7 +14,7 @@ use crate::routes::documents::dto::{
 use crate::routes::documents::parse_document_id;
 use crate::state::AppState;
 
-/// Get the article table of contents.
+/// Get an article's table of contents
 ///
 /// Returns the derived outline for the document's readable content. `pending`
 /// means the outline is being derived (or the content is not readable yet);

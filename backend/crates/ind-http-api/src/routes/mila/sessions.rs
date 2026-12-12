@@ -23,6 +23,7 @@ use super::{parse_session_id, require_mila_session_ops, validation_error};
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:read"]))),
     tag = "Mila",
+    summary = "List Mila chat sessions",
 )]
 pub async fn list_sessions(
     RequireAiRead {
@@ -57,6 +58,7 @@ pub async fn list_sessions(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:write"]))),
     tag = "Mila",
+    summary = "Create a Mila chat session",
 )]
 pub async fn create_session(
     RequireAiWrite {
@@ -89,6 +91,7 @@ pub async fn create_session(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:read"]))),
     tag = "Mila",
+    summary = "Get the messages in a Mila chat session",
 )]
 pub async fn get_session_messages(
     RequireAiRead {
@@ -118,6 +121,7 @@ pub async fn get_session_messages(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:write"]))),
     tag = "Mila",
+    summary = "Delete a Mila chat session",
 )]
 pub async fn delete_session(
     RequireAiWrite {

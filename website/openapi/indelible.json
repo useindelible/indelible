@@ -6365,7 +6365,7 @@
             "api_token": []
           }
         ],
-        "summary": "Stream a TTS audio chunk with optional HTTP Range support.",
+        "summary": "Stream a TTS audio chunk, with HTTP Range support",
         "tags": [
           "TTS"
         ],
@@ -6426,6 +6426,7 @@
             "api_token": []
           }
         ],
+        "summary": "Download a document asset",
         "tags": [
           "Asset Proxy"
         ],
@@ -6483,6 +6484,7 @@
             "api_token": []
           }
         ],
+        "summary": "List collections",
         "tags": [
           "Collections"
         ],
@@ -6525,6 +6527,7 @@
             "api_token": []
           }
         ],
+        "summary": "Create a collection",
         "tags": [
           "Collections"
         ],
@@ -6563,6 +6566,7 @@
             "api_token": []
           }
         ],
+        "summary": "Delete a collection",
         "tags": [
           "Collections"
         ],
@@ -6606,6 +6610,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get a collection",
         "tags": [
           "Collections"
         ],
@@ -6662,6 +6667,7 @@
             "api_token": []
           }
         ],
+        "summary": "Update a collection",
         "tags": [
           "Collections"
         ],
@@ -6728,6 +6734,7 @@
             "api_token": []
           }
         ],
+        "summary": "List the child collections of a collection",
         "tags": [
           "Collections"
         ],
@@ -6797,6 +6804,7 @@
             "api_token": []
           }
         ],
+        "summary": "List library entries in a collection",
         "tags": [
           "Collections"
         ],
@@ -6846,6 +6854,7 @@
             "api_token": []
           }
         ],
+        "summary": "Add a library entry to a collection",
         "tags": [
           "Collections"
         ],
@@ -6893,6 +6902,7 @@
             "api_token": []
           }
         ],
+        "summary": "Remove a library entry from a collection",
         "tags": [
           "Collections"
         ],
@@ -6941,6 +6951,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get a document's reader view",
         "tags": [
           "Documents"
         ],
@@ -6998,6 +7009,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get a document asset's metadata and download URL",
         "tags": [
           "Documents"
         ],
@@ -7046,6 +7058,7 @@
             "api_token": []
           }
         ],
+        "summary": "List entities mentioned in a document",
         "tags": [
           "Documents"
         ],
@@ -7105,7 +7118,7 @@
             "api_token": []
           }
         ],
-        "summary": "Get a single EPUB chapter by index.",
+        "summary": "Get an EPUB chapter by index",
         "tags": [
           "EPUB"
         ],
@@ -7158,7 +7171,7 @@
             "api_token": []
           }
         ],
-        "summary": "Get EPUB table of contents and metadata.",
+        "summary": "Get an EPUB's table of contents and metadata",
         "tags": [
           "EPUB"
         ],
@@ -7207,6 +7220,7 @@
             "api_token": []
           }
         ],
+        "summary": "List a document's highlights with their notes",
         "tags": [
           "Documents"
         ],
@@ -7282,6 +7296,7 @@
             "api_token": []
           }
         ],
+        "summary": "Create a highlight on a document",
         "tags": [
           "Documents"
         ],
@@ -7323,6 +7338,7 @@
             "api_token": []
           }
         ],
+        "summary": "Mark a document as unread",
         "tags": [
           "Documents"
         ],
@@ -7371,6 +7387,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get a document's note",
         "tags": [
           "Documents"
         ],
@@ -7440,6 +7457,7 @@
             "api_token": []
           }
         ],
+        "summary": "Create or update a document's note",
         "tags": [
           "Documents"
         ],
@@ -7490,6 +7508,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get a document's playback state",
         "tags": [
           "TTS"
         ],
@@ -7535,6 +7554,7 @@
             "api_token": []
           }
         ],
+        "summary": "Save a document's playback state",
         "tags": [
           "TTS"
         ],
@@ -7589,6 +7609,7 @@
             "api_token": []
           }
         ],
+        "summary": "Record reading progress for a document",
         "tags": [
           "Documents"
         ],
@@ -7653,6 +7674,7 @@
             "api_token": []
           }
         ],
+        "summary": "Append reading events for a document",
         "tags": [
           "Documents"
         ],
@@ -7704,6 +7726,7 @@
             "api_token": []
           }
         ],
+        "summary": "Request reprocessing of a document",
         "tags": [
           "Documents"
         ],
@@ -7756,7 +7779,7 @@
             "api_token": []
           }
         ],
-        "summary": "Get the article table of contents.",
+        "summary": "Get an article's table of contents",
         "tags": [
           "Documents"
         ],
@@ -7817,6 +7840,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get metadata for a TTS chunk",
         "tags": [
           "TTS"
         ],
@@ -7875,6 +7899,7 @@
             "api_token": []
           }
         ],
+        "summary": "Start a TTS session for a document",
         "tags": [
           "TTS"
         ],
@@ -7943,6 +7968,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get an element's timestamps within a TTS chunk",
         "tags": [
           "TTS"
         ],
@@ -7978,6 +8004,7 @@
             "api_token": []
           }
         ],
+        "summary": "List email aliases",
         "tags": [
           "Email Aliases"
         ],
@@ -8026,6 +8053,7 @@
             "api_token": []
           }
         ],
+        "summary": "Create an email alias",
         "tags": [
           "Email Aliases"
         ],
@@ -8067,6 +8095,7 @@
             "api_token": []
           }
         ],
+        "summary": "Retire an email alias",
         "tags": [
           "Email Aliases"
         ],
@@ -8127,6 +8156,7 @@
             "api_token": []
           }
         ],
+        "summary": "List email senders",
         "tags": [
           "Email Senders"
         ],
@@ -8188,6 +8218,7 @@
             "api_token": []
           }
         ],
+        "summary": "Update an email sender",
         "tags": [
           "Email Senders"
         ],
@@ -8236,6 +8267,7 @@
             "api_token": []
           }
         ],
+        "summary": "Block an email sender and queue an unsubscribe",
         "tags": [
           "Email Senders"
         ],
@@ -8307,6 +8339,7 @@
             "api_token": []
           }
         ],
+        "summary": "List entities",
         "tags": [
           "Entities"
         ],
@@ -8352,6 +8385,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get an entity with its co-occurrence stats",
         "tags": [
           "Entities"
         ],
@@ -8411,6 +8445,7 @@
             "api_token": []
           }
         ],
+        "summary": "Update an entity's name or description",
         "tags": [
           "Entities"
         ],
@@ -8480,6 +8515,7 @@
             "api_token": []
           }
         ],
+        "summary": "List documents that mention an entity",
         "tags": [
           "Entities"
         ],
@@ -8538,6 +8574,7 @@
             "api_token": []
           }
         ],
+        "summary": "Merge an entity into another entity",
         "tags": [
           "Entities"
         ],
@@ -8582,6 +8619,7 @@
             "api_token": []
           }
         ],
+        "summary": "Download an Obsidian export artifact",
         "tags": [
           "Export"
         ],
@@ -8626,6 +8664,7 @@
             "api_token": []
           }
         ],
+        "summary": "Queue library entries for an Obsidian refresh",
         "tags": [
           "Export"
         ],
@@ -8673,6 +8712,7 @@
             "api_token": []
           }
         ],
+        "summary": "Record a renamed Obsidian note path",
         "tags": [
           "Export"
         ],
@@ -8717,6 +8757,7 @@
             "api_token": []
           }
         ],
+        "summary": "Start an Obsidian export run",
         "tags": [
           "Export"
         ],
@@ -8765,6 +8806,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get the status of an Obsidian export run",
         "tags": [
           "Export"
         ],
@@ -8823,6 +8865,7 @@
             "api_token": []
           }
         ],
+        "summary": "Acknowledge the results of an Obsidian export run",
         "tags": [
           "Export"
         ],
@@ -8907,6 +8950,7 @@
             "api_token": []
           }
         ],
+        "summary": "List feed deliveries",
         "tags": [
           "Feed"
         ],
@@ -8951,6 +8995,7 @@
             "api_token": []
           }
         ],
+        "summary": "Mark all feed deliveries as seen",
         "tags": [
           "Feed"
         ],
@@ -8998,6 +9043,7 @@
             "api_token": []
           }
         ],
+        "summary": "Prepare upcoming feed deliveries for reading",
         "tags": [
           "Feed"
         ],
@@ -9029,6 +9075,7 @@
             "api_token": []
           }
         ],
+        "summary": "Count unseen feed deliveries",
         "tags": [
           "Feed"
         ],
@@ -9074,6 +9121,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get a feed delivery",
         "tags": [
           "Feed"
         ],
@@ -9119,6 +9167,7 @@
             "api_token": []
           }
         ],
+        "summary": "Dismiss a feed delivery",
         "tags": [
           "Feed"
         ],
@@ -9170,6 +9219,7 @@
             "api_token": []
           }
         ],
+        "summary": "Prepare a feed delivery for reading and mark it seen",
         "tags": [
           "Feed"
         ],
@@ -9215,6 +9265,7 @@
             "api_token": []
           }
         ],
+        "summary": "Mark a feed delivery as seen",
         "tags": [
           "Feed"
         ],
@@ -9283,6 +9334,7 @@
             "api_token": []
           }
         ],
+        "summary": "Search public feed sources",
         "tags": [
           "Feeds"
         ],
@@ -9340,6 +9392,7 @@
             "api_token": []
           }
         ],
+        "summary": "List feed subscriptions",
         "tags": [
           "Feeds"
         ],
@@ -9392,6 +9445,7 @@
             "api_token": []
           }
         ],
+        "summary": "Subscribe to a feed",
         "tags": [
           "Feeds"
         ],
@@ -9444,6 +9498,7 @@
             "api_token": []
           }
         ],
+        "summary": "Import feed subscriptions from an OPML file",
         "tags": [
           "Feeds"
         ],
@@ -9482,6 +9537,7 @@
             "api_token": []
           }
         ],
+        "summary": "Unsubscribe from a feed",
         "tags": [
           "Feeds"
         ],
@@ -9538,6 +9594,7 @@
             "api_token": []
           }
         ],
+        "summary": "Update a feed subscription",
         "tags": [
           "Feeds"
         ],
@@ -9583,6 +9640,7 @@
             "api_token": []
           }
         ],
+        "summary": "Retry polling a feed subscription",
         "tags": [
           "Feeds"
         ],
@@ -9665,6 +9723,7 @@
             "api_token": []
           }
         ],
+        "summary": "Delete a highlight",
         "tags": [
           "Highlights"
         ],
@@ -9721,6 +9780,7 @@
             "api_token": []
           }
         ],
+        "summary": "Change a highlight's color",
         "tags": [
           "Highlights"
         ],
@@ -9759,6 +9819,7 @@
             "api_token": []
           }
         ],
+        "summary": "Delete a highlight's note",
         "tags": [
           "Highlights"
         ],
@@ -9815,6 +9876,7 @@
             "api_token": []
           }
         ],
+        "summary": "Create or update a highlight's note",
         "tags": [
           "Highlights"
         ],
@@ -9860,6 +9922,7 @@
             "api_token": []
           }
         ],
+        "summary": "List a highlight's tags",
         "tags": [
           "Highlights"
         ],
@@ -9916,6 +9979,7 @@
             "api_token": []
           }
         ],
+        "summary": "Replace a highlight's tags",
         "tags": [
           "Highlights"
         ],
@@ -9959,6 +10023,7 @@
             "api_token": []
           }
         ],
+        "summary": "List recent import jobs",
         "tags": [
           "Imports"
         ],
@@ -10004,6 +10069,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get the status of an import job",
         "tags": [
           "Imports"
         ],
@@ -10050,6 +10116,7 @@
             "api_token": []
           }
         ],
+        "summary": "Upload files to start an import job",
         "tags": [
           "Imports"
         ],
@@ -10088,6 +10155,7 @@
             "api_token": []
           }
         ],
+        "summary": "Roll back an import job",
         "tags": [
           "Imports"
         ],
@@ -10119,6 +10187,7 @@
             "api_token": []
           }
         ],
+        "summary": "List integrations and available OAuth providers",
         "tags": [
           "Integrations"
         ],
@@ -10150,6 +10219,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get or create the Obsidian connection",
         "tags": [
           "Integrations"
         ],
@@ -10188,6 +10258,7 @@
             "api_token": []
           }
         ],
+        "summary": "Disconnect an integration",
         "tags": [
           "Integrations"
         ],
@@ -10256,6 +10327,7 @@
             "api_token": []
           }
         ],
+        "summary": "List library entries and their Notion export selection",
         "tags": [
           "Integrations"
         ],
@@ -10296,6 +10368,7 @@
             "api_token": []
           }
         ],
+        "summary": "Select or deselect library entries for Notion export",
         "tags": [
           "Integrations"
         ],
@@ -10344,6 +10417,7 @@
             "api_token": []
           }
         ],
+        "summary": "Archive a Notion page and queue its re-export",
         "tags": [
           "Integrations"
         ],
@@ -10383,6 +10457,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get Notion export settings",
         "tags": [
           "Integrations"
         ],
@@ -10430,6 +10505,7 @@
             "api_token": []
           }
         ],
+        "summary": "Update Notion export settings",
         "tags": [
           "Integrations"
         ],
@@ -10488,6 +10564,7 @@
             "api_token": []
           }
         ],
+        "summary": "Render a preview of an Obsidian export",
         "tags": [
           "Integrations"
         ],
@@ -10533,6 +10610,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get Obsidian export settings",
         "tags": [
           "Integrations"
         ],
@@ -10586,6 +10664,7 @@
             "api_token": []
           }
         ],
+        "summary": "Update Obsidian export settings",
         "tags": [
           "Integrations"
         ],
@@ -10631,6 +10710,7 @@
             "api_token": []
           }
         ],
+        "summary": "Queue a sync for an integration",
         "tags": [
           "Integrations"
         ],
@@ -10686,6 +10766,7 @@
             "api_token": []
           }
         ],
+        "summary": "Start OAuth authorization for an integration",
         "tags": [
           "Integrations"
         ],
@@ -10758,6 +10839,7 @@
             "api_token": []
           }
         ],
+        "summary": "List library entries",
         "tags": [
           "Library"
         ],
@@ -10800,6 +10882,7 @@
             "api_token": []
           }
         ],
+        "summary": "Save a URL to the library",
         "tags": [
           "Library"
         ],
@@ -10831,6 +10914,7 @@
             "api_token": []
           }
         ],
+        "summary": "Count active library entries",
         "tags": [
           "Library"
         ],
@@ -10879,6 +10963,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get read-state and item-type counts for the library",
         "tags": [
           "Library"
         ],
@@ -10926,6 +11011,7 @@
             "api_token": []
           }
         ],
+        "summary": "Save a feed delivery to the library",
         "tags": [
           "Library"
         ],
@@ -10973,6 +11059,7 @@
             "api_token": []
           }
         ],
+        "summary": "Query library entries with a filter expression",
         "tags": [
           "Library"
         ],
@@ -11042,6 +11129,7 @@
             "api_token": []
           }
         ],
+        "summary": "List library entries in the trash",
         "tags": [
           "Library"
         ],
@@ -11073,6 +11161,7 @@
             "api_token": []
           }
         ],
+        "summary": "Empty the library trash",
         "tags": [
           "Library"
         ],
@@ -11140,6 +11229,7 @@
             "api_token": []
           }
         ],
+        "summary": "Upload a file to the library",
         "tags": [
           "Library"
         ],
@@ -11171,6 +11261,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get the maximum upload size",
         "tags": [
           "Library"
         ],
@@ -11209,6 +11300,7 @@
             "api_token": []
           }
         ],
+        "summary": "Move a library entry to the trash",
         "tags": [
           "Library"
         ],
@@ -11252,6 +11344,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get a library entry",
         "tags": [
           "Library"
         ],
@@ -11297,6 +11390,7 @@
             "api_token": []
           }
         ],
+        "summary": "Toggle a library entry's favorite status",
         "tags": [
           "Library"
         ],
@@ -11335,6 +11429,7 @@
             "api_token": []
           }
         ],
+        "summary": "Permanently delete a library entry",
         "tags": [
           "Library"
         ],
@@ -11380,6 +11475,7 @@
             "api_token": []
           }
         ],
+        "summary": "Restore a library entry from the trash",
         "tags": [
           "Library"
         ],
@@ -11425,6 +11521,7 @@
             "api_token": []
           }
         ],
+        "summary": "Toggle a library entry's shortlist status",
         "tags": [
           "Library"
         ],
@@ -11470,6 +11567,7 @@
             "api_token": []
           }
         ],
+        "summary": "List a library entry's tags",
         "tags": [
           "Library"
         ],
@@ -11526,6 +11624,7 @@
             "api_token": []
           }
         ],
+        "summary": "Replace a library entry's tags",
         "tags": [
           "Library"
         ],
@@ -11584,6 +11683,7 @@
             "api_token": []
           }
         ],
+        "summary": "Move a library entry to inbox, later or archive",
         "tags": [
           "Library"
         ],
@@ -11612,6 +11712,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get the Mila configuration",
         "tags": [
           "Mila"
         ],
@@ -11654,6 +11755,7 @@
             "api_token": []
           }
         ],
+        "summary": "Save the Mila configuration",
         "tags": [
           "Mila"
         ],
@@ -11698,6 +11800,7 @@
             "api_token": []
           }
         ],
+        "summary": "Save the Mila configuration and queue reindexing",
         "tags": [
           "Mila"
         ],
@@ -11744,6 +11847,7 @@
             "api_token": []
           }
         ],
+        "summary": "Test connectivity to Mila's providers",
         "tags": [
           "Mila"
         ],
@@ -11807,6 +11911,7 @@
             "api_token": []
           }
         ],
+        "summary": "Retry a Mila action for a document",
         "tags": [
           "Mila"
         ],
@@ -11836,6 +11941,7 @@
             "api_token": []
           }
         ],
+        "summary": "List Mila prompt presets",
         "tags": [
           "Mila"
         ],
@@ -11878,6 +11984,7 @@
             "api_token": []
           }
         ],
+        "summary": "Create a Mila prompt preset",
         "tags": [
           "Mila"
         ],
@@ -11916,6 +12023,7 @@
             "api_token": []
           }
         ],
+        "summary": "Delete a Mila prompt preset",
         "tags": [
           "Mila"
         ],
@@ -11972,6 +12080,7 @@
             "api_token": []
           }
         ],
+        "summary": "Update a Mila prompt preset",
         "tags": [
           "Mila"
         ],
@@ -12014,6 +12123,7 @@
             "api_token": []
           }
         ],
+        "summary": "List Mila chat sessions",
         "tags": [
           "Mila"
         ],
@@ -12059,6 +12169,7 @@
             "api_token": []
           }
         ],
+        "summary": "Create a Mila chat session",
         "tags": [
           "Mila"
         ],
@@ -12097,6 +12208,7 @@
             "api_token": []
           }
         ],
+        "summary": "Delete a Mila chat session",
         "tags": [
           "Mila"
         ],
@@ -12142,6 +12254,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get the messages in a Mila chat session",
         "tags": [
           "Mila"
         ],
@@ -12170,6 +12283,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get Mila embedding status",
         "tags": [
           "Mila"
         ],
@@ -12251,6 +12365,7 @@
             "api_token": []
           }
         ],
+        "summary": "Ask Mila a question and stream the answer",
         "tags": [
           "Mila"
         ],
@@ -12323,6 +12438,7 @@
             "api_token": []
           }
         ],
+        "summary": "Search documents and feed items",
         "tags": [
           "Search"
         ],
@@ -12347,6 +12463,7 @@
             "api_token": []
           }
         ],
+        "summary": "Clear all recent searches",
         "tags": [
           "Search"
         ],
@@ -12391,6 +12508,7 @@
             "api_token": []
           }
         ],
+        "summary": "List recent searches",
         "tags": [
           "Search"
         ],
@@ -12429,6 +12547,7 @@
             "api_token": []
           }
         ],
+        "summary": "Delete a recent search",
         "tags": [
           "Search"
         ],
@@ -12489,6 +12608,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get search suggestions",
         "tags": [
           "Search"
         ],
@@ -12546,6 +12666,7 @@
             "api_token": []
           }
         ],
+        "summary": "List smart lists",
         "tags": [
           "Smart Lists"
         ],
@@ -12588,6 +12709,7 @@
             "api_token": []
           }
         ],
+        "summary": "Create a smart list",
         "tags": [
           "Smart Lists"
         ],
@@ -12626,6 +12748,7 @@
             "api_token": []
           }
         ],
+        "summary": "Delete a smart list",
         "tags": [
           "Smart Lists"
         ],
@@ -12669,6 +12792,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get a smart list",
         "tags": [
           "Smart Lists"
         ],
@@ -12725,6 +12849,7 @@
             "api_token": []
           }
         ],
+        "summary": "Update a smart list",
         "tags": [
           "Smart Lists"
         ],
@@ -12794,6 +12919,7 @@
             "api_token": []
           }
         ],
+        "summary": "List library entries that match a smart list",
         "tags": [
           "Smart Lists"
         ],
@@ -12849,6 +12975,7 @@
             "api_token": []
           }
         ],
+        "summary": "Pin or unpin a smart list",
         "tags": [
           "Smart Lists"
         ],
@@ -12917,6 +13044,7 @@
             "api_token": []
           }
         ],
+        "summary": "List tags",
         "tags": [
           "Tags"
         ],
@@ -12962,6 +13090,7 @@
             "api_token": []
           }
         ],
+        "summary": "Create a tag",
         "tags": [
           "Tags"
         ],
@@ -13009,6 +13138,7 @@
             "api_token": []
           }
         ],
+        "summary": "Merge tags into a target tag",
         "tags": [
           "Tags"
         ],
@@ -13047,6 +13177,7 @@
             "api_token": []
           }
         ],
+        "summary": "Delete a tag",
         "tags": [
           "Tags"
         ],
@@ -13090,6 +13221,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get a tag",
         "tags": [
           "Tags"
         ],
@@ -13149,6 +13281,7 @@
             "api_token": []
           }
         ],
+        "summary": "Update a tag",
         "tags": [
           "Tags"
         ],
@@ -13229,6 +13362,7 @@
             "api_token": []
           }
         ],
+        "summary": "List library entries with a tag",
         "tags": [
           "Tags"
         ],
@@ -13309,6 +13443,7 @@
             "api_token": []
           }
         ],
+        "summary": "List highlights with a tag",
         "tags": [
           "Tags"
         ],
@@ -13343,6 +13478,7 @@
             "api_token": []
           }
         ],
+        "summary": "Get the API token making this request",
         "tags": [
           "API Tokens"
         ]
@@ -13371,7 +13507,7 @@
             "api_token": []
           }
         ],
-        "summary": "List the user's voice personas (including built-ins).",
+        "summary": "List voice personas, including the built-in ones",
         "tags": [
           "TTS"
         ],
@@ -13411,7 +13547,7 @@
             "api_token": []
           }
         ],
-        "summary": "Create a new voice persona.",
+        "summary": "Create a voice persona",
         "tags": [
           "TTS"
         ],
@@ -13447,6 +13583,7 @@
             "api_token": []
           }
         ],
+        "summary": "List webhook endpoints",
         "tags": [
           "Webhooks"
         ],
@@ -13492,6 +13629,7 @@
             "api_token": []
           }
         ],
+        "summary": "Create a webhook endpoint",
         "tags": [
           "Webhooks"
         ],
@@ -13533,6 +13671,7 @@
             "api_token": []
           }
         ],
+        "summary": "Delete a webhook endpoint",
         "tags": [
           "Webhooks"
         ],
@@ -13592,6 +13731,7 @@
             "api_token": []
           }
         ],
+        "summary": "Update a webhook endpoint",
         "tags": [
           "Webhooks"
         ],
@@ -13640,6 +13780,7 @@
             "api_token": []
           }
         ],
+        "summary": "List recent deliveries for a webhook endpoint",
         "tags": [
           "Webhooks"
         ],
@@ -13688,6 +13829,7 @@
             "api_token": []
           }
         ],
+        "summary": "Rotate a webhook endpoint's secret",
         "tags": [
           "Webhooks"
         ],
@@ -13749,6 +13891,7 @@
             "api_token": []
           }
         ],
+        "summary": "Send a test event to a webhook endpoint",
         "tags": [
           "Webhooks"
         ],
