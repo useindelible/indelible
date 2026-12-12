@@ -31,6 +31,7 @@ pub(crate) fn routes(state: &AppState, config: &ServerConfig) -> Router {
 fn ports(state: &AppState) -> Option<McpPorts> {
     let ports = McpPorts {
         library: state.library_ops.clone()?,
+        filters: state.smart_list_ops.clone()?,
         tags: state.tag_ops.clone()?,
         search: state.search_ops.clone()?,
         reader: state.document_reader_ops.clone()?,

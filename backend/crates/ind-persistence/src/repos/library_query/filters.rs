@@ -72,6 +72,12 @@ fn push_filter_condition(
         "tag" => push_tag_filter(builder, op, value),
         "collection" => push_collection_filter(builder, op, value),
         "is_favorite" => push_boolean_filter(builder, "le.is_favorite", field, op, value),
+        "is_shortlisted" => push_boolean_filter(builder, "le.is_shortlisted", field, op, value),
+        // Read means finished, the same test the library counts use; a document nobody has
+        // opened has no state row and is unread.
+        "is_read" => {
+            push_boolean_filter(builder, "(uds.finished_at IS NOT NULL)", field, op, value)
+        }
         "item_type" => push_text_filter(builder, "d.document_type", field, op, value, false),
         "triage_state" => push_text_filter(builder, "le.triage_state", field, op, value, false),
         // domain accepts eq/neq/in only (matches the validator and FE field defs); contains is
@@ -87,6 +93,15 @@ fn push_filter_condition(
         "has_unsubscribe" => push_has_unsubscribe_filter(builder, op, value),
         "sender_blocked" => push_sender_blocked_filter(builder, op, value),
         "saved_at" => push_timestamp_filter(builder, "le.saved_at", field, op, value),
+        // An edit to the document (title, content) and a change to the entry (location,
+        // favorite) both count as the saved document having changed.
+        "updated_at" => push_timestamp_filter(
+            builder,
+            "GREATEST(le.updated_at, d.updated_at)",
+            field,
+            op,
+            value,
+        ),
         "published_at" => push_timestamp_filter(builder, "d.published_at", field, op, value),
         _ => Err(validation_error(&format!("unsupported field: {field}"))),
     }

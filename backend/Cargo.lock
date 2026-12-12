@@ -3395,6 +3395,7 @@ dependencies = [
  "ind-html",
  "ind-mcp-types",
  "rmcp",
+ "serde_json",
  "tracing",
 ]
 

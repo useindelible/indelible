@@ -9,10 +9,10 @@ mod tags;
 
 pub use bulk::{BulkResult, ItemResult, ItemStatus, MAX_BULK_ITEMS};
 pub use documents::{
-    ContentFormat, DocumentContent, DocumentEdit, DocumentSummary, EditDocumentsInput,
-    GetDocumentInput, GetDocumentOutput, ListDocumentsInput, ListDocumentsOutput, Location,
-    MoveDocumentsInput, SaveDocumentInput, SaveDocumentOutput, SearchDocumentsInput,
-    SearchDocumentsOutput, SearchMode, SearchResult,
+    ContentFormat, DocumentContent, DocumentEdit, DocumentKind, DocumentSummary,
+    EditDocumentsInput, GetDocumentInput, GetDocumentOutput, ListDocumentsInput,
+    ListDocumentsOutput, Location, MoveDocumentsInput, SaveDocumentInput, SaveDocumentOutput,
+    SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult,
 };
 pub use highlights::{
     DeleteHighlightInput, DeleteHighlightOutput, GetDocumentHighlightsInput,

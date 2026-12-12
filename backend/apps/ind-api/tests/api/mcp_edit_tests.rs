@@ -115,3 +115,90 @@ async fn documents_are_edited_one_by_one_and_edits_can_be_repeated() {
         .unwrap();
     assert_eq!(untouched["title"], "Theirs");
 }
+
+async fn titles(mcp: &AuthedClient<'_>, filter: Value) -> Vec<String> {
+    let listed = mcp.mcp_call(tool::LIST_DOCUMENTS, filter).await.unwrap();
+    let mut titles: Vec<String> = listed["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|document| document["title"].as_str().unwrap().to_owned())
+        .collect();
+    titles.sort();
+    titles
+}
+
+#[tokio::test]
+async fn the_document_list_narrows_by_every_filter_given() {
+    let fixture = McpFixture::new().await;
+    let plain = fixture.saved_document("Plain", "body").await;
+    let marked = fixture.saved_document("Marked", "body").await;
+    let key = fixture.key(&["library:read", "library:write"]).await;
+    let mcp = fixture.app.authed_client(&key);
+    let before_the_edit = chrono::Utc::now().to_rfc3339();
+
+    mcp.mcp_call(
+        tool::EDIT_DOCUMENTS,
+        json!({"documents": [{
+            "document": marked.document_id,
+            "favorite": true,
+            "shortlisted": true,
+            "read": true
+        }]}),
+    )
+    .await
+    .unwrap();
+    mcp.mcp_call(
+        tool::ADD_TAGS_TO_DOCUMENT,
+        json!({"document": marked.document_id, "tags": ["Keep"]}),
+    )
+    .await
+    .unwrap();
+    mcp.mcp_call(
+        tool::MOVE_DOCUMENTS,
+        json!({"documents": [marked.document_id], "location": "later"}),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(titles(&mcp, json!({})).await, ["Marked", "Plain"]);
+    for only_marked in [
+        json!({"favorite": true}),
+        json!({"shortlisted": true}),
+        json!({"read": true}),
+        json!({"tag": " keep "}),
+        json!({"location": "later"}),
+        json!({"updated_since": before_the_edit}),
+        json!({"favorite": true, "read": true, "tag": "keep", "kind": "article"}),
+    ] {
+        assert_eq!(
+            titles(&mcp, only_marked.clone()).await,
+            ["Marked"],
+            "{only_marked}"
+        );
+    }
+    for only_plain in [
+        json!({"favorite": false}),
+        json!({"read": false}),
+        json!({"location": "inbox"}),
+    ] {
+        assert_eq!(
+            titles(&mcp, only_plain.clone()).await,
+            ["Plain"],
+            "{only_plain}"
+        );
+    }
+    assert!(titles(&mcp, json!({"kind": "pdf"})).await.is_empty());
+    assert!(
+        titles(&mcp, json!({"favorite": true, "location": "inbox"}))
+            .await
+            .is_empty()
+    );
+    assert_eq!(listed(&mcp, &plain.document_id).await["kind"], "article");
+
+    let bad_time = mcp
+        .mcp_call(tool::LIST_DOCUMENTS, json!({"updated_since": "yesterday"}))
+        .await
+        .unwrap_err();
+    assert!(bad_time.contains("not a valid timestamp"), "{bad_time}");
+}
