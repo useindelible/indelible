@@ -1,7 +1,8 @@
 use chrono::Utc;
+use ind_application::AppError;
 use ind_application::repos::api_token::ApiTokenRepository;
 pub use ind_domain::ApiPermission;
-use ind_domain::{ApiToken, ApiTokenId, UserId};
+use ind_domain::{ApiToken, ApiTokenId, DomainError, UserId};
 
 use crate::crypto;
 use crate::error::AuthError;
@@ -135,14 +136,11 @@ impl<R: ApiTokenRepository> ApiTokenService<R> {
         user_id: UserId,
         token_id: ApiTokenId,
     ) -> Result<(), AuthError> {
-        let token = self
-            .repo
-            .find_by_id(token_id, user_id)
-            .await?
-            .ok_or(AuthError::TokenInvalid)?;
-
-        if token.user_id != user_id {
-            return Err(AuthError::TokenInvalid);
+        if self.repo.find_by_id(token_id, user_id).await?.is_none() {
+            return Err(AuthError::Repo(AppError::Domain(DomainError::NotFound {
+                entity: "API token",
+                id: token_id.to_string(),
+            })));
         }
 
         self.repo.delete(token_id, user_id).await?;
