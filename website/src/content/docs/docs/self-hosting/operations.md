@@ -129,3 +129,12 @@ mixing versions across a migration boundary is untested.
   stdout, so any Docker log driver works.
 - `docker compose ps` shows the health state of `postgres` and `silo` from
   their built-in healthchecks.
+
+### Download links in proxy logs
+
+A finished library export is downloaded through a link of the form
+`/api/v1/assets/exports/<id>?expires=...&sig=...`. The `sig` value is the credential:
+anyone holding the whole link can download that export until it expires, fifteen
+minutes after it was issued. Indelible's own logs record the path without the query
+string. If your reverse proxy writes access logs, leave the query string out of them
+or redact `sig`.

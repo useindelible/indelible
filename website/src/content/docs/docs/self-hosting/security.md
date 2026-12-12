@@ -51,6 +51,11 @@ create accounts, then return it to `false`.
   `X-Forwarded-For` to evade auth rate limits.
 - **`CORS_ORIGINS`**: lock this to the exact origin(s) serving your web app. Never
   use a wildcard.
+- **API tokens and MCP**: the API reference at `/swagger-ui/` and the MCP endpoint at
+  `/mcp` are served by default. Both need an API token to reach any data, and a token
+  can do only what its permissions allow. Switch them off with `API_DOCS_ENABLED=false`
+  and `MCP_ENABLED=false` if you do not use them. See
+  [Use the API with a token](/docs/how-to/api-tokens/).
 
 ## Server-side fetch protections
 
