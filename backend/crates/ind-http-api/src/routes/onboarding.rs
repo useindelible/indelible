@@ -84,6 +84,7 @@ pub struct CompleteStepRequest {
     ),
     security(("bearer" = [])),
     tag = "Onboarding",
+    summary = "Get onboarding progress",
 )]
 pub async fn get_onboarding(
     RequireVerifiedUserAccessJwt(Principal { user_id, .. }): RequireVerifiedUserAccessJwt,
@@ -113,6 +114,7 @@ pub async fn get_onboarding(
     ),
     security(("bearer" = [])),
     tag = "Onboarding",
+    summary = "Mark an onboarding step complete",
 )]
 pub async fn complete_step(
     RequireVerifiedUserAccessJwt(Principal { user_id, .. }): RequireVerifiedUserAccessJwt,
@@ -162,6 +164,7 @@ pub async fn complete_step(
     ),
     security(("bearer" = [])),
     tag = "Onboarding",
+    summary = "Skip onboarding",
 )]
 pub async fn skip_onboarding(
     RequireVerifiedUserAccessJwt(Principal { user_id, .. }): RequireVerifiedUserAccessJwt,

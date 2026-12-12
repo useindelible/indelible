@@ -26,6 +26,7 @@ pub(crate) use dto::{
     ),
     security(("bearer" = [])),
     tag = "API Tokens",
+    summary = "List the account's API tokens",
 )]
 pub async fn list_tokens(
     RequireVerifiedWebAccess(auth_user): RequireVerifiedWebAccess,
@@ -54,6 +55,7 @@ pub async fn list_tokens(
     ),
     security(("bearer" = [])),
     tag = "API Tokens",
+    summary = "Create an API token",
 )]
 pub async fn create_token(
     RequireVerifiedWebAccess(auth_user): RequireVerifiedWebAccess,
@@ -100,6 +102,7 @@ pub async fn create_token(
     ),
     security(("bearer" = [])),
     tag = "API Tokens",
+    summary = "Revoke an API token",
 )]
 pub async fn revoke_token(
     RequireVerifiedWebAccess(auth_user): RequireVerifiedWebAccess,

@@ -56,6 +56,7 @@ async fn presigned_redirect(storage: &dyn ObjectStorage, key: &str) -> Result<Re
     ),
     security(("bearer" = []), ("asset_cookie" = [])),
     tag = "Asset Proxy",
+    summary = "Download a profile avatar",
 )]
 pub async fn stream_avatar(
     asset_access: AvatarAssetAccess,

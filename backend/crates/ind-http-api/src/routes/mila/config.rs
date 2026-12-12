@@ -93,7 +93,7 @@ pub async fn upsert_config(
     path = "/api/v1/mila/config/reindex",
     request_body = UpsertMilaConfigBody,
     responses(
-        (status = 200, description = "Updated Mila configuration and queued a full embedding reindex", body = MilaConfigResponse),
+        (status = 200, description = "Updated Mila configuration and queued documents for re-embedding", body = MilaConfigResponse),
         (status = 401, description = "Authentication required"),
         (status = 422, description = "Validation error"),
     ),

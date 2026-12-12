@@ -20,6 +20,7 @@ pub(crate) use dto::{
     responses((status = 200, description = "Preference settings", body = PreferencesSettingsResponse)),
     security(("bearer" = [])),
     tag = "Settings",
+    summary = "Get preference settings",
 )]
 pub async fn get_preferences(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
@@ -40,6 +41,7 @@ pub async fn get_preferences(
     responses((status = 200, description = "Updated preference settings", body = PreferencesSettingsResponse)),
     security(("bearer" = [])),
     tag = "Settings",
+    summary = "Update preference settings",
 )]
 pub async fn update_preferences(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
@@ -61,6 +63,7 @@ pub async fn update_preferences(
     responses((status = 200, description = "Notification settings", body = NotificationsSettingsResponse)),
     security(("bearer" = [])),
     tag = "Settings",
+    summary = "Get notification settings",
 )]
 pub async fn get_notifications(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
@@ -81,6 +84,7 @@ pub async fn get_notifications(
     responses((status = 200, description = "Updated notification settings", body = NotificationsSettingsResponse)),
     security(("bearer" = [])),
     tag = "Settings",
+    summary = "Update notification settings",
 )]
 pub async fn update_notifications(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
@@ -101,6 +105,7 @@ pub async fn update_notifications(
     responses((status = 200, description = "Archival settings", body = ArchivalSettingsResponse)),
     security(("bearer" = [])),
     tag = "Settings",
+    summary = "Get archival settings",
 )]
 pub async fn get_archival(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
@@ -121,6 +126,7 @@ pub async fn get_archival(
     responses((status = 200, description = "Updated archival settings", body = ArchivalSettingsResponse)),
     security(("bearer" = [])),
     tag = "Settings",
+    summary = "Update archival settings",
 )]
 pub async fn update_archival(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,

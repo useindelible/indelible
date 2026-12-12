@@ -120,10 +120,12 @@ fn public_document_keeps_only_tags_in_use() {
 }
 
 #[test]
-fn every_public_operation_has_a_summary() {
-    let public = public_api_document().unwrap();
+fn every_operation_has_a_summary() {
+    // The public document is cut from the full one, so this covers both: the API
+    // reference and the comments on every generated client method.
+    let full = openapi_document().unwrap();
 
-    let missing: Vec<String> = operations(&public)
+    let missing: Vec<String> = operations(&full)
         .into_iter()
         .filter(|(_, _, operation)| {
             operation["summary"]
@@ -140,7 +142,7 @@ fn every_public_operation_has_a_summary() {
 
     assert!(
         missing.is_empty(),
-        "public operations without a summary:\n{}",
+        "operations without a summary:\n{}",
         missing.join("\n")
     );
 }

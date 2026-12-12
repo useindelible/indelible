@@ -39,6 +39,7 @@ fn require_home_ops(state: &AppState) -> Result<&dyn HomeOperations, ApiError> {
     ),
     security(("bearer" = [])),
     tag = "Home",
+    summary = "Get the home dashboard",
 )]
 pub async fn get_home(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
@@ -75,6 +76,7 @@ pub async fn get_home(
     ),
     security(("bearer" = [])),
     tag = "Home",
+    summary = "Get home dashboard settings",
 )]
 pub async fn get_home_settings(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
@@ -102,6 +104,7 @@ pub async fn get_home_settings(
     ),
     security(("bearer" = [])),
     tag = "Home",
+    summary = "Update home dashboard settings",
 )]
 pub async fn update_home_settings(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
