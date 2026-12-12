@@ -15,8 +15,7 @@ pub const MCP_PATH: &str = "/mcp";
 /// The MCP endpoint, or a plain 404 in its place. The path is always claimed
 /// so a disabled endpoint never falls through to the web app's index page.
 pub(crate) fn routes(state: &AppState, config: &ServerConfig) -> Router {
-    let enabled = config.server.mcp_enabled.then(|| ports(state)).flatten();
-    let Some(ports) = enabled else {
+    let Some(ports) = served_ports(state, config) else {
         return Router::new().route(MCP_PATH, any(|| async { StatusCode::NOT_FOUND }));
     };
 
@@ -26,6 +25,16 @@ pub(crate) fn routes(state: &AppState, config: &ServerConfig) -> Router {
     Router::new().route_service(MCP_PATH, service).route_layer(
         axum::middleware::from_fn_with_state(state.clone(), authenticate),
     )
+}
+
+/// Whether this instance answers at `/mcp`: switched on, and every service the tools
+/// call is configured.
+pub(crate) fn is_served(state: &AppState, config: &ServerConfig) -> bool {
+    served_ports(state, config).is_some()
+}
+
+fn served_ports(state: &AppState, config: &ServerConfig) -> Option<McpPorts> {
+    config.server.mcp_enabled.then(|| ports(state)).flatten()
 }
 
 fn ports(state: &AppState) -> Option<McpPorts> {

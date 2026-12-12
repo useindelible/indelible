@@ -1,5 +1,6 @@
 mod dto;
 
+use axum::extract::State;
 use axum::routing::get;
 use axum::{Json, Router};
 
@@ -18,9 +19,13 @@ const CAPABILITIES: &[&str] = &["epub_chapter_list", "note_precondition"];
     ),
     tag = "Server",
 )]
-pub async fn get_capabilities() -> Json<ServerCapabilitiesResponse> {
+pub async fn get_capabilities(State(state): State<AppState>) -> Json<ServerCapabilitiesResponse> {
     Json(ServerCapabilitiesResponse {
-        capabilities: CAPABILITIES.iter().map(ToString::to_string).collect(),
+        capabilities: CAPABILITIES
+            .iter()
+            .chain(&state.optional_capabilities)
+            .map(ToString::to_string)
+            .collect(),
     })
 }
 
