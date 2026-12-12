@@ -56,22 +56,30 @@ pub(super) fn summary(saved: LibraryEntryWithDocument) -> DocumentSummary {
 }
 
 impl McpServer {
+    /// Resolves one item of a bulk call. Unlike `saved_document`, a miss is a typed
+    /// not-found, so the item is reported as such instead of failing the call.
+    pub(super) async fn bulk_item(
+        &self,
+        user_id: UserId,
+        document: &str,
+    ) -> Result<LibraryEntryWithDocument, AppError> {
+        let reference: DocumentRef = document.parse()?;
+        let saved = self.ports.library.resolve(user_id, reference).await?;
+        saved.ok_or_else(|| {
+            AppError::Domain(DomainError::NotFound {
+                entity: "saved document",
+                id: document.to_owned(),
+            })
+        })
+    }
+
     async fn move_document(
         &self,
         user_id: UserId,
         document: &str,
         state: TriageState,
     ) -> Result<(), AppError> {
-        let reference: DocumentRef = document.parse()?;
-        let saved = self
-            .ports
-            .library
-            .resolve(user_id, reference)
-            .await?
-            .ok_or_else(|| DomainError::NotFound {
-                entity: "saved document",
-                id: document.to_owned(),
-            })?;
+        let saved = self.bulk_item(user_id, document).await?;
         self.ports
             .library
             .set_triage(user_id, saved.entry.id, state)

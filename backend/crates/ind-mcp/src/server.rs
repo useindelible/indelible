@@ -44,6 +44,7 @@ impl McpServer {
     pub fn new(ports: McpPorts) -> Self {
         let router = Self::document_tools()
             + Self::content_tools()
+            + Self::edit_tools()
             + Self::tag_tools()
             + Self::highlight_tools();
         Self {

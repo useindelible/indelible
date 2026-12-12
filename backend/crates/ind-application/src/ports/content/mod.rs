@@ -13,6 +13,7 @@ use crate::handlers::extension_save::{
     FullArchiveInput, QuickSaveInput, ReaderSaveInput, SaveResult,
 };
 use crate::repos::Page;
+use crate::repos::library::LibraryFlag;
 use crate::repos::tag::TagChange;
 use crate::{
     AppError, CollectionWithCount, HighlightWithNote, HomeDashboardData, PreferencesSection,

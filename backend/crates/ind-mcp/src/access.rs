@@ -1,4 +1,4 @@
-use ind_domain::{ApiPermission, UserId};
+use ind_domain::{ApiPermission, ApiTokenId, EventOrigin, UserId};
 use rmcp::handler::server::common::{AsRequestContext, FromContextPart};
 use rmcp::model::Tool;
 use rmcp::service::RequestContext;
@@ -9,6 +9,7 @@ use rmcp::{ErrorData, RoleServer};
 #[derive(Debug, Clone)]
 pub struct McpCaller {
     pub user_id: UserId,
+    pub token_id: ApiTokenId,
     pub permissions: Vec<ApiPermission>,
 }
 
@@ -71,5 +72,15 @@ pub(crate) struct ReadAccess(pub UserId);
 impl<C: AsRequestContext> FromContextPart<C> for ReadAccess {
     fn from_context_part(context: &mut C) -> Result<Self, ErrorData> {
         authorize(context.as_request_context(), ApiPermission::LibraryRead).map(Self)
+    }
+}
+
+/// Who a reading-state change is attributed to: the API key making the call.
+pub(crate) struct Origin(pub EventOrigin);
+
+impl<C: AsRequestContext> FromContextPart<C> for Origin {
+    fn from_context_part(context: &mut C) -> Result<Self, ErrorData> {
+        caller(context.as_request_context())
+            .map(|caller| Self(EventOrigin::ApiToken(caller.token_id)))
     }
 }

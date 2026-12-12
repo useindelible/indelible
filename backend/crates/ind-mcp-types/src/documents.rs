@@ -140,3 +140,24 @@ pub struct SearchDocumentsOutput {
     /// Present when more results follow.
     pub next_cursor: Option<String>,
 }
+
+/// The change to make to one document. Fields left out are untouched.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct DocumentEdit {
+    /// Document id (`doc_...`) or library id (`lib_...`).
+    pub document: String,
+    /// New title, 1 to 500 characters.
+    pub title: Option<String>,
+    /// New author, at most 200 characters. An empty string removes the author.
+    pub author: Option<String>,
+    pub favorite: Option<bool>,
+    pub shortlisted: Option<bool>,
+    /// True marks the document as read; false marks it unread.
+    pub read: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct EditDocumentsInput {
+    /// One entry per document to change, at most 50.
+    pub documents: Vec<DocumentEdit>,
+}

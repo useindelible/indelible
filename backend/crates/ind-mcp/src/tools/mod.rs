@@ -1,5 +1,6 @@
 mod content;
 mod documents;
+mod edits;
 mod highlights;
 mod tags;
 
