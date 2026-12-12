@@ -11,8 +11,8 @@ pub mod tts_adapter;
 
 pub use crate::services::tts::TtsResolvedChunk;
 pub use ai::{
-    CreateMilaPromptPresetRequest, CreateMilaSessionRequest, MilaActionRetryPort, MilaChatPort,
-    MilaConfigPort, MilaPromptPresetPort, MilaProviderTestResult, MilaSessionPort,
+    CreateMilaPromptPresetRequest, CreateMilaSessionRequest, LibrarySearch, MilaActionRetryPort,
+    MilaChatPort, MilaConfigPort, MilaPromptPresetPort, MilaProviderTestResult, MilaSessionPort,
     MilaStreamOutputStream, MilaStreamRequest, RetryMilaDocumentAction, TestMilaConfigRequest,
     TtsOperations, UpdateMilaConfigRequest, UpdateMilaPromptPresetRequest,
     UpsertPlaybackStateInput,

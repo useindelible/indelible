@@ -1,5 +1,6 @@
 mod context;
 mod fusion;
+mod library_search;
 mod prompting;
 mod retrieval;
 mod streaming;

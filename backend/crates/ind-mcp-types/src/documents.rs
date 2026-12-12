@@ -130,7 +130,8 @@ pub struct MoveDocumentsInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct SearchDocumentsInput {
-    /// Words or a quoted phrase to look for in titles and document text.
+    /// What to look for in titles and document text: words, a quoted phrase,
+    /// or a description of the idea when the key may use AI.
     pub query: String,
     /// `next_cursor` from the previous page.
     pub cursor: Option<String>,
@@ -144,6 +145,9 @@ pub struct SearchDocumentsInput {
 pub enum SearchMode {
     /// Matched on the words in the query.
     Keyword,
+    /// Matched on meaning as well as words, using the embedding provider set up
+    /// for Mila. The whole ranking comes back as one page.
+    Hybrid,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

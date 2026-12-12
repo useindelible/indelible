@@ -84,3 +84,13 @@ impl<C: AsRequestContext> FromContextPart<C> for Origin {
             .map(|caller| Self(EventOrigin::ApiToken(caller.token_id)))
     }
 }
+
+/// Whether the key may send the user's words to an AI provider. Tools that can work
+/// without one ask for this instead of failing a key that lacks `ai:use`.
+pub(crate) struct AiAccess(pub bool);
+
+impl<C: AsRequestContext> FromContextPart<C> for AiAccess {
+    fn from_context_part(context: &mut C) -> Result<Self, ErrorData> {
+        caller(context.as_request_context()).map(|caller| Self(caller.allows(ApiPermission::AiUse)))
+    }
+}

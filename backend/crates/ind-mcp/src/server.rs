@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use ind_application::ports::{
     DocumentContentOperations, DocumentReaderOperations, ExtensionSaveOperations,
-    HighlightOperations, LibraryOperations, SearchOperations, SmartListOperations, TagOperations,
+    HighlightOperations, LibraryOperations, MilaChatPort, SearchOperations, SmartListOperations,
+    TagOperations,
 };
 use ind_domain::{DocumentRef, LibraryEntryWithDocument, UserId};
 use rmcp::handler::server::common::reject_cursor;
@@ -31,6 +32,8 @@ pub struct McpPorts {
     pub filters: Arc<dyn SmartListOperations>,
     pub tags: Arc<dyn TagOperations>,
     pub search: Arc<dyn SearchOperations>,
+    /// Absent on an instance with no AI provider configured.
+    pub mila: Option<Arc<dyn MilaChatPort>>,
     pub reader: Arc<dyn DocumentReaderOperations>,
     pub content: Arc<dyn DocumentContentOperations>,
     /// Saves that arrive with their content, as the browser extension's do.
