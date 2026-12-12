@@ -238,21 +238,7 @@ pub async fn set_highlight_tags(
     let highlight_ops = require_highlight_ops(&state)?;
     let highlight_id = dto::parse_highlight_id(&highlight_id)?;
 
-    if body.tags.len() > 20 {
-        return Err(ApiError::ValidationError {
-            errors: vec![crate::error::FieldError {
-                field: "tags".into(),
-                message: "maximum 20 tags per highlight".into(),
-            }],
-        });
-    }
-
-    let normalized: Vec<String> = body
-        .tags
-        .into_iter()
-        .map(|t| t.trim().to_lowercase())
-        .filter(|t| !t.is_empty())
-        .collect();
+    let normalized = ind_domain::normalize_tag_names(body.tags).map_err(ApiError::from)?;
 
     let tags = highlight_ops
         .set_highlight_tags(auth_user.user_id, highlight_id, normalized)

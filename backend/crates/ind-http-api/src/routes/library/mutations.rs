@@ -290,14 +290,7 @@ pub async fn set_entry_tags(
         })?;
     let id = parse_entry_id(&library_entry_id)?;
 
-    if body.tags.len() > 20 {
-        return Err(ApiError::ValidationError {
-            errors: vec![FieldError {
-                field: "tags".into(),
-                message: "maximum 20 tags per library entry".into(),
-            }],
-        });
-    }
+    let normalized = ind_domain::normalize_tag_names(body.tags).map_err(ApiError::from)?;
 
     // Validate ownership of an active entry first so an unknown/other-user id is a clean 404
     // rather than a silently-empty tag replace.
@@ -309,13 +302,6 @@ pub async fn set_entry_tags(
             entity: "LibraryEntry",
             id: library_entry_id,
         })?;
-
-    let normalized: Vec<String> = body
-        .tags
-        .into_iter()
-        .map(|t| t.trim().to_lowercase())
-        .filter(|t| !t.is_empty())
-        .collect();
 
     let tags = tag_ops
         .set_library_entry_tags(auth_user.user_id, id, joined.document.id, normalized)

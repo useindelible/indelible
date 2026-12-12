@@ -446,21 +446,7 @@ pub async fn extension_replace_tags(
 ) -> Result<axum::Json<ExtensionReplaceTagsResponse>, ApiError> {
     let entry_id = parse_extension_entry_id(&library_entry_id)?;
 
-    if body.tags.len() > 20 {
-        return Err(ApiError::ValidationError {
-            errors: vec![crate::error::FieldError {
-                field: "tags".into(),
-                message: "maximum 20 tags per saved entry".into(),
-            }],
-        });
-    }
-
-    let normalized: Vec<String> = body
-        .tags
-        .into_iter()
-        .map(|t| t.trim().to_lowercase())
-        .filter(|t| !t.is_empty())
-        .collect();
+    let normalized = ind_domain::normalize_tag_names(body.tags).map_err(ApiError::from)?;
 
     tracing::debug!(library_entry_id = %entry_id, tag_count = normalized.len(), "replace extension saved-entry tags");
 
