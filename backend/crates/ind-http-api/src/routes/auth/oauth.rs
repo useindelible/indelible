@@ -9,6 +9,7 @@ use super::*;
         (status = 200, description = "List of OAuth providers", body = OAuthProvidersResponse),
     ),
     tag = "Auth",
+    summary = "List the configured OAuth sign-in providers",
 )]
 pub async fn list_providers(State(state): State<AppState>) -> axum::Json<OAuthProvidersResponse> {
     let providers = state

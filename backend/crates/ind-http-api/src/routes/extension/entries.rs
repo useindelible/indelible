@@ -49,6 +49,7 @@ pub(super) fn document_reader_url(
     ),
     security(("bearer" = [])),
     tag = "Extension",
+    summary = "Check whether a URL is already saved",
 )]
 pub async fn extension_check_url(
     State(state): State<AppState>,
@@ -107,6 +108,7 @@ pub async fn extension_check_url(
     ),
     security(("bearer" = [])),
     tag = "Extension",
+    summary = "List a saved entry's highlights",
 )]
 pub async fn extension_list_highlights(
     State(state): State<AppState>,
@@ -157,6 +159,7 @@ pub async fn extension_list_highlights(
     ),
     security(("bearer" = [])),
     tag = "Extension",
+    summary = "Highlight a passage in a saved entry",
 )]
 pub async fn extension_create_highlight(
     State(state): State<AppState>,
@@ -280,6 +283,7 @@ pub async fn extension_get_entry_asset(
     ),
     security(("bearer" = [])),
     tag = "Extension",
+    summary = "Get a saved entry for the extension",
 )]
 pub async fn extension_get_entry(
     State(state): State<AppState>,
@@ -308,6 +312,7 @@ pub async fn extension_get_entry(
     ),
     security(("bearer" = [])),
     tag = "Extension",
+    summary = "Update a saved entry from the extension",
 )]
 pub async fn extension_patch_entry(
     State(state): State<AppState>,
@@ -372,6 +377,7 @@ pub(super) fn parse_published_at(s: &str) -> Option<chrono::DateTime<chrono::Utc
     ),
     security(("bearer" = [])),
     tag = "Extension",
+    summary = "Set or clear a saved entry's note",
 )]
 pub async fn extension_upsert_note(
     State(state): State<AppState>,
@@ -437,6 +443,7 @@ pub async fn extension_upsert_note(
     ),
     security(("bearer" = [])),
     tag = "Extension",
+    summary = "Replace a saved entry's tags",
 )]
 pub async fn extension_replace_tags(
     State(state): State<AppState>,

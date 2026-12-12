@@ -12090,7 +12090,7 @@
                 }
               }
             },
-            "description": "Updated Mila configuration and queued a full embedding reindex"
+            "description": "Updated Mila configuration and queued documents for re-embedding"
           },
           "401": {
             "description": "Authentication required"

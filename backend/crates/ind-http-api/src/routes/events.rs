@@ -90,6 +90,7 @@ pub fn event_routes() -> Router<AppState> {
     ),
     security(("bearer" = [])),
     tag = "Events",
+    summary = "Stream the user's domain events",
 )]
 pub async fn stream_events(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
