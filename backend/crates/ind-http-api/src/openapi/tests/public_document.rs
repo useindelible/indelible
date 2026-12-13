@@ -148,6 +148,34 @@ fn every_operation_has_a_summary() {
 }
 
 #[test]
+fn public_operations_say_which_permissions_they_need() {
+    let public = public_api_document().unwrap();
+
+    let unstated: Vec<String> = operations(&public)
+        .into_iter()
+        .filter(|(_, _, operation)| {
+            let description = operation["description"].as_str().unwrap_or_default();
+            operation["x-indelible-permissions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .any(|permission| !description.contains(&format!("`{permission}`")))
+        })
+        .map(|(path, method, _)| format!("{} {path}", method.to_uppercase()))
+        .collect();
+    assert!(unstated.is_empty(), "{}", unstated.join("\n"));
+
+    let tags = &public["paths"]["/api/v1/tags"]["get"]["description"];
+    assert!(
+        tags.as_str()
+            .unwrap()
+            .ends_with("Requires the `library:read` permission."),
+        "{tags}"
+    );
+}
+
+#[test]
 fn documents_reference_paginated_items_instead_of_inlining_them() {
     for spec in [openapi_document().unwrap(), public_api_document().unwrap()] {
         let schemas = spec["components"]["schemas"].as_object().unwrap();

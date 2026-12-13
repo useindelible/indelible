@@ -7,6 +7,7 @@ const METHODS: [&str; 8] = [
 ];
 const SCHEMA_REF_PREFIX: &str = "#/components/schemas/";
 const API_TOKEN_SCHEME: &str = "api_token";
+const PERMISSIONS_EXTENSION: &str = "x-indelible-permissions";
 
 /// utoipa inlines generic type parameters, so every `PaginatedResponse_Foo`
 /// carries a copy of `Foo` that client generators emit as a second class.
@@ -92,8 +93,33 @@ fn retain_token_methods(item: &mut Map<String, Value>) {
             item.remove(method);
         } else if let Some(operation) = item.get_mut(method).and_then(Value::as_object_mut) {
             operation.insert("security".to_owned(), json!([{ API_TOKEN_SCHEME: [] }]));
+            describe_permissions(operation);
         }
     }
+}
+
+/// States the permissions an operation needs in its description. They are carried in an
+/// extension field that reference renderers do not show, and a reader choosing what to
+/// grant a token has to be able to see them.
+fn describe_permissions(operation: &mut Map<String, Value>) {
+    let permissions: Vec<String> = operation
+        .get(PERMISSIONS_EXTENSION)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|permission| format!("`{permission}`"))
+        .collect();
+    let requirement = match permissions.as_slice() {
+        [] => return,
+        [only] => format!("Requires the {only} permission."),
+        [rest @ .., last] => format!("Requires the {} and {last} permissions.", rest.join(", ")),
+    };
+    let description = match operation.get("description").and_then(Value::as_str) {
+        Some(existing) if !existing.trim().is_empty() => format!("{existing}\n\n{requirement}"),
+        _ => requirement,
+    };
+    operation.insert("description".to_owned(), Value::String(description));
 }
 
 fn reachable_schemas(spec: &Value) -> BTreeSet<String> {
