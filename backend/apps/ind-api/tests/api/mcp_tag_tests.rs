@@ -92,6 +92,11 @@ async fn document_tags_are_added_and_removed_without_replacing_the_rest() {
         .unwrap();
     assert_eq!(unchanged["tags"], json!(["async", "web"]));
     assert_eq!(tagged().await, 3);
+    assert_eq!(
+        tag_names(&mcp).await,
+        ["async", "rust", "web"],
+        "a refused add creates no tags"
+    );
 
     let blank = mcp
         .mcp_call(

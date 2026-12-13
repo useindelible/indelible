@@ -9,6 +9,7 @@ use ind_application::repos::event::MutationSideEffects;
 use ind_application::repos::tag::TagChange;
 use ind_domain::{
     DocumentId, DomainError, HighlightId, LibraryEntryId, MAX_TAGS_PER_TARGET, Tag, TagId, UserId,
+    too_many_tags,
 };
 
 use crate::repos::write_helpers::apply_mutation_side_effects_tx;
@@ -175,7 +176,9 @@ impl PgTagRepository {
 }
 
 /// Rejects an add that would leave the target over the tag limit, and commits `effects` only
-/// when the membership changed so that repeating a call emits nothing.
+/// when the membership changed so that repeating a call emits nothing. An add that changed
+/// nothing is never rejected: a target an import left over the limit can still be re-tagged
+/// with what it already has.
 async fn finish(
     mut tx: Transaction<'_, Postgres>,
     change: TagChange,
@@ -183,11 +186,8 @@ async fn finish(
     tags: Vec<Tag>,
     effects: MutationSideEffects,
 ) -> Result<Vec<Tag>, AppError> {
-    if change == TagChange::Add && tags.len() > MAX_TAGS_PER_TARGET {
-        return Err(AppError::Domain(DomainError::Validation {
-            field: "tags".into(),
-            message: format!("maximum {MAX_TAGS_PER_TARGET} tags"),
-        }));
+    if change == TagChange::Add && changed > 0 && tags.len() > MAX_TAGS_PER_TARGET {
+        return Err(AppError::Domain(too_many_tags()));
     }
     if changed > 0 {
         apply_mutation_side_effects_tx(&mut tx, effects).await?;
