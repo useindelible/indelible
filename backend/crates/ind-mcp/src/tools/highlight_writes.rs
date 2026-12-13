@@ -17,6 +17,7 @@ use crate::errors::{ToolError, item_result};
 use crate::server::McpServer;
 
 const MAX_QUOTE_CHARS: usize = 10_000;
+const BOOKMARK_COLOR: &str = "bookmark";
 
 fn color_name(color: HighlightColor) -> &'static str {
     match color {
@@ -79,7 +80,12 @@ impl McpServer {
             .list_highlights(user_id, document_id)
             .await?
             .into_iter()
-            .find(|item| comparable_text(&item.highlight.text_content) == wanted);
+            // A bookmark is stored as a highlight of a whole page. It marks a place and is
+            // never the highlight of a quoted passage, whatever text it holds.
+            .find(|item| {
+                item.highlight.color != BOOKMARK_COLOR
+                    && comparable_text(&item.highlight.text_content) == wanted
+            });
         let (highlight_id, created, has_note) = match existing {
             Some(found) => (found.highlight.id, false, found.note.is_some()),
             None => {
@@ -184,7 +190,7 @@ impl McpServer {
 #[tool_router(router = highlight_write_tools, vis = "pub(crate)")]
 impl McpServer {
     #[tool(
-        description = "Highlight a passage of a saved document by quoting it, optionally with a note and tags. The quote must occur exactly once in the document. Highlighting a passage that is already highlighted returns that highlight with created false; its note is kept as it is, and any tags are added.",
+        description = "Highlight a passage of a saved document by quoting it, optionally with a note and tags. The quote must occur exactly once in the document. Highlighting a passage that is already highlighted returns that highlight with created false; its note is kept as it is, and any tags are added. On a PDF or an EPUB the highlight is stored and listed, but the reader does not draw it on the page.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
