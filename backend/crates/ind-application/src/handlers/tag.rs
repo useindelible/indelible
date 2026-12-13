@@ -4,6 +4,7 @@ use chrono::Utc;
 use futures::future::BoxFuture;
 use ind_domain::{
     DocumentId, DomainError, LibraryEntryId, LibraryEntryWithDocument, Tag, TagId, UserId,
+    tags_would_exceed_limit, too_many_tags,
 };
 
 use crate::AppError;
@@ -305,6 +306,13 @@ impl TagService {
         tag_names: Vec<String>,
         change: TagChange,
     ) -> Result<Vec<Tag>, AppError> {
+        if change == TagChange::Add {
+            let existing = self
+                .tag_repo
+                .list_by_library_entry(user_id, library_entry_id)
+                .await?;
+            ensure_room_for(&existing, &tag_names)?;
+        }
         let tag_ids =
             tag_ids_for_change(self.tag_repo.as_ref(), user_id, &tag_names, change).await?;
         self.tag_repo
@@ -465,6 +473,16 @@ impl TagOperations for TagService {
             limit.unwrap_or(50),
         ))
     }
+}
+
+/// Refuses an add the target has no room for before any tag is created for it, so a refused
+/// request leaves no unused tags behind. The repository repeats the check under a row lock,
+/// which is what holds when two requests race.
+pub(crate) fn ensure_room_for(existing: &[Tag], adding: &[String]) -> Result<(), AppError> {
+    if tags_would_exceed_limit(existing.iter().map(|tag| tag.name.as_str()), adding) {
+        return Err(AppError::Domain(too_many_tags()));
+    }
+    Ok(())
 }
 
 /// Adding creates tags that do not exist yet. Removing only looks them up: a name with no tag

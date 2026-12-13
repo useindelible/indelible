@@ -12,7 +12,7 @@ use ind_domain::{DomainError, Highlight, HighlightId, HighlightNote, Tag, UserId
 
 use crate::AppError;
 use crate::event_intents::{highlight_deleted, highlight_noted, highlight_updated};
-use crate::handlers::tag::tag_ids_for_change;
+use crate::handlers::tag::{ensure_room_for, tag_ids_for_change};
 use crate::ports::HighlightOperations;
 use crate::repos::event::MutationSideEffects;
 use crate::repos::highlight::{HighlightFilter, HighlightRepository};
@@ -247,6 +247,10 @@ impl HighlightService {
         change: TagChange,
     ) -> Result<Vec<Tag>, AppError> {
         let highlight = self.require_highlight(user_id, highlight_id).await?;
+        if change == TagChange::Add {
+            let existing = self.highlight_repo.list_tags(highlight_id, user_id).await?;
+            ensure_room_for(&existing, &tag_names)?;
+        }
         let tag_ids =
             tag_ids_for_change(self.tag_repo.as_ref(), user_id, &tag_names, change).await?;
 
