@@ -35,6 +35,12 @@ fn invalid(field: &str, message: impl Into<String>) -> AppError {
     })
 }
 
+struct Passage {
+    text: String,
+    prefix: String,
+    suffix: String,
+}
+
 struct Highlighted {
     highlight_id: HighlightId,
     document_id: DocumentId,
@@ -44,6 +50,10 @@ struct Highlighted {
 impl McpServer {
     /// Highlights the quoted passage, or finds the highlight the document already has of
     /// it, so that repeating a call never stacks a second highlight on the same words.
+    ///
+    /// A highlight that already exists keeps the note it has: the caller asked to
+    /// highlight a passage, not to rewrite what someone wrote about it. Tags are only
+    /// ever added.
     async fn highlight_quote(
         &self,
         user_id: UserId,
@@ -70,33 +80,48 @@ impl McpServer {
             .await?
             .into_iter()
             .find(|item| comparable_text(&item.highlight.text_content) == wanted);
-        let (highlight_id, created) = match existing {
-            Some(found) => (found.highlight.id, false),
+        let (highlight_id, created, has_note) = match existing {
+            Some(found) => (found.highlight.id, false, found.note.is_some()),
             None => {
-                let (prefix, suffix) = self.quote_context(user_id, document_id, quote).await?;
-                // The quote and the words around it are the anchor: the reader finds the
-                // passage by its text when it renders the document, the way it re-places
-                // any highlight whose offsets have gone stale.
+                let passage = self.quote_context(user_id, document_id, quote).await?;
+                // The passage and the words around it are the anchor: the reader finds it
+                // by its text when it renders the document, the way it re-places any
+                // highlight whose offsets have gone stale. The stored text is the
+                // document's own, since that is what the reader will be looking for.
+                let highlight_id = HighlightId::for_passage(user_id, document_id, &wanted);
                 let request = CreateHighlightRequest {
-                    requested_id: None,
+                    requested_id: Some(highlight_id),
                     color: color_name(draft.color.unwrap_or(HighlightColor::Yellow)).to_owned(),
-                    text_content: quote.to_owned(),
+                    text_content: passage.text,
                     locator: None,
                     source_locator: Some(HighlightSourceLocator::TextQuote {
-                        prefix: Some(prefix),
-                        suffix: Some(suffix),
+                        prefix: Some(passage.prefix),
+                        suffix: Some(passage.suffix),
                     }),
                 };
-                let creation = self
+                match self
                     .ports
                     .reader
                     .create_highlight(user_id, document_id, request)
-                    .await?;
-                (creation.highlight.id, true)
+                    .await
+                {
+                    Ok(creation) => (creation.highlight.id, creation.created, false),
+                    // The id is derived from the passage, so it being taken with other
+                    // content means a request for the same passage got there first with
+                    // a different colour. That highlight is the one this call is about;
+                    // whether it has a note is unknown, so none is written.
+                    Err(AppError::Domain(DomainError::Conflict { .. })) => {
+                        (highlight_id, false, true)
+                    }
+                    Err(error) => return Err(error),
+                }
             }
         };
 
-        if let Some(note) = draft.note.filter(|note| !note.trim().is_empty()) {
+        if let Some(note) = draft
+            .note
+            .filter(|note| !has_note && !note.trim().is_empty())
+        {
             self.ports
                 .highlights
                 .upsert_note(user_id, highlight_id, note)
@@ -115,20 +140,29 @@ impl McpServer {
         })
     }
 
-    /// The text just before and after the quote, once it is known to occur exactly once.
+    /// The passage as the document has it, with the text just before and after it, once
+    /// the quote is known to occur exactly once.
     async fn quote_context(
         &self,
         user_id: UserId,
         document_id: DocumentId,
         quote: &str,
-    ) -> Result<(String, String), AppError> {
+    ) -> Result<Passage, AppError> {
         let presence = self
             .ports
             .content
             .find_quote(user_id, document_id, quote.to_owned())
             .await?;
         match presence {
-            Some(QuotePresence::Unique { prefix, suffix }) => Ok((prefix, suffix)),
+            Some(QuotePresence::Unique {
+                text,
+                prefix,
+                suffix,
+            }) => Ok(Passage {
+                text,
+                prefix,
+                suffix,
+            }),
             Some(QuotePresence::Missing) => Err(invalid(
                 "quote",
                 "the quote is not in the document; quote the passage as it reads there",
@@ -150,7 +184,7 @@ impl McpServer {
 #[tool_router(router = highlight_write_tools, vis = "pub(crate)")]
 impl McpServer {
     #[tool(
-        description = "Highlight a passage of a saved document by quoting it, optionally with a note and tags. The quote must occur exactly once in the document. Highlighting a passage that is already highlighted returns that highlight with created false.",
+        description = "Highlight a passage of a saved document by quoting it, optionally with a note and tags. The quote must occur exactly once in the document. Highlighting a passage that is already highlighted returns that highlight with created false; its note is kept as it is, and any tags are added.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -171,7 +205,7 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Highlight several passages in one call, on one or more saved documents. Each passage is handled on its own and reported in results, so some can succeed while others fail; repeating the call is safe.",
+        description = "Highlight several passages in one call, on one or more saved documents. Each passage is handled on its own and reported in results, so some can succeed while others fail; repeating the call is safe. A passage that is already highlighted keeps its note.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

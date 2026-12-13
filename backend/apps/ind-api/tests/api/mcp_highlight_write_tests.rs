@@ -37,7 +37,12 @@ async fn a_quoted_passage_is_highlighted_once() {
     let repeated = mcp
         .mcp_call(
             tool::CREATE_HIGHLIGHT,
-            json!({"document": saved.document_id, "quote": "has  one\nowner."}),
+            json!({
+                "document": saved.document_id,
+                "quote": "has  one\nowner.",
+                "note": "a second opinion",
+                "tags": ["ownership"]
+            }),
         )
         .await
         .unwrap();
@@ -59,6 +64,17 @@ async fn a_quoted_passage_is_highlighted_once() {
     assert_eq!(highlights.len(), 1);
     assert_eq!(highlights[0]["text_content"], "has one owner.");
     assert_eq!(highlights[0]["color"], "blue");
+    assert_eq!(
+        highlights[0]["note"]["body"], "the key rule",
+        "highlighting a passage again keeps the note it has"
+    );
+    let tags: Vec<&str> = highlights[0]["tags"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tag| tag.as_str().unwrap())
+        .collect();
+    assert_eq!(tags, ["ownership", "rust"]);
     let anchor = &highlights[0]["source_locator"];
     assert_eq!(anchor["type"], "text_quote");
     assert!(
@@ -89,7 +105,7 @@ async fn a_quoted_passage_is_highlighted_once() {
         ),
         (saved.document_id.clone(), " ", "blank"),
         (DocumentId::new().to_string(), "has one owner.", "not found"),
-        (unprepared.id.to_string(), "anything", ""),
+        (unprepared.id.to_string(), "anything", "no readable text"),
     ] {
         let error = mcp
             .mcp_call(
