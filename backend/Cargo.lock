@@ -3685,6 +3685,7 @@ dependencies = [
  "ind-mcp-types",
  "rmcp",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 

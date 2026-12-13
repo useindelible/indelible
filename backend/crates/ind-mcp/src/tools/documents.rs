@@ -1,7 +1,7 @@
 use ind_application::AppError;
 use ind_domain::{
     DocumentRef, DocumentType, DomainError, FilterNode, FilterOp, LibraryEntryWithDocument,
-    SearchHit, TriageState, UserId,
+    PUBLIC_SEARCH_QUERY_MAX_CHARS, SearchHit, TriageState, UserId,
 };
 use ind_mcp_types::{
     BulkResult, DocumentKind, DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location,
@@ -206,7 +206,7 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Search the text and titles of saved documents. Returns the best matches with the passage that matched, and mode says how they were matched: by keyword, paged with next_cursor, or hybrid, which also matches on meaning and needs a key with the ai:use permission and Mila switched on.",
+        description = "Search the text and titles of saved documents. Returns the best matches with the passage that matched, and mode says how they were matched: by keyword, paged with next_cursor, or hybrid, which also matches on meaning and needs a key with the ai:use permission and Mila switched on. A query that uses a filter such as tag:rust is always matched by keyword. A page can hold fewer results than limit even when next_cursor is set.",
         annotations(read_only_hint = true)
     )]
     async fn search_documents(
@@ -219,6 +219,11 @@ impl McpServer {
         if query.is_empty() {
             return Err(ToolError::new("query must not be empty"));
         }
+        if query.chars().count() > PUBLIC_SEARCH_QUERY_MAX_CHARS {
+            return Err(ToolError::new(format!(
+                "query must be at most {PUBLIC_SEARCH_QUERY_MAX_CHARS} characters"
+            )));
+        }
 
         let quota = self.ports.search.consume_search_limit(user_id).await?;
         if !quota.allowed {
@@ -230,8 +235,11 @@ impl McpServer {
 
         let limit = page_size(input.limit, 20, 50);
         // A cursor continues a keyword listing; the hybrid ranking has no pages to continue.
+        // Filters such as `tag:rust` are keyword search syntax that the hybrid ranking would
+        // read as plain words, so a query that carries one stays a keyword search.
         if may_use_ai
             && input.cursor.is_none()
+            && !query.contains(':')
             && let Some(results) = self.hybrid_results(user_id, query, limit).await?
         {
             return Ok(Json(SearchDocumentsOutput {
@@ -248,13 +256,15 @@ impl McpServer {
             .await?;
         Ok(Json(SearchDocumentsOutput {
             mode: SearchMode::Keyword,
-            // Feed previews match too but are not documents yet, so they have
-            // nothing the other tools could act on.
-            results: page.results.into_iter().filter_map(search_result).collect(),
+            results: self.saved_only(user_id, page.results, limit).await?,
             next_cursor: page.next_cursor,
         }))
     }
 }
+
+/// The embedding provider is the user's own and can be slow or unreachable. A search waits
+/// this long for it before answering by keyword instead.
+const HYBRID_SEARCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
 fn search_result(hit: SearchHit) -> Option<SearchResult> {
     Some(SearchResult {
@@ -281,18 +291,35 @@ impl McpServer {
         let Some(mila) = self.ports.mila.as_ref() else {
             return Ok(None);
         };
-        let Some(found) = mila
-            .search_library(user_id, query.to_owned(), limit)
-            .await?
-            .filter(|found| found.semantic)
-        else {
+        // Unsaved matches are dropped afterwards, so more are asked for than will be returned.
+        let ranked = mila.search_library(user_id, query.to_owned(), limit.saturating_mul(2));
+        let found = match tokio::time::timeout(HYBRID_SEARCH_TIMEOUT, ranked).await {
+            Ok(found) => found?,
+            Err(_) => {
+                tracing::warn!("hybrid search timed out; answering with keyword search");
+                return Ok(None);
+            }
+        };
+        let Some(found) = found.filter(|found| found.semantic) else {
             return Ok(None);
         };
+        Ok(Some(self.saved_only(user_id, found.hits, limit).await?))
+    }
 
-        // Mila indexes every prepared document, including ones read in the feed and never
-        // saved. Only saved documents are something the other tools can act on.
-        let mut results = Vec::with_capacity(found.hits.len());
-        for hit in found.hits {
+    /// Both search indexes cover every prepared document, including ones that only passed
+    /// through the feed and previews that are not documents yet. Only saved documents are
+    /// something the other tools can act on, so only those are returned.
+    async fn saved_only(
+        &self,
+        user_id: UserId,
+        hits: Vec<SearchHit>,
+        limit: u32,
+    ) -> Result<Vec<SearchResult>, ToolError> {
+        let mut results = Vec::with_capacity(hits.len());
+        for hit in hits {
+            if results.len() == limit as usize {
+                break;
+            }
             let Some(document_id) = hit.document_id else {
                 continue;
             };
@@ -305,6 +332,6 @@ impl McpServer {
                 results.extend(search_result(hit));
             }
         }
-        Ok(Some(results))
+        Ok(results)
     }
 }

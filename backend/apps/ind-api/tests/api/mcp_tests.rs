@@ -104,6 +104,11 @@ async fn read_tools_serve_the_callers_library_and_nobody_elses() {
         .await
         .unwrap_err();
     assert_eq!(blank, "query must not be empty");
+    let endless = mcp
+        .mcp_call("search_documents", json!({"query": "a".repeat(513)}))
+        .await
+        .unwrap_err();
+    assert_eq!(endless, "query must be at most 512 characters");
 
     for id in [&saved.document_id, &saved.library_id] {
         let highlights = mcp
