@@ -71,6 +71,28 @@ async fn a_library_is_exported_as_markdown_and_downloaded_through_its_link() {
     )
     .await;
 
+    assert_json_response(
+        client
+            .put_json(
+                &format!("/api/v1/documents/{}/note", readable.document_id),
+                &json!({"body": "my own summary"}),
+            )
+            .await,
+        StatusCode::OK,
+    )
+    .await;
+    let bookmark = client
+        .post_json(
+            &format!("/api/v1/documents/{}/highlights", readable.document_id),
+            &json!({
+                "color": "bookmark",
+                "text_content": "a bookmarked page",
+                "locator": {"type": "html", "start_offset": 0, "end_offset": 17}
+            }),
+        )
+        .await;
+    assert_eq!(bookmark.status(), StatusCode::CREATED);
+
     let started = start(&fixture, json!({}), StatusCode::ACCEPTED).await;
     let export_id = started["id"].as_str().unwrap().to_owned();
     assert_eq!(started["status"], "pending");
@@ -125,8 +147,14 @@ async fn a_library_is_exported_as_markdown_and_downloaded_through_its_link() {
         "{with_text}"
     );
     assert!(
-        with_text.contains("## Highlights\n\n> one owner\n\nNote: the rule\n"),
+        with_text.contains(
+            "## Note\n\nmy own summary\n\n## Highlights\n\n> one owner\n\nNote: the rule\n"
+        ),
         "{with_text}"
+    );
+    assert!(
+        !with_text.contains("a bookmarked page"),
+        "a bookmark is not a highlight: {with_text}"
     );
 
     let forged = format!("{}0", link);
@@ -178,6 +206,18 @@ async fn an_export_covers_only_what_changed_and_does_not_outlive_its_retention()
     let exported = files(&fixture.app.get(&link).await.bytes().await.unwrap());
     assert_eq!(exported.len(), 1);
     assert_eq!(exported[0].0, "New.md");
+
+    // Highlighting an old document is a change to it, though its own row is untouched.
+    highlight(&fixture.web_client(), &old.document_id, "body").await;
+    let again = start(
+        &fixture,
+        json!({"updated_since": since}),
+        StatusCode::ACCEPTED,
+    )
+    .await;
+    dispatch_pending_jobs(&fixture.app, job_types::LIBRARY_EXPORT_MARKDOWN).await;
+    let again = status(&fixture, again["id"].as_str().unwrap()).await;
+    assert_eq!(again["document_count"], 2, "{again}");
 
     // An export nothing finished is settled as failed by whoever asks after the deadline,
     // and no longer blocks the next one.
@@ -250,7 +290,7 @@ async fn an_export_covers_only_what_changed_and_does_not_outlive_its_retention()
     )
     .await
     .unwrap();
-    assert_eq!(removed, 3);
+    assert_eq!(removed, 4);
     assert!(!storage.exists(&object_key).await.unwrap());
     let gone = fixture
         .web_client()
