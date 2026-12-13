@@ -24,6 +24,17 @@ async fn highlights_are_listed_and_searched_across_the_library() {
     let first = highlight(&web, &alpha.document_id, "ownership moves values").await;
     highlight(&web, &alpha.document_id, "lifetimes outlive scopes").await;
     highlight(&web, &beta.document_id, "ownership again").await;
+    let bookmark = web
+        .post_json(
+            &format!("/api/v1/documents/{}/highlights", alpha.document_id),
+            &json!({
+                "color": "bookmark",
+                "text_content": "ownership of a whole page",
+                "locator": {"type": "html", "start_offset": 0, "end_offset": 25}
+            }),
+        )
+        .await;
+    assert_eq!(bookmark.status(), StatusCode::CREATED);
     let key = fixture.key(&["library:read", "library:write"]).await;
     let mcp = fixture.app.authed_client(&key);
     mcp.mcp_call(
@@ -102,6 +113,11 @@ async fn highlights_are_listed_and_searched_across_the_library() {
         ["ownership again", "ownership moves values"]
     );
     assert_eq!(search("borrow").await, ["ownership moves values"]);
+    assert_eq!(
+        search("ownership borrow").await,
+        ["ownership moves values"],
+        "a query can match across a highlight and its note"
+    );
     assert_eq!(search("\"moves values\"").await, ["ownership moves values"]);
     assert!(search("\"values moves\"").await.is_empty());
     assert!(search("own").await.is_empty(), "words are matched whole");
