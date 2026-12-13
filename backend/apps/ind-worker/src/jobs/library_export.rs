@@ -139,15 +139,19 @@ async fn build_archive(ctx: &WorkerContext, export: &LibraryExport) -> Result<Ar
             .list_by_user(export.user_id, None, cursor, PAGE_SIZE)
             .await?;
         for item in &page.items {
-            if !changed_since(item, export.updated_since) {
+            let annotations = annotations(ctx, highlights.as_ref(), item).await?;
+            if export
+                .updated_since
+                .is_some_and(|since| annotations.last_change < since)
+            {
                 continue;
             }
-            let markdown = document_markdown(ctx, highlights.as_ref(), &content, item).await?;
+            let markdown = document_markdown(ctx, &content, item, annotations).await?;
             text_bytes += markdown.len() as u64;
             if text_bytes > LIBRARY_EXPORT_MAX_BYTES {
                 return Err(BuildError::Refused(Refused(format!(
-                    "the export is larger than {} MiB; export part of the library at a time \
-                     with updated_since",
+                    "the library holds more than {} MiB of text, which is the most one export \
+                     can carry",
                     LIBRARY_EXPORT_MAX_BYTES / (1024 * 1024)
                 ))));
             }
@@ -166,8 +170,69 @@ async fn build_archive(ctx: &WorkerContext, export: &LibraryExport) -> Result<Ar
     Ok(Archive { bytes, documents })
 }
 
-fn changed_since(item: &LibraryEntryWithDocument, since: Option<DateTime<Utc>>) -> bool {
-    since.is_none_or(|since| item.entry.updated_at.max(item.document.updated_at) >= since)
+/// What a reader has added to a document, and when the document or any of it last changed.
+struct Annotations {
+    note: Option<String>,
+    highlights: Vec<ExportedHighlight>,
+    last_change: DateTime<Utc>,
+}
+
+/// Bookmarks are stored as highlights of a whole page; they mark a place and quote nothing,
+/// so they are not exported as highlights.
+const BOOKMARK_COLOR: &str = "bookmark";
+
+/// A document counts as changed when it, its place in the library, its note, or any of its
+/// highlights or their notes changed. Highlighting an old article is a change to it, even
+/// though the article's own row is untouched.
+async fn annotations(
+    ctx: &WorkerContext,
+    highlights: &dyn HighlightRepository,
+    item: &LibraryEntryWithDocument,
+) -> Result<Annotations, AppError> {
+    let user_id: UserId = item.entry.user_id;
+    let mut last_change = item.entry.updated_at.max(item.document.updated_at);
+
+    let note = ctx
+        .document_note_repo
+        .find_by_document(user_id, item.document.id)
+        .await?;
+    if let Some(note) = &note {
+        last_change = last_change.max(note.updated_at);
+    }
+
+    let mut found = highlights
+        .list_by_document(item.document.id, user_id)
+        .await?;
+    found.retain(|highlight| highlight.color != BOOKMARK_COLOR);
+    found.sort_by_key(|highlight| (highlight.created_at, highlight.id.into_uuid()));
+    let ids: Vec<HighlightId> = found.iter().map(|highlight| highlight.id).collect();
+    let mut tags_by_highlight = highlights.list_tags_for_highlights(&ids, user_id).await?;
+    let mut exported = Vec::with_capacity(found.len());
+    for highlight in found {
+        let note = highlights.get_note(highlight.id, user_id).await?;
+        last_change = last_change.max(highlight.updated_at);
+        if let Some(note) = &note {
+            last_change = last_change.max(note.updated_at);
+        }
+        exported.push(ExportedHighlight {
+            note: note.map(|note| note.body),
+            tags: tags_by_highlight
+                .remove(&highlight.id)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|tag| tag.name)
+                .collect(),
+            text: highlight.text_content,
+            color: highlight.color,
+            created_at: highlight.created_at,
+        });
+    }
+
+    Ok(Annotations {
+        note: note.map(|note| note.body),
+        highlights: exported,
+        last_change,
+    })
 }
 
 /// File systems that fold case would let `Notes.md` overwrite `notes.md` on extraction, so
@@ -185,63 +250,54 @@ fn unique_name(taken: &mut HashSet<String>, title: &str) -> String {
 
 async fn document_markdown(
     ctx: &WorkerContext,
-    highlights: &dyn HighlightRepository,
     content: &AssetBackedPreparedContentProvider,
     item: &LibraryEntryWithDocument,
+    annotations: Annotations,
 ) -> Result<String, AppError> {
-    let user_id: UserId = item.entry.user_id;
     let tags = ctx
         .tag_repo
-        .list_by_library_entry(user_id, item.entry.id)
+        .list_by_library_entry(item.entry.user_id, item.entry.id)
         .await?
         .into_iter()
         .map(|tag| tag.name)
         .collect();
 
-    // A document whose stored text cannot be read is still worth exporting for its
-    // metadata and highlights; refusing the whole library over one bad asset is not.
-    let body = content
-        .load_markdown_for_document(item.document.id)
-        .await
-        .unwrap_or_else(|error| {
-            tracing::warn!(
-                document_id = %item.document.id,
-                %error,
-                "library export: document text unavailable, exporting without it"
-            );
-            None
-        });
-
-    let mut found = highlights
-        .list_by_document(item.document.id, user_id)
-        .await?;
-    found.sort_by_key(|highlight| (highlight.created_at, highlight.id.into_uuid()));
-    let ids: Vec<HighlightId> = found.iter().map(|highlight| highlight.id).collect();
-    let mut tags_by_highlight = highlights.list_tags_for_highlights(&ids, user_id).await?;
-    let mut exported = Vec::with_capacity(found.len());
-    for highlight in found {
-        let note = highlights.get_note(highlight.id, user_id).await?;
-        exported.push(ExportedHighlight {
-            note: note.map(|note| note.body),
-            tags: tags_by_highlight
-                .remove(&highlight.id)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|tag| tag.name)
-                .collect(),
-            text: highlight.text_content,
-            color: highlight.color,
-            created_at: highlight.created_at,
-        });
-    }
-
     Ok(render(&ExportedDocument {
         document: &item.document,
         entry: &item.entry,
         tags,
-        body,
-        highlights: exported,
+        body: document_text(content, item).await,
+        note: annotations.note,
+        highlights: annotations.highlights,
     }))
+}
+
+/// Markdown where the document has readable HTML, and the extracted plain text otherwise,
+/// which is all a PDF or an EPUB has to offer.
+///
+/// A document whose stored text cannot be read is still worth exporting for its metadata
+/// and highlights; refusing the whole library over one bad asset is not.
+async fn document_text(
+    content: &AssetBackedPreparedContentProvider,
+    item: &LibraryEntryWithDocument,
+) -> Option<String> {
+    let document_id = item.document.id;
+    let unavailable = |error: AppError| {
+        tracing::warn!(
+            %document_id,
+            %error,
+            "library export: document text unavailable, exporting without it"
+        );
+        None
+    };
+    match content.load_markdown_for_document(document_id).await {
+        Ok(Some(markdown)) => Some(markdown),
+        Ok(None) => content
+            .load_readable_text_for_document(document_id)
+            .await
+            .unwrap_or_else(unavailable),
+        Err(error) => unavailable(error),
+    }
 }
 
 fn zip_error(error: zip::result::ZipError) -> AppError {

@@ -12,6 +12,7 @@ use ind_application::repos::dead_letter::DeadLetterRepository;
 use ind_application::repos::document::DocumentRepository;
 use ind_application::repos::document_asset::DocumentAssetRepository;
 use ind_application::repos::document_lifecycle::DocumentLifecycle;
+use ind_application::repos::document_note::DocumentNoteRepository;
 use ind_application::repos::document_reprocess::DocumentReprocessRepository;
 use ind_application::repos::embedding_backfill::EmbeddingBackfillRepository;
 use ind_application::repos::epub_format::EpubFormatRepository;
@@ -51,16 +52,17 @@ use ind_integrations::notion::NotionRateLimiter;
 use ind_persistence::repos::{
     PgAiOutputRepository, PgAiPromptPresetRepository, PgAiRunRepository, PgApalisJobRepository,
     PgBackgroundJobRecoveryRepository, PgCollectionRepository, PgContentVectorRepository,
-    PgDeadLetterRepository, PgDocumentAssetRepository, PgDocumentLifecycle, PgDocumentRepository,
-    PgDocumentReprocessRepository, PgEmailIngestLogRepository, PgEmailSenderRepository,
-    PgEmailUnsubscribeTargetRepository, PgEmbeddingBackfillRepository, PgEntityRepository,
-    PgEpubFormatRepository, PgEventRepository, PgFeedDeliveryRepository, PgFeedRepository,
-    PgHighlightRepository, PgImportJobRepository, PgIntegrationConnectionRepository,
-    PgIntegrationOAuthTokenRepository, PgIntegrityStatsRepository, PgJobOutboxRepository,
-    PgLibraryExportRepository, PgLibraryRepository, PgMaintenanceTaskRepository,
-    PgMilaConfigRepository, PgRetentionCleanupRepository, PgSearchReindexRepository,
-    PgSearchRepository, PgTagRepository, PgTtsAudioAssetRepository, PgUserDocumentStateRepository,
-    PgUserPreferencesRepository, PgUserRepository, PgWebhookRepository,
+    PgDeadLetterRepository, PgDocumentAssetRepository, PgDocumentLifecycle,
+    PgDocumentNoteRepository, PgDocumentRepository, PgDocumentReprocessRepository,
+    PgEmailIngestLogRepository, PgEmailSenderRepository, PgEmailUnsubscribeTargetRepository,
+    PgEmbeddingBackfillRepository, PgEntityRepository, PgEpubFormatRepository, PgEventRepository,
+    PgFeedDeliveryRepository, PgFeedRepository, PgHighlightRepository, PgImportJobRepository,
+    PgIntegrationConnectionRepository, PgIntegrationOAuthTokenRepository,
+    PgIntegrityStatsRepository, PgJobOutboxRepository, PgLibraryExportRepository,
+    PgLibraryRepository, PgMaintenanceTaskRepository, PgMilaConfigRepository,
+    PgRetentionCleanupRepository, PgSearchReindexRepository, PgSearchRepository, PgTagRepository,
+    PgTtsAudioAssetRepository, PgUserDocumentStateRepository, PgUserPreferencesRepository,
+    PgUserRepository, PgWebhookRepository,
 };
 use ind_search::SearchIndexer;
 
@@ -138,6 +140,7 @@ pub struct WorkerContext {
     pub library_repo: Arc<dyn LibraryRepository>,
     pub retention_cleanup_repo: Arc<dyn RetentionCleanupRepository>,
     pub library_export_repo: Arc<dyn LibraryExportRepository>,
+    pub document_note_repo: Arc<dyn DocumentNoteRepository>,
     pub user_preferences_repo: Arc<dyn UserPreferencesRepository>,
     pub outbox_repo: Arc<dyn JobOutboxRepository>,
     pub search_reindex_repo: Arc<dyn SearchReindexRepository>,
@@ -287,6 +290,7 @@ impl WorkerServicesBuilder {
                 library_repo: Arc::new(PgLibraryRepository::new(pool.clone())),
                 retention_cleanup_repo: Arc::new(PgRetentionCleanupRepository::new(pool.clone())),
                 library_export_repo: Arc::new(PgLibraryExportRepository::new(pool.clone())),
+                document_note_repo: Arc::new(PgDocumentNoteRepository::new(pool.clone())),
                 user_preferences_repo: Arc::new(PgUserPreferencesRepository::new(pool.clone())),
                 outbox_repo: Arc::new(PgJobOutboxRepository::new(pool.clone())),
                 search_reindex_repo: Arc::new(PgSearchReindexRepository::new(pool.clone())),
