@@ -17,7 +17,7 @@ impl DocumentReaderService {
         document_id: DocumentId,
         edit: DocumentMetadataEdit,
     ) -> Result<Document, AppError> {
-        let edit = normalized(edit)?;
+        let edit = edit.normalized()?;
         // Title and author are both indexed, so the change has to reach search.
         let effects = MutationSideEffects::with_outbox(search_reindex_document_outbox(
             document_id,
@@ -29,40 +29,46 @@ impl DocumentReaderService {
     }
 }
 
-/// Trims both fields. A blank title is refused; a blank author clears the author.
-fn normalized(edit: DocumentMetadataEdit) -> Result<DocumentMetadataEdit, AppError> {
-    if edit.title.is_none() && edit.author.is_none() {
-        return Err(invalid("document", "give a title or an author to change"));
+impl DocumentMetadataEdit {
+    /// Trims both fields. A blank title is refused; a blank author clears the author.
+    ///
+    /// Public so that a caller with other writes to make first can refuse a bad edit
+    /// before any of them is committed.
+    pub fn normalized(self) -> Result<Self, AppError> {
+        let edit = self;
+        if edit.title.is_none() && edit.author.is_none() {
+            return Err(invalid("document", "give a title or an author to change"));
+        }
+        let title = edit
+            .title
+            .map(|title| {
+                let title = title.trim().to_owned();
+                match title.chars().count() {
+                    0 => Err(invalid("title", "must not be blank")),
+                    count if count > MAX_TITLE_CHARS => Err(invalid(
+                        "title",
+                        &format!("at most {MAX_TITLE_CHARS} characters"),
+                    )),
+                    _ => Ok(title),
+                }
+            })
+            .transpose()?;
+        let author = edit
+            .author
+            .map(|author| {
+                let author = author.unwrap_or_default().trim().to_owned();
+                match author.chars().count() {
+                    0 => Ok(None),
+                    count if count > MAX_AUTHOR_CHARS => Err(invalid(
+                        "author",
+                        &format!("at most {MAX_AUTHOR_CHARS} characters"),
+                    )),
+                    _ => Ok(Some(author)),
+                }
+            })
+            .transpose()?;
+        Ok(DocumentMetadataEdit { title, author })
     }
-    let title = edit
-        .title
-        .map(|title| {
-            let title = title.trim().to_owned();
-            match title.chars().count() {
-                0 => Err(invalid("title", "must not be blank")),
-                count if count > MAX_TITLE_CHARS => Err(invalid(
-                    "title",
-                    &format!("at most {MAX_TITLE_CHARS} characters"),
-                )),
-                _ => Ok(title),
-            }
-        })
-        .transpose()?;
-    let author = edit
-        .author
-        .map(|author| {
-            let author = author.unwrap_or_default().trim().to_owned();
-            match author.chars().count() {
-                0 => Ok(None),
-                count if count > MAX_AUTHOR_CHARS => Err(invalid(
-                    "author",
-                    &format!("at most {MAX_AUTHOR_CHARS} characters"),
-                )),
-                _ => Ok(Some(author)),
-            }
-        })
-        .transpose()?;
-    Ok(DocumentMetadataEdit { title, author })
 }
 
 fn invalid(field: &str, message: &str) -> AppError {
@@ -86,12 +92,14 @@ mod tests {
     #[test]
     fn edits_are_trimmed_and_a_blank_author_clears_it() {
         assert_eq!(
-            normalized(edit(Some("  A title "), Some(Some(" Ada ")))).unwrap(),
+            edit(Some("  A title "), Some(Some(" Ada ")))
+                .normalized()
+                .unwrap(),
             edit(Some("A title"), Some(Some("Ada")))
         );
         for blank in [Some(" "), None] {
             assert_eq!(
-                normalized(edit(None, Some(blank))).unwrap(),
+                edit(None, Some(blank)).normalized().unwrap(),
                 edit(None, Some(None))
             );
         }
@@ -107,9 +115,9 @@ mod tests {
             edit(Some(&long_title), None),
             edit(None, Some(Some(&long_author))),
         ] {
-            assert!(normalized(refused).is_err());
+            assert!(refused.normalized().is_err());
         }
         let longest = "t".repeat(MAX_TITLE_CHARS);
-        assert!(normalized(edit(Some(&longest), None)).is_ok());
+        assert!(edit(Some(&longest), None).normalized().is_ok());
     }
 }
