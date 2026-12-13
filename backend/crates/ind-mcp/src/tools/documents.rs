@@ -115,7 +115,7 @@ pub(super) fn summary(saved: LibraryEntryWithDocument) -> DocumentSummary {
         reading_time_minutes: document.reading_time_minutes,
         reading_progress: progress_percent,
         saved_at: entry.saved_at.to_rfc3339(),
-        updated_at: entry.updated_at.to_rfc3339(),
+        updated_at: entry.updated_at.max(document.updated_at).to_rfc3339(),
         published_at: document.published_at.map(|at| at.to_rfc3339()),
     }
 }
