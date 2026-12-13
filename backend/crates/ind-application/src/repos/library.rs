@@ -32,13 +32,6 @@ impl LibraryScopeCounts {
     }
 }
 
-/// Repository for saved-document membership.
-/// See docs/document-feed-library-architecture.md (library_entries).
-///
-/// Reads always join `documents` and never scan the feed firehose.
-/// `insert_entry` is a standalone, self-committing persistence primitive, not the
-/// user-facing save path and not transaction-composable. The atomic save flow (hide
-/// deliveries, outbox, domain events) is implemented by the document lifecycle transaction.
 /// The two on/off marks a reader can put on a library entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LibraryFlag {
@@ -46,6 +39,12 @@ pub enum LibraryFlag {
     Shortlisted,
 }
 
+/// Repository for saved-document membership.
+///
+/// Reads always join `documents` and never scan the feed firehose.
+/// `insert_entry` is a standalone, self-committing persistence primitive, not the
+/// user-facing save path and not transaction-composable. The atomic save flow (hide
+/// deliveries, outbox, domain events) is implemented by the document lifecycle transaction.
 #[async_trait::async_trait]
 pub trait LibraryRepository: Send + Sync {
     async fn insert_entry(&self, entry: LibraryEntry) -> Result<LibraryEntry, AppError>;
@@ -78,7 +77,8 @@ pub trait LibraryRepository: Send + Sync {
 
     /// Targeted triage transition (no whole-row write). Errors if the entry is missing or
     /// soft-deleted. Builds and commits `library_entry.triaged`/`.archived` from the returned row
-    /// in-tx; `effects` appends any extra caller-supplied events/outbox.
+    /// in-tx; `effects` appends any extra caller-supplied events/outbox. An entry already in
+    /// `state` is returned unchanged and nothing is committed, `effects` included.
     async fn set_triage_state(
         &self,
         id: LibraryEntryId,
