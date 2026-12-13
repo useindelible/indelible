@@ -12,9 +12,9 @@ use ind_mcp_types::{
 use serde::Serialize;
 
 use crate::cli::{Cli, Command, GetArgs, HighlightsCommand, ListArgs, SaveArgs, TagCommand};
+use crate::config::{self, Target};
 use crate::output::{self, emit};
 use crate::session::Session;
-use crate::settings::{self, Target};
 
 /// How often a running export is asked about, and for how long before giving up. The
 /// server itself fails an export that has not finished in half an hour.
@@ -35,7 +35,7 @@ pub async fn run(cli: Cli) -> Result<()> {
         Command::Login { url } => login(&url, json).await,
         Command::Logout => logout(json),
         command => {
-            let target = settings::resolve()?;
+            let target = config::resolve()?;
             let session = Session::connect(&target).await?;
             let outcome = run_tool(&session, &target, command, json).await;
             session.close().await;
@@ -70,7 +70,7 @@ fn status_text(status: &Status) -> String {
 }
 
 fn read_key() -> Result<String> {
-    if let Some(key) = settings::key_from_environment() {
+    if let Some(key) = config::key_from_environment() {
         return Ok(key);
     }
     let key = if std::io::stdin().is_terminal() {
@@ -90,22 +90,29 @@ fn read_key() -> Result<String> {
 }
 
 async fn login(url: &str, json: bool) -> Result<()> {
+    let url = config::normalize_url(url)?;
+    if config::sends_key_in_the_clear(&url) {
+        eprintln!(
+            "ind: warning: {url} is plain http, so the API key crosses the network \
+             unencrypted; use https if the instance offers it"
+        );
+    }
     let target = Target {
-        url: settings::normalize_url(url)?,
+        url,
         key: read_key()?,
     };
     let session = Session::connect(&target).await?;
     let checked = status(&session, &target.url).await;
     session.close().await;
     let checked = checked?;
-    settings::remember(&target)?;
+    config::remember(&target)?;
     emit(json, &checked, |status| {
         format!("Signed in to {}", status_text(status))
     })
 }
 
 fn logout(json: bool) -> Result<()> {
-    let forgotten = settings::forget()?;
+    let forgotten = config::forget()?;
     emit(json, &forgotten, |forgotten| match forgotten {
         Some(url) => format!("Forgot {url} and its API key."),
         None => "Nothing was remembered.".to_owned(),
@@ -185,7 +192,7 @@ async fn run_tool(session: &Session, target: &Target, command: Command, json: bo
             })
         }
         Command::Highlights(command) => highlights(session, command, json).await,
-        Command::Export { since, no_wait } => export(session, since, no_wait, json).await,
+        Command::Export { since, id, no_wait } => export(session, since, id, no_wait, json).await,
     }
 }
 
@@ -290,30 +297,41 @@ async fn highlights(session: &Session, command: HighlightsCommand, json: bool) -
     }
 }
 
-async fn export(session: &Session, since: Option<String>, no_wait: bool, json: bool) -> Result<()> {
-    let input = ExportDocumentsInput {
-        updated_since: since,
+async fn export_status(session: &Session, export_id: String) -> Result<ExportStatus> {
+    session
+        .call(tool::GET_EXPORT_STATUS, &GetExportStatusInput { export_id })
+        .await
+}
+
+async fn export(
+    session: &Session,
+    since: Option<String>,
+    id: Option<String>,
+    no_wait: bool,
+    json: bool,
+) -> Result<()> {
+    let mut current = match id {
+        Some(export_id) => export_status(session, export_id).await?,
+        None => {
+            let input = ExportDocumentsInput {
+                updated_since: since,
+            };
+            let started: ExportDocumentsOutput =
+                session.call(tool::EXPORT_DOCUMENTS, &input).await?;
+            started.export
+        }
     };
-    let started: ExportDocumentsOutput = session.call(tool::EXPORT_DOCUMENTS, &input).await?;
-    let mut current = started.export;
 
     let deadline = tokio::time::Instant::now() + EXPORT_PATIENCE;
     while !no_wait && matches!(current.status, ExportState::Pending | ExportState::Running) {
         if tokio::time::Instant::now() >= deadline {
             bail!(
-                "export {} is still running; check it later",
-                current.export_id
+                "export {id} is still running; check it with `ind export --id {id}`",
+                id = current.export_id
             );
         }
         tokio::time::sleep(EXPORT_POLL).await;
-        current = session
-            .call::<_, ExportStatus>(
-                tool::GET_EXPORT_STATUS,
-                &GetExportStatusInput {
-                    export_id: current.export_id.clone(),
-                },
-            )
-            .await?;
+        current = export_status(session, current.export_id.clone()).await?;
     }
 
     emit(json, &current, output::export)?;

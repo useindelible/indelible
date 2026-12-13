@@ -60,7 +60,8 @@ ind export --since 2026-01-01T00:00:00Z
 Documents are named by the id that `ind list` and `ind search` print. `ind save` can
 take the content itself with `--markdown-file` or `--html-file` instead of fetching the
 page. `ind export` waits for the ZIP and prints a download link that works for fifteen
-minutes; pass `--no-wait` to return at once.
+minutes. Pass `--no-wait` to return at once with the export's id, and
+`ind export --id <id>` later to pick it up.
 
 ## Scripts
 
