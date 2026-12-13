@@ -199,7 +199,32 @@ async fn an_export_covers_only_what_changed_and_does_not_outlive_its_retention()
         "the job of a failed export has nothing to build"
     );
     assert_eq!(status(&fixture, &stalled_id).await["status"], "failed");
-    start(&fixture, json!({}), StatusCode::ACCEPTED).await;
+
+    // The deadline runs from when a worker picked the export up, so time spent queued does
+    // not count against the build. A ZIP that finishes after its export was failed is not
+    // recorded, which is the worker's cue to delete it.
+    let slow = start(&fixture, json!({}), StatusCode::ACCEPTED).await;
+    let slow_id = slow["id"].as_str().unwrap().to_owned();
+    sqlx::query(
+        "UPDATE library_exports SET status = 'running', \
+         created_at = now() - interval '31 minutes', started_at = now() - interval '1 minute' \
+         WHERE status = 'pending'",
+    )
+    .execute(fixture.app.pool())
+    .await
+    .unwrap();
+    assert_eq!(status(&fixture, &slow_id).await["status"], "running");
+    let exports = PgLibraryExportRepository::new(fixture.app.pool().clone());
+    let slow_export = slow_id.parse().unwrap();
+    exports
+        .mark_failed(slow_export, "stalled", Utc::now())
+        .await
+        .unwrap();
+    let recorded = exports
+        .mark_completed(slow_export, "late.zip", 1, 1, Utc::now())
+        .await
+        .unwrap();
+    assert!(!recorded);
 
     sqlx::query("UPDATE library_exports SET expires_at = now() - interval '1 minute'")
         .execute(fixture.app.pool())
@@ -211,7 +236,6 @@ async fn an_export_covers_only_what_changed_and_does_not_outlive_its_retention()
         "an expired export is not served even through a live link"
     );
     let storage = fixture.app.storage().await;
-    let exports = PgLibraryExportRepository::new(fixture.app.pool().clone());
     let object_key = exports
         .find(export_id.parse().unwrap())
         .await

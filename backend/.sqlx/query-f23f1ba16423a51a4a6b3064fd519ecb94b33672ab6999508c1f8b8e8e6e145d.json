@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, user_id, status, updated_since, document_count, size_bytes,                             object_key, error, created_at, started_at, finished_at, expires_at                      FROM library_exports                      WHERE user_id = $1 AND status = ANY (ARRAY['pending', 'running'])",
+  "query": "SELECT id, user_id, status, updated_since, document_count, size_bytes, object_key, error, created_at, started_at, finished_at, expires_at FROM library_exports WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -84,5 +84,5 @@
       false
     ]
   },
-  "hash": "75368dee2131ced2fab2f9437d6161e1bc917f58bd866054520da56af76d54ba"
+  "hash": "f23f1ba16423a51a4a6b3064fd519ecb94b33672ab6999508c1f8b8e8e6e145d"
 }

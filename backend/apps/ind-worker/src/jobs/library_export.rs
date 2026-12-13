@@ -18,7 +18,6 @@ use ind_domain::{
     LibraryExport, LibraryExportJob, UserId, job_types,
 };
 use ind_ingest::AssetBackedPreparedContentProvider;
-use ind_persistence::repos::PgLibraryExportRepository;
 use tokio::time::MissedTickBehavior;
 use zip::write::SimpleFileOptions;
 
@@ -69,7 +68,7 @@ pub async fn handle_library_export(
     ctx: &WorkerContext,
     job: &LibraryExportJob,
 ) -> Result<(), AppError> {
-    let exports = PgLibraryExportRepository::new(ctx.pool.clone());
+    let exports = ctx.library_export_repo.as_ref();
     let Some(export) = exports.mark_running(job.export_id, Utc::now()).await? else {
         return Ok(());
     };
@@ -91,11 +90,11 @@ pub async fn handle_library_export(
         Err(BuildError::Failed(error)) => return Err(error),
     };
 
-    let object_key = format!("{}/exports/{}.zip", export.user_id, export.id);
+    let object_key = export.archive_key();
     let uploaded = storage
         .upload(&object_key, "application/zip", Bytes::from(archive.bytes))
         .await?;
-    exports
+    let recorded = exports
         .mark_completed(
             export.id,
             &object_key,
@@ -103,7 +102,13 @@ pub async fn handle_library_export(
             uploaded.size_bytes,
             Utc::now(),
         )
-        .await
+        .await?;
+    if !recorded {
+        // The export was failed as stalled while this ZIP was being built, so no row
+        // points at it and nothing would ever serve or expire it.
+        storage.delete(&object_key).await?;
+    }
+    Ok(())
 }
 
 async fn build_archive(ctx: &WorkerContext, export: &LibraryExport) -> Result<Archive, BuildError> {
@@ -263,7 +268,9 @@ pub async fn run_export_cleanup_loop(
 }
 
 /// Removes exports past their retention: the ZIP first, then the row, so a failed delete
-/// leaves the row behind to be tried again instead of an object nothing points at.
+/// leaves the row behind to be tried again instead of an object nothing points at. The ZIP
+/// is removed by its derived key whether or not the row recorded one, which also clears an
+/// upload whose worker died before it could record it.
 pub async fn remove_expired_exports(
     exports: &dyn LibraryExportRepository,
     storage: &dyn ObjectStorage,
@@ -274,9 +281,7 @@ pub async fn remove_expired_exports(
         let expired = exports.list_expired(now, CLEANUP_BATCH).await?;
         let batch = expired.len();
         for export in expired {
-            if let Some(object_key) = export.object_key.as_deref() {
-                storage.delete(object_key).await?;
-            }
+            storage.delete(&export.archive_key()).await?;
             exports.delete(export.id).await?;
             removed += 1;
         }

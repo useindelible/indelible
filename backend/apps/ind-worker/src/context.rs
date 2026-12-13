@@ -25,6 +25,7 @@ use ind_application::repos::integration_connection::IntegrationConnectionReposit
 use ind_application::repos::integration_oauth_token::IntegrationOAuthTokenRepository;
 use ind_application::repos::integrity::IntegrityStatsRepository;
 use ind_application::repos::library::LibraryRepository;
+use ind_application::repos::library_export::LibraryExportRepository;
 use ind_application::repos::maintenance::MaintenanceTaskRepository;
 use ind_application::repos::mila_config::MilaConfigRepository;
 use ind_application::repos::outbox::JobOutboxRepository;
@@ -56,10 +57,10 @@ use ind_persistence::repos::{
     PgEpubFormatRepository, PgEventRepository, PgFeedDeliveryRepository, PgFeedRepository,
     PgHighlightRepository, PgImportJobRepository, PgIntegrationConnectionRepository,
     PgIntegrationOAuthTokenRepository, PgIntegrityStatsRepository, PgJobOutboxRepository,
-    PgLibraryRepository, PgMaintenanceTaskRepository, PgMilaConfigRepository,
-    PgRetentionCleanupRepository, PgSearchReindexRepository, PgSearchRepository, PgTagRepository,
-    PgTtsAudioAssetRepository, PgUserDocumentStateRepository, PgUserPreferencesRepository,
-    PgUserRepository, PgWebhookRepository,
+    PgLibraryExportRepository, PgLibraryRepository, PgMaintenanceTaskRepository,
+    PgMilaConfigRepository, PgRetentionCleanupRepository, PgSearchReindexRepository,
+    PgSearchRepository, PgTagRepository, PgTtsAudioAssetRepository, PgUserDocumentStateRepository,
+    PgUserPreferencesRepository, PgUserRepository, PgWebhookRepository,
 };
 use ind_search::SearchIndexer;
 
@@ -136,6 +137,7 @@ pub struct WorkerContext {
     pub user_document_state_repo: Arc<dyn UserDocumentStateRepository>,
     pub library_repo: Arc<dyn LibraryRepository>,
     pub retention_cleanup_repo: Arc<dyn RetentionCleanupRepository>,
+    pub library_export_repo: Arc<dyn LibraryExportRepository>,
     pub user_preferences_repo: Arc<dyn UserPreferencesRepository>,
     pub outbox_repo: Arc<dyn JobOutboxRepository>,
     pub search_reindex_repo: Arc<dyn SearchReindexRepository>,
@@ -284,6 +286,7 @@ impl WorkerServicesBuilder {
                 )),
                 library_repo: Arc::new(PgLibraryRepository::new(pool.clone())),
                 retention_cleanup_repo: Arc::new(PgRetentionCleanupRepository::new(pool.clone())),
+                library_export_repo: Arc::new(PgLibraryExportRepository::new(pool.clone())),
                 user_preferences_repo: Arc::new(PgUserPreferencesRepository::new(pool.clone())),
                 outbox_repo: Arc::new(PgJobOutboxRepository::new(pool.clone())),
                 search_reindex_repo: Arc::new(PgSearchReindexRepository::new(pool.clone())),
