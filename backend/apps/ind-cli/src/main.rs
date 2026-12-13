@@ -3,9 +3,9 @@
 
 mod cli;
 mod commands;
+mod config;
 mod output;
 mod session;
-mod settings;
 
 use std::process::ExitCode;
 

@@ -15,6 +15,7 @@ anyhow = { workspace = true }
 clap = { version = "4.6", features = ["derive"] }
 dirs = "7"
 keyring = "4.2"
+reqwest = { workspace = true }
 rmcp = { workspace = true, features = ["client", "transport-streamable-http-client-reqwest", "reqwest"] }
 rpassword = "7.5"
 serde = { workspace = true }
@@ -23,7 +24,6 @@ tokio = { workspace = true }
 
 [dev-dependencies]
 ind-test-support = { workspace = true }
-reqwest = { workspace = true }
 
 [lints]
 workspace = true

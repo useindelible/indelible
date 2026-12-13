@@ -1,7 +1,9 @@
 //! What a command prints: the tool's own result as JSON for scripts, or a few plain lines
 //! for a person.
 
-use anyhow::Result;
+use std::io::Write;
+
+use anyhow::{Context, Result};
 use ind_mcp_types::{
     BulkResult, DocumentSummary, ExportStatus, GetDocumentOutput, HighlightSummary, ItemStatus,
     ListDocumentsOutput, ListHighlightsOutput, SearchDocumentsOutput,
@@ -10,14 +12,26 @@ use serde::Serialize;
 
 pub fn emit<T: Serialize>(json: bool, value: &T, text: impl FnOnce(&T) -> String) -> Result<()> {
     if json {
-        println!("{}", serde_json::to_string_pretty(value)?);
+        print_line(&serde_json::to_string_pretty(value)?)
     } else {
         let text = text(value);
-        if !text.is_empty() {
-            println!("{}", text.trim_end());
+        if text.is_empty() {
+            Ok(())
+        } else {
+            print_line(text.trim_end())
         }
     }
-    Ok(())
+}
+
+/// `println!` panics when standard output is a pipe whose reader has gone, as in
+/// `ind list | head -1`. The reader has what it wanted, so that is a normal end.
+fn print_line(line: &str) -> Result<()> {
+    match writeln!(std::io::stdout().lock(), "{line}") {
+        Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {
+            Err(error).context("could not write to standard output")
+        }
+        _ => Ok(()),
+    }
 }
 
 /// A wire enum's name as the server spells it.
@@ -168,7 +182,10 @@ pub fn export(status: &ExportStatus) -> String {
             status.export_id, status.document_count, status.expires_at
         ),
         (None, Some(error)) => format!("Export {} {state}: {error}", status.export_id),
-        (None, None) => format!("Export {} is {state}.", status.export_id),
+        (None, None) => format!(
+            "Export {id} is {state}. Check it with `ind export --id {id}`.",
+            id = status.export_id
+        ),
     }
 }
 
