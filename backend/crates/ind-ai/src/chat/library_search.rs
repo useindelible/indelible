@@ -63,7 +63,9 @@ impl MilaChatService {
                 None
             }
         };
-        let semantic = semantic_hits.is_some();
+        // A library with nothing embedded yet answers the vector query with no rows. That
+        // ranking is keyword-only, and callers are told so.
+        let semantic = semantic_hits.as_ref().is_some_and(|hits| !hits.is_empty());
 
         let fused = reciprocal_rank_fusion(
             semantic_hits.unwrap_or_default(),

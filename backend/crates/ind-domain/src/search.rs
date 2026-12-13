@@ -6,6 +6,10 @@ use crate::{
     ItemType, RecentSearchId, SearchDocumentId, UserId,
 };
 
+/// The longest search query a client may send. Every search entry point holds a query to
+/// it before the text reaches the database or an embedding provider.
+pub const PUBLIC_SEARCH_QUERY_MAX_CHARS: usize = 512;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EntityType {

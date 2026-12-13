@@ -16,7 +16,7 @@ use crate::query::{
 use crate::rate_limit::SearchRateLimitDefaults;
 use crate::suggesters::{HAS_VALUES, IS_VALUES, PINNED_VALUES, push_static, quote_if_needed};
 
-pub const PUBLIC_SEARCH_QUERY_MAX_CHARS: usize = 512;
+pub use ind_domain::PUBLIC_SEARCH_QUERY_MAX_CHARS;
 
 pub struct SearchEngine {
     search_repo: Arc<dyn SearchRepository>,
