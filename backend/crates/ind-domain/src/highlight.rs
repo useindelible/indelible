@@ -1,7 +1,22 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use uuid::Uuid;
+
 use crate::{DocumentId, HighlightId, HighlightNoteId, UserId};
+
+const PASSAGE_NAMESPACE: Uuid = Uuid::from_u128(0x6b1f_3c52_9d0e_4a77_b8c1_2f5e_7a90_d341);
+
+impl HighlightId {
+    /// The id of the highlight one user makes of one passage of one document when the
+    /// passage is named by its text rather than by a client-chosen id. The same passage
+    /// always yields the same id, so two requests for it made at the same moment collide
+    /// on the primary key instead of each storing a highlight.
+    pub fn for_passage(user_id: UserId, document_id: DocumentId, passage: &str) -> Self {
+        let name = format!("{user_id}/{document_id}/{passage}");
+        Self::from_uuid(Uuid::new_v5(&PASSAGE_NAMESPACE, name.as_bytes()))
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PdfRect {

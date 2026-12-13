@@ -154,6 +154,7 @@ fn quote_presence(text: &str, quote: &str) -> QuotePresence {
         .nth(CONTEXT_CHARS - 1)
         .map_or(0, |(at, _)| at);
     QuotePresence::Unique {
+        text: text[origins[start]..after_at].to_owned(),
         prefix: before[prefix_from..].to_owned(),
         suffix: text[after_at..].chars().take(CONTEXT_CHARS).collect(),
     }
@@ -192,6 +193,7 @@ mod tests {
         assert_eq!(
             quote_presence(TEXT, "one owner."),
             QuotePresence::Unique {
+                text: "one owner .".into(),
                 prefix: "Each value has ".into(),
                 suffix: " It\u{2019}s dropped \u{2014} once.\nEach value".into(),
             }
@@ -199,6 +201,7 @@ mod tests {
         assert_eq!(
             quote_presence("caf\u{e9} au lait", "au"),
             QuotePresence::Unique {
+                text: "au".into(),
                 prefix: "caf\u{e9} ".into(),
                 suffix: " lait".into(),
             }
@@ -206,6 +209,7 @@ mod tests {
         assert_eq!(
             quote_presence("only this", "only this"),
             QuotePresence::Unique {
+                text: "only this".into(),
                 prefix: String::new(),
                 suffix: String::new(),
             }
