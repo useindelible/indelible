@@ -21,9 +21,13 @@ const PRESIGNED_REDIRECT_EXPIRY: Duration = Duration::from_secs(3600);
 /// is the only place allowed to presign: response bodies always carry API
 /// URLs, so an operator whose S3 endpoint is not browser-reachable (the
 /// shipped compose default) can never receive a dead URL in a payload.
-async fn presigned_redirect(storage: &dyn ObjectStorage, key: &str) -> Result<Response, ApiError> {
+async fn presigned_redirect(
+    storage: &dyn ObjectStorage,
+    key: &str,
+    expiry: Duration,
+) -> Result<Response, ApiError> {
     let url = storage
-        .presigned_url(key, PRESIGNED_REDIRECT_EXPIRY)
+        .presigned_url(key, expiry)
         .await
         .map_err(ApiError::from)?;
     let response = Response::builder()
@@ -91,7 +95,7 @@ pub async fn stream_avatar(
     }
 
     if state.config.asset_serving_mode == AssetServingMode::Presigned {
-        return presigned_redirect(storage.as_ref(), &avatar_key).await;
+        return presigned_redirect(storage.as_ref(), &avatar_key, PRESIGNED_REDIRECT_EXPIRY).await;
     }
 
     let object_data = storage
@@ -153,7 +157,8 @@ pub async fn stream_document_asset(
         .map_err(ApiError::from)?;
 
     if state.config.asset_serving_mode == AssetServingMode::Presigned {
-        return presigned_redirect(storage.as_ref(), &asset.s3_key).await;
+        return presigned_redirect(storage.as_ref(), &asset.s3_key, PRESIGNED_REDIRECT_EXPIRY)
+            .await;
     }
 
     let object_data = storage
@@ -215,7 +220,18 @@ pub async fn download_library_export(
         .map_err(ApiError::from)?;
 
     if state.config.asset_serving_mode == AssetServingMode::Presigned {
-        return presigned_redirect(storage.as_ref(), &file.object_key).await;
+        // The storage link is a second credential for the same file, so it must not
+        // outlive the signed link that led to it.
+        let remaining = link
+            .expires
+            .saturating_sub(chrono::Utc::now().timestamp().max(0) as u64)
+            .max(1);
+        return presigned_redirect(
+            storage.as_ref(),
+            &file.object_key,
+            Duration::from_secs(remaining),
+        )
+        .await;
     }
 
     let object_data = storage
