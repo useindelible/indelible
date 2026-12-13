@@ -141,6 +141,52 @@ async fn read_tools_serve_the_callers_library_and_nobody_elses() {
         .await
         .unwrap();
     assert_eq!(mine_only["results"].as_array().unwrap().len(), 1);
+    let still_mine = mcp.mcp_call("list_documents", json!({})).await.unwrap();
+    assert_eq!(still_mine["documents"].as_array().unwrap().len(), 1);
+    assert_eq!(still_mine["documents"][0]["id"], saved.document_id);
+}
+
+#[tokio::test]
+async fn a_key_stops_working_when_it_expires_or_its_account_may_not_use_it() {
+    let fixture = McpFixture::new().await;
+    let key = fixture.key(&["library:read"]).await;
+    let mcp = fixture.app.authed_client(&key);
+    let user = fixture.web.user.id.into_uuid();
+    assert_eq!(
+        mcp.mcp("tools/list", json!({})).await.status(),
+        StatusCode::OK
+    );
+
+    for (change, undo, refused) in [
+        (
+            "UPDATE users SET email_verified = false WHERE id = $1",
+            "UPDATE users SET email_verified = true WHERE id = $1",
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            "UPDATE users SET status = 'deactivated' WHERE id = $1",
+            "UPDATE users SET status = 'active' WHERE id = $1",
+            StatusCode::UNAUTHORIZED,
+        ),
+        (
+            "UPDATE api_tokens SET expires_at = now() - interval '1 minute' WHERE user_id = $1",
+            "UPDATE api_tokens SET expires_at = NULL WHERE user_id = $1",
+            StatusCode::UNAUTHORIZED,
+        ),
+    ] {
+        for (statement, expected) in [(change, refused), (undo, StatusCode::OK)] {
+            sqlx::query(statement)
+                .bind(user)
+                .execute(fixture.app.pool())
+                .await
+                .unwrap();
+            assert_eq!(
+                mcp.mcp("tools/list", json!({})).await.status(),
+                expected,
+                "{statement}"
+            );
+        }
+    }
 }
 
 #[tokio::test]
