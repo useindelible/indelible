@@ -72,6 +72,21 @@ async fn a_url_is_saved_without_content_and_only_once() {
     let key = fixture.key(&["library:read", "library:write"]).await;
     let mcp = fixture.app.authed_client(&key);
 
+    let refused = mcp
+        .mcp_call(
+            tool::SAVE_DOCUMENT,
+            json!({"url": "https://example.com/articles/two", "author": "a".repeat(201)}),
+        )
+        .await
+        .unwrap_err();
+    assert!(refused.contains("at most 200"), "{refused}");
+    let listed = mcp.mcp_call("list_documents", json!({})).await.unwrap();
+    assert_eq!(
+        listed["documents"],
+        json!([]),
+        "a refused author saves nothing"
+    );
+
     let request = json!({"url": "https://example.com/articles/two", "author": "Grace Hopper"});
     let saved = mcp
         .mcp_call(tool::SAVE_DOCUMENT, request.clone())
