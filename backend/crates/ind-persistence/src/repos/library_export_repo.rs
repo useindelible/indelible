@@ -77,7 +77,11 @@ impl LibraryExportRepository for PgLibraryExportRepository {
         let mut tx = self.pool.begin().await.map_err(map_err)?;
 
         sqlx::query!(
-            "UPDATE library_exports              SET status = 'failed', error = $3, finished_at = $2              WHERE user_id = $1                AND status = ANY (ARRAY['pending', 'running'])                AND created_at < $4",
+            "UPDATE library_exports \
+             SET status = 'failed', error = $3, finished_at = $2 \
+             WHERE user_id = $1 \
+             AND status = ANY (ARRAY['pending', 'running']) \
+             AND COALESCE(started_at, created_at) < $4",
             user_id.as_uuid(),
             now,
             LIBRARY_EXPORT_STALLED,
@@ -90,7 +94,13 @@ impl LibraryExportRepository for PgLibraryExportRepository {
         let id = LibraryExportId::new();
         let inserted = sqlx::query_as!(
             ExportRow,
-            "INSERT INTO library_exports                 (id, user_id, status, updated_since, created_at, expires_at)              VALUES ($1, $2, 'pending', $3, $4, $5)              ON CONFLICT (user_id) WHERE status = ANY (ARRAY['pending', 'running'])                 DO NOTHING              RETURNING id, user_id, status, updated_since, document_count, size_bytes,                        object_key, error, created_at, started_at, finished_at, expires_at",
+            "INSERT INTO library_exports \
+             (id, user_id, status, updated_since, created_at, expires_at) \
+             VALUES ($1, $2, 'pending', $3, $4, $5) \
+             ON CONFLICT (user_id) WHERE status = ANY (ARRAY['pending', 'running']) \
+             DO NOTHING \
+             RETURNING id, user_id, status, updated_since, document_count, size_bytes, \
+             object_key, error, created_at, started_at, finished_at, expires_at",
             id.as_uuid(),
             user_id.as_uuid(),
             updated_since,
@@ -113,7 +123,10 @@ impl LibraryExportRepository for PgLibraryExportRepository {
             None => {
                 let active = sqlx::query_as!(
                     ExportRow,
-                    "SELECT id, user_id, status, updated_since, document_count, size_bytes,                             object_key, error, created_at, started_at, finished_at, expires_at                      FROM library_exports                      WHERE user_id = $1 AND status = ANY (ARRAY['pending', 'running'])",
+                    "SELECT id, user_id, status, updated_since, document_count, size_bytes, \
+                     object_key, error, created_at, started_at, finished_at, expires_at \
+                     FROM library_exports \
+                     WHERE user_id = $1 AND status = ANY (ARRAY['pending', 'running'])",
                     user_id.as_uuid(),
                 )
                 .fetch_one(&mut *tx)
@@ -133,7 +146,9 @@ impl LibraryExportRepository for PgLibraryExportRepository {
     ) -> Result<Option<LibraryExport>, AppError> {
         sqlx::query_as!(
             ExportRow,
-            "SELECT id, user_id, status, updated_since, document_count, size_bytes,                     object_key, error, created_at, started_at, finished_at, expires_at              FROM library_exports WHERE id = $1 AND user_id = $2",
+            "SELECT id, user_id, status, updated_since, document_count, size_bytes, \
+             object_key, error, created_at, started_at, finished_at, expires_at \
+             FROM library_exports WHERE id = $1 AND user_id = $2",
             id.as_uuid(),
             user_id.as_uuid(),
         )
@@ -147,7 +162,9 @@ impl LibraryExportRepository for PgLibraryExportRepository {
     async fn find(&self, id: LibraryExportId) -> Result<Option<LibraryExport>, AppError> {
         sqlx::query_as!(
             ExportRow,
-            "SELECT id, user_id, status, updated_since, document_count, size_bytes,                     object_key, error, created_at, started_at, finished_at, expires_at              FROM library_exports WHERE id = $1",
+            "SELECT id, user_id, status, updated_since, document_count, size_bytes, \
+             object_key, error, created_at, started_at, finished_at, expires_at \
+             FROM library_exports WHERE id = $1",
             id.as_uuid(),
         )
         .fetch_optional(&self.pool)
@@ -164,7 +181,11 @@ impl LibraryExportRepository for PgLibraryExportRepository {
     ) -> Result<Option<LibraryExport>, AppError> {
         sqlx::query_as!(
             ExportRow,
-            "UPDATE library_exports              SET status = 'running', started_at = COALESCE(started_at, $2)              WHERE id = $1 AND status = ANY (ARRAY['pending', 'running'])              RETURNING id, user_id, status, updated_since, document_count, size_bytes,                        object_key, error, created_at, started_at, finished_at, expires_at",
+            "UPDATE library_exports \
+             SET status = 'running', started_at = COALESCE(started_at, $2) \
+             WHERE id = $1 AND status = ANY (ARRAY['pending', 'running']) \
+             RETURNING id, user_id, status, updated_since, document_count, size_bytes, \
+             object_key, error, created_at, started_at, finished_at, expires_at",
             id.as_uuid(),
             now,
         )
@@ -182,9 +203,12 @@ impl LibraryExportRepository for PgLibraryExportRepository {
         document_count: i32,
         size_bytes: i64,
         now: DateTime<Utc>,
-    ) -> Result<(), AppError> {
-        sqlx::query!(
-            "UPDATE library_exports              SET status = 'completed', object_key = $2, document_count = $3,                  size_bytes = $4, finished_at = $5, error = NULL              WHERE id = $1 AND status = 'running'",
+    ) -> Result<bool, AppError> {
+        let claimed = sqlx::query!(
+            "UPDATE library_exports \
+             SET status = 'completed', object_key = $2, document_count = $3, \
+             size_bytes = $4, finished_at = $5, error = NULL \
+             WHERE id = $1 AND status = 'running'",
             id.as_uuid(),
             object_key,
             document_count,
@@ -193,8 +217,9 @@ impl LibraryExportRepository for PgLibraryExportRepository {
         )
         .execute(&self.pool)
         .await
-        .map_err(map_err)?;
-        Ok(())
+        .map_err(map_err)?
+        .rows_affected();
+        Ok(claimed == 1)
     }
 
     async fn mark_failed(
@@ -204,7 +229,9 @@ impl LibraryExportRepository for PgLibraryExportRepository {
         now: DateTime<Utc>,
     ) -> Result<(), AppError> {
         sqlx::query!(
-            "UPDATE library_exports              SET status = 'failed', error = $2, finished_at = $3              WHERE id = $1 AND status = ANY (ARRAY['pending', 'running'])",
+            "UPDATE library_exports \
+             SET status = 'failed', error = $2, finished_at = $3 \
+             WHERE id = $1 AND status = ANY (ARRAY['pending', 'running'])",
             id.as_uuid(),
             error,
             now,
@@ -222,7 +249,9 @@ impl LibraryExportRepository for PgLibraryExportRepository {
     ) -> Result<Vec<LibraryExport>, AppError> {
         sqlx::query_as!(
             ExportRow,
-            "SELECT id, user_id, status, updated_since, document_count, size_bytes,                     object_key, error, created_at, started_at, finished_at, expires_at              FROM library_exports WHERE expires_at < $1 ORDER BY expires_at LIMIT $2",
+            "SELECT id, user_id, status, updated_since, document_count, size_bytes, \
+             object_key, error, created_at, started_at, finished_at, expires_at \
+             FROM library_exports WHERE expires_at < $1 ORDER BY expires_at LIMIT $2",
             now,
             limit,
         )

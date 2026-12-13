@@ -41,6 +41,9 @@ pub trait LibraryExportRepository: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<Option<LibraryExport>, AppError>;
 
+    /// Records the finished ZIP. `false` when the export was no longer running (it was
+    /// failed as stalled, or deleted, while the ZIP was being built): the row does not
+    /// point at the object, so the caller must remove it.
     async fn mark_completed(
         &self,
         id: LibraryExportId,
@@ -48,7 +51,7 @@ pub trait LibraryExportRepository: Send + Sync {
         document_count: i32,
         size_bytes: i64,
         now: DateTime<Utc>,
-    ) -> Result<(), AppError>;
+    ) -> Result<bool, AppError>;
 
     async fn mark_failed(
         &self,

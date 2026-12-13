@@ -7,8 +7,8 @@ use crate::{LibraryExportId, UserId};
 /// How long a finished export, and the row describing it, are kept.
 pub const LIBRARY_EXPORT_RETENTION: Duration = Duration::hours(24);
 
-/// An export still `pending` or `running` after this long is taken for dead: the worker
-/// that held it is gone, and the caller is told to start another.
+/// An export still `pending` this long after it was asked for, or still `running` this long
+/// after a worker picked it up, is taken for dead and the caller is told to start another.
 pub const LIBRARY_EXPORT_STALL_AFTER: Duration = Duration::minutes(30);
 
 /// What a caller is told about an export that stalled.
@@ -58,6 +58,21 @@ pub struct LibraryExport {
     pub started_at: Option<DateTime<Utc>>,
     pub finished_at: Option<DateTime<Utc>>,
     pub expires_at: DateTime<Utc>,
+}
+
+impl LibraryExport {
+    /// Where the export's ZIP is kept. Derived from the ids alone, so the object can be
+    /// removed for an export whose row never came to record it.
+    pub fn archive_key(&self) -> String {
+        format!("{}/exports/{}.zip", self.user_id, self.id)
+    }
+
+    /// The clock starts over when a worker picks the export up: time spent waiting in the
+    /// queue must not eat into the time allowed for building.
+    pub fn is_stalled(&self, now: DateTime<Utc>) -> bool {
+        self.status.is_active()
+            && self.started_at.unwrap_or(self.created_at) + LIBRARY_EXPORT_STALL_AFTER < now
+    }
 }
 
 /// Payload of the job that builds an export.

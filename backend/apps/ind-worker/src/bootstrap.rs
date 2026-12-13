@@ -329,9 +329,7 @@ fn spawn_background_loops(
     };
 
     let export_cleanup_handle = ctx.object_storage.clone().map(|storage| {
-        let exports = Arc::new(ind_persistence::repos::PgLibraryExportRepository::new(
-            ctx.pool.clone(),
-        ));
+        let exports = ctx.library_export_repo.clone();
         tokio::spawn(async move {
             jobs::library_export::run_export_cleanup_loop(exports, storage).await;
         })
