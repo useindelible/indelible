@@ -7,80 +7,80 @@ use zip::ZipArchive;
 
 use super::io::read_zip_bytes;
 use super::paths::resolve_path_from_chapter;
-use super::xml::local_name;
+use super::xml::{local_name, push_reference};
 use crate::archive_limits::ArchiveReadBudget;
 
-const ALLOWED_TAGS: &[&[u8]] = &[
-    b"p",
-    b"br",
-    b"hr",
-    b"div",
-    b"span",
-    b"section",
-    b"article",
-    b"aside",
-    b"header",
-    b"footer",
-    b"nav",
-    b"main",
-    b"figure",
-    b"figcaption",
-    b"details",
-    b"summary",
-    b"h1",
-    b"h2",
-    b"h3",
-    b"h4",
-    b"h5",
-    b"h6",
-    b"a",
-    b"em",
-    b"strong",
-    b"b",
-    b"i",
-    b"u",
-    b"s",
-    b"sub",
-    b"sup",
-    b"small",
-    b"mark",
-    b"abbr",
-    b"cite",
-    b"code",
-    b"kbd",
-    b"samp",
-    b"var",
-    b"time",
-    b"dfn",
-    b"q",
-    b"blockquote",
-    b"pre",
-    b"ul",
-    b"ol",
-    b"li",
-    b"dl",
-    b"dt",
-    b"dd",
-    b"table",
-    b"thead",
-    b"tbody",
-    b"tfoot",
-    b"tr",
-    b"th",
-    b"td",
-    b"caption",
-    b"colgroup",
-    b"col",
-    b"img",
-    b"picture",
-    b"source",
-    b"math",
-    b"ruby",
-    b"rt",
-    b"rp",
+const ALLOWED_TAGS: &[&str] = &[
+    "p",
+    "br",
+    "hr",
+    "div",
+    "span",
+    "section",
+    "article",
+    "aside",
+    "header",
+    "footer",
+    "nav",
+    "main",
+    "figure",
+    "figcaption",
+    "details",
+    "summary",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "a",
+    "em",
+    "strong",
+    "b",
+    "i",
+    "u",
+    "s",
+    "sub",
+    "sup",
+    "small",
+    "mark",
+    "abbr",
+    "cite",
+    "code",
+    "kbd",
+    "samp",
+    "var",
+    "time",
+    "dfn",
+    "q",
+    "blockquote",
+    "pre",
+    "ul",
+    "ol",
+    "li",
+    "dl",
+    "dt",
+    "dd",
+    "table",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "th",
+    "td",
+    "caption",
+    "colgroup",
+    "col",
+    "img",
+    "picture",
+    "source",
+    "math",
+    "ruby",
+    "rt",
+    "rp",
 ];
 
-fn is_allowed_tag(local: &[u8]) -> bool {
+fn is_allowed_tag(local: &str) -> bool {
     ALLOWED_TAGS.iter().any(|t| t.eq_ignore_ascii_case(local))
 }
 
@@ -135,40 +135,39 @@ pub(super) fn sanitize_chapter_html(
             Ok(Event::Start(ref e)) => {
                 let name = e.name();
                 let local = local_name(name.as_ref());
-                if local == b"body" {
+                if local == "body" {
                     in_body = true;
                 } else if skip_depth > 0 {
                     skip_depth += 1;
-                } else if local == b"script"
-                    || local == b"style"
-                    || local == b"iframe"
-                    || local == b"object"
-                    || local == b"embed"
-                    || local == b"form"
-                    || local == b"input"
-                    || local == b"textarea"
-                    || local == b"button"
-                    || local == b"select"
-                    || local == b"link"
-                    || local == b"svg"
+                } else if local == "script"
+                    || local == "style"
+                    || local == "iframe"
+                    || local == "object"
+                    || local == "embed"
+                    || local == "form"
+                    || local == "input"
+                    || local == "textarea"
+                    || local == "button"
+                    || local == "select"
+                    || local == "link"
+                    || local == "svg"
                 {
                     // svg can carry active content (scripts, foreignObject, event
                     // handlers, use/animate); drop the whole subtree.
                     skip_depth = 1;
                 } else if in_body && is_allowed_tag(local) {
-                    let tag_name = String::from_utf8_lossy(local).into_owned();
                     result.push('<');
-                    result.push_str(&tag_name);
+                    result.push_str(local);
 
                     for attr in e.attributes().flatten() {
-                        let raw_key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
+                        let raw_key = attr.key.as_ref().to_string();
                         // Normalize xml:id to id so fragment anchors work
                         let key = if raw_key == "xml:id" {
                             "id".to_string()
                         } else {
                             raw_key
                         };
-                        let val = String::from_utf8_lossy(&attr.value).into_owned();
+                        let val = attr.value;
 
                         if (key == "src" || key == "xlink:href")
                             && let Some(data_uri) = resolve_image_as_data_uri(
@@ -202,14 +201,13 @@ pub(super) fn sanitize_chapter_html(
             Ok(Event::End(ref e)) => {
                 let name = e.name();
                 let local = local_name(name.as_ref());
-                if local == b"body" {
+                if local == "body" {
                     in_body = false;
                 } else if skip_depth > 0 {
                     skip_depth -= 1;
                 } else if in_body && is_allowed_tag(local) {
-                    let tag_name = String::from_utf8_lossy(local).into_owned();
                     result.push_str("</");
-                    result.push_str(&tag_name);
+                    result.push_str(local);
                     result.push('>');
                 }
             }
@@ -222,13 +220,12 @@ pub(super) fn sanitize_chapter_html(
                     if !is_allowed_tag(local) {
                         // skip disallowed self-closing tags
                     } else {
-                        let tag_name = String::from_utf8_lossy(local).into_owned();
                         result.push('<');
-                        result.push_str(&tag_name);
+                        result.push_str(local);
 
                         for attr in e.attributes().flatten() {
-                            let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
-                            let val = String::from_utf8_lossy(&attr.value).into_owned();
+                            let key = attr.key.as_ref().to_string();
+                            let val = attr.value;
 
                             if (key == "src" || key == "xlink:href")
                                 && let Some(data_uri) = resolve_image_as_data_uri(
@@ -260,19 +257,16 @@ pub(super) fn sanitize_chapter_html(
                     }
                 }
             }
-            Ok(Event::Text(ref e)) => {
-                if skip_depth == 0
-                    && in_body
-                    && let Ok(t) = e.unescape()
-                {
-                    result.push_str(&escape_html(&t));
-                }
+            Ok(Event::Text(ref e)) if skip_depth == 0 && in_body => {
+                result.push_str(&escape_html(&e.xml10_content()));
             }
-            Ok(Event::CData(ref e)) => {
-                if skip_depth == 0 && in_body {
-                    let text = String::from_utf8_lossy(e.as_ref());
-                    result.push_str(&escape_html(&text));
-                }
+            Ok(Event::CData(ref e)) if skip_depth == 0 && in_body => {
+                result.push_str(&escape_html(&e.xml10_content()));
+            }
+            Ok(Event::GeneralRef(ref e)) if skip_depth == 0 && in_body => {
+                let mut text = String::new();
+                push_reference(&mut text, e);
+                result.push_str(&escape_html(&text));
             }
             Ok(Event::Eof) => break,
             Err(_) => break,

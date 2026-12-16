@@ -64,6 +64,12 @@ fn map_entry(entry: &feed_rs::model::Entry) -> ParsedFeedEntry {
 
     ParsedFeedEntry {
         media_contents,
-        links: entry.links.iter().map(map_link).collect(),
+        // feed-rs also lists `<comments>` URLs as links; they are not the entry's article.
+        links: entry
+            .links
+            .iter()
+            .filter(|link| link.target.is_none())
+            .map(map_link)
+            .collect(),
     }
 }

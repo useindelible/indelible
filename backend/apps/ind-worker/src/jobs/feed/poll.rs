@@ -16,9 +16,8 @@ use ind_domain::{
 use crate::context::FeedJobDeps;
 
 use super::http_client::build_feed_http_client;
+use super::parse::{MISSING_ENTRY_ID_SENTINEL, parse_feed, published_at};
 use super::util::{extract_domain, strip_html};
-
-const MISSING_ENTRY_ID_SENTINEL: &str = "indelible:missing-entry-id";
 
 pub async fn handle_feed_poll(ctx: &FeedJobDeps, job: FeedPollJob) -> Result<(), AppError> {
     let Some(source) = ctx.feed_repo.find_source_by_id(job.source_id).await? else {
@@ -222,18 +221,7 @@ async fn attempt_single_poll(
         .await
         .map_err(|e| format!("failed to read feed body: {e}"))?;
 
-    let parser = feed_rs::parser::Builder::new()
-        .id_generator(|links, title, uri| {
-            if links.is_empty() && title.is_none() {
-                MISSING_ENTRY_ID_SENTINEL.to_string()
-            } else {
-                feed_rs::parser::generate_id(links, title, uri)
-            }
-        })
-        .build();
-    let feed = parser
-        .parse(&body[..])
-        .map_err(|e| format!("invalid feed payload: {e}"))?;
+    let feed = parse_feed(&body)?;
 
     Ok(PollAttempt::Fetched(Box::new(FetchedFeed {
         feed,
@@ -317,7 +305,8 @@ async fn persist_polled_feed(
     let mut newest_entry_at = None;
     for entry in feed.entries {
         let guid = entry_guid(&entry);
-        let entry_discovered_at = entry.published.unwrap_or(now);
+        let entry_published_at = published_at(&entry);
+        let entry_discovered_at = entry_published_at.unwrap_or(now);
         let entry_url = entry.links.first().map(|link| link.href.clone());
         // Use the same canonicalization as the save path so discovery can adopt a document that
         // already exists for the subscriber. Invalid URLs remain unlinked instead of failing poll.
@@ -410,12 +399,12 @@ async fn persist_polled_feed(
                     title,
                     url: entry_url,
                     canonical_url,
-                    author: entry.authors.first().map(|author| author.name.clone()),
+                    author: entry.authors.first().and_then(|author| author.name.clone()),
                     excerpt,
                     content_html,
                     language,
                     lead_image_url,
-                    published_at: entry.published,
+                    published_at: entry_published_at,
                     discovered_at: now,
                 })
                 .await?
@@ -542,13 +531,13 @@ fn entry_guid(entry: &feed_rs::model::Entry) -> String {
         content.push_str("|content:");
         content.push_str(body);
     }
-    if let Some(published) = entry.published {
+    if let Some(published) = published_at(entry) {
         content.push_str("|published:");
         content.push_str(&published.to_rfc3339());
     }
     for author in &entry.authors {
         content.push_str("|author:");
-        content.push_str(&author.name);
+        content.push_str(author.name.as_deref().unwrap_or_default());
     }
 
     format!(
