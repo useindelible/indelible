@@ -150,7 +150,7 @@ fn process_minimal_epub() {
 fn entity_and_cdata_text_survives_metadata_toc_and_chapter_html() {
     let chapters = &[(
         "Part &amp; Parcel&#160;<![CDATA[<One>]]>",
-        "Cats &amp; mice &#8212; <![CDATA[a <chase> & more]]>",
+        "Cats &amp; mice &#8212; <![CDATA[a <chase> & more]]> word&nbsp;word&mdash;it&rsquo;s",
     )];
     let data = create_epub_with_chapters(
         "Tom &amp; Jerry&#8217;s <![CDATA[<Tales>]]>",
@@ -171,7 +171,7 @@ fn entity_and_cdata_text_survives_metadata_toc_and_chapter_html() {
     assert!(
         result.chapters[0]
             .html
-            .contains("<p>Cats &amp; mice \u{2014} a &lt;chase&gt; &amp; more</p>"),
+            .contains("<p>Cats &amp; mice \u{2014} a &lt;chase&gt; &amp; more word\u{a0}word\u{2014}it\u{2019}s</p>"),
         "{}",
         result.chapters[0].html
     );
@@ -296,7 +296,7 @@ fn attribute_references_find_archive_entries_and_never_unlock_a_scheme() {
     let ncx = br#"<ncx><navMap><navPoint id="n1"><navLabel><text>Start</text></navLabel>
 <content src="text/tom&amp;jerry.xhtml#top"/></navPoint></navMap></ncx>"#;
     let chapter = br#"<html xmlns="http://www.w3.org/1999/xhtml"><body>
-<img src="../images/cat&amp;mouse.png" alt="Cat &amp; mouse"/>
+<img src="../images/cat&amp;mouse.png" alt="Cat&nbsp;&amp; mouse"/>
 <a href="?a=1&amp;b=2">query</a>
 <a href="&#106;avascript:alert(1)">1</a>
 <a href="java&#9;script:alert(1)">2</a>
@@ -322,7 +322,7 @@ fn attribute_references_find_archive_entries_and_never_unlock_a_scheme() {
     assert_eq!(result.toc[0].title, "Start");
     let html = &result.chapters[0].html;
     assert!(
-        html.contains(r#"<img src="data:image/png;base64,cG5n" alt="Cat &amp; mouse" />"#),
+        html.contains("<img src=\"data:image/png;base64,cG5n\" alt=\"Cat\u{a0}&amp; mouse\" />"),
         "{html}"
     );
     assert!(
