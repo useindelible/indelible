@@ -1,4 +1,4 @@
-# cargo-deny configuration. Reviewed 2026-06-12.
+# cargo-deny configuration. Reviewed 2026-12-16.
 
 [advisories]
 # See .cargo/audit.toml for the full justification of each exception. All are
@@ -6,18 +6,14 @@
 # usage or confined to dev/test builds.
 ignore = [
     "RUSTSEC-2023-0071", # rsa Marvin timing side-channel (sig-verify only, no fix)
-    "RUSTSEC-2026-0098", # rustls-webpki 0.101.7 name constraints (AWS-SDK TLS, no 0.101.x fix)
-    "RUSTSEC-2026-0099", # rustls-webpki 0.101.7 name constraints
-    "RUSTSEC-2026-0104", # rustls-webpki 0.101.7 CRL parse panic (DoS)
     "RUSTSEC-2025-0111", # tokio-tar PAX smuggling (dev-only via testcontainers)
-    # Unmaintained / unsound advisories (not vulnerabilities) in build-time or
-    # transitive deps with no drop-in replacement available. cargo-audit treats
-    # these as non-failing warnings; cargo-deny denies them by default.
-    "RUSTSEC-2024-0370", # proc-macro-error unmaintained (build-time, transitive)
-    "RUSTSEC-2024-0436", # paste unmaintained (build-time, transitive)
+    # Unmaintained advisories (not vulnerabilities) with no drop-in replacement
+    # available. cargo-audit treats these as non-failing warnings; cargo-deny
+    # denies them by default.
     "RUSTSEC-2025-0134", # rustls-pemfile unmaintained (dev-only via testcontainers/bollard)
-    "RUSTSEC-2026-0097", # rand unsound only with a custom global logger calling rand::rng()
     "RUSTSEC-2026-0173", # proc-macro-error2 unmaintained (build-time, transitive)
+    "RUSTSEC-2026-0543", # chrono unmaintained, no known vulnerability; core date type across the workspace, sqlx and utoipa
+    "RUSTSEC-2026-0192", # ttf-parser unmaintained, no known vulnerability; pdf_oxide 0.3.78 (latest) parses PDF fonts with it
     # The D-Bus crates behind the Linux Secret Service store that `keyring` uses for
     # the `ind` command line. Linux-only, and never part of the server images.
     "RUSTSEC-2026-0370", # zvariant unmaintained
