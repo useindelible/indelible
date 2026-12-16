@@ -123,7 +123,7 @@ tokio-util = { version = "0.7", features = ["io"] }
 ulid = "1"
 mimalloc = { version = "0.1", default-features = false }
 libmimalloc-sys = { version = "0.1", default-features = false, features = ["extended"] }
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9.4", default-features = false, features = ["deflate"] }
 infer = { version = "0.19", default-features = false }
 csv = "1"
 minijinja = { version = "2.15.1", features = ["loader"] }
