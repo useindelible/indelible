@@ -1,0 +1,107 @@
+//! The text a reader shows for stored HTML, as the web and mobile readers index it to
+//! place highlights: every text node under the article body joined as it is, with nothing
+//! trimmed and nothing put between elements.
+
+use scraper::{Html, Node};
+
+/// Text nodes in document order, joined raw. `breaks` holds the byte offsets in `text`
+/// where a reader sees words part although no character says so: the edges of a block
+/// such as a paragraph or table cell, and line breaks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReaderText {
+    pub text: String,
+    pub breaks: Vec<usize>,
+}
+
+/// The reader text of HTML that is inserted into the reader's body element.
+///
+/// The HTML is parsed as a fragment, the way `innerHTML` parses it, so whitespace before
+/// the first element is kept as the browser keeps it. Script and `noscript` content is
+/// left out because the web reader's sanitiser removes those elements with their
+/// content; template content is left out because it is never part of the rendered tree.
+pub fn reader_text(html: &str) -> ReaderText {
+    let fragment = Html::parse_fragment(html);
+    let mut out = ReaderText::default();
+    // Walked with an explicit stack: stored HTML comes from arbitrary pages, and nesting
+    // deep enough to overflow a recursive walk is cheap to write.
+    let mut stack: Vec<_> = fragment.root_element().children().rev().map(Some).collect();
+    while let Some(step) = stack.pop() {
+        let Some(node) = step else {
+            out.mark_break();
+            continue;
+        };
+        match node.value() {
+            Node::Text(text) => out.text.push_str(text),
+            Node::Element(element) => {
+                let name = element.name();
+                if matches!(name, "script" | "noscript" | "template") {
+                    continue;
+                }
+                if name == "br" {
+                    out.mark_break();
+                } else if is_block(name) {
+                    out.mark_break();
+                    stack.push(None);
+                }
+                stack.extend(node.children().rev().map(Some));
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+impl ReaderText {
+    fn mark_break(&mut self) {
+        let at = self.text.len();
+        if self.breaks.last() != Some(&at) {
+            self.breaks.push(at);
+        }
+    }
+}
+
+fn is_block(name: &str) -> bool {
+    matches!(
+        name,
+        "address"
+            | "article"
+            | "aside"
+            | "blockquote"
+            | "caption"
+            | "dd"
+            | "details"
+            | "dialog"
+            | "div"
+            | "dl"
+            | "dt"
+            | "fieldset"
+            | "figcaption"
+            | "figure"
+            | "footer"
+            | "form"
+            | "h1"
+            | "h2"
+            | "h3"
+            | "h4"
+            | "h5"
+            | "h6"
+            | "header"
+            | "hr"
+            | "li"
+            | "main"
+            | "nav"
+            | "ol"
+            | "p"
+            | "pre"
+            | "section"
+            | "summary"
+            | "table"
+            | "tbody"
+            | "td"
+            | "tfoot"
+            | "th"
+            | "thead"
+            | "tr"
+            | "ul"
+    )
+}

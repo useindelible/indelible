@@ -1,0 +1,130 @@
+[
+	{
+		"name": "entities and nested inline markup",
+		"html": "<p>Caf&eacute; &amp; <em>cr&egrave;me <strong>br&ucirc;l&eacute;e</strong></em>&nbsp;tonight &mdash; it&rsquo;s &lt;fine&gt;.</p>",
+		"text": "Café & crème brûlée tonight — it’s <fine>.",
+		"passages": [
+			{
+				"quote": "Café & crème brûlée",
+				"start": 0,
+				"end": 19
+			},
+			{
+				"quote": "tonight - it's <fine>.",
+				"start": 20,
+				"end": 42
+			}
+		]
+	},
+	{
+		"name": "emoji outside the basic plane",
+		"html": "<p>Launch 🚀 day: <b>go</b> 👩‍🚀 team &#x1F680; again</p>",
+		"text": "Launch 🚀 day: go 👩‍🚀 team 🚀 again",
+		"passages": [
+			{
+				"quote": "day: go 👩‍🚀 team",
+				"start": 10,
+				"end": 28
+			},
+			{
+				"quote": "🚀 again",
+				"start": 29,
+				"end": 37
+			}
+		]
+	},
+	{
+		"name": "table cells part words",
+		"html": "<table>\n  <tr><td>Cell one</td><td>Cell two</td></tr>\n  <tr><th>Head</th><td>Value</td></tr>\n</table>",
+		"text": "\n  Cell oneCell two\n  HeadValue\n",
+		"passages": [
+			{
+				"quote": "Cell one Cell two",
+				"start": 3,
+				"end": 19
+			},
+			{
+				"quote": "Head Value",
+				"start": 22,
+				"end": 31
+			}
+		]
+	},
+	{
+		"name": "line breaks part words",
+		"html": "<p>line one<br>line two<br/>line three</p>",
+		"text": "line oneline twoline three",
+		"passages": [
+			{
+				"quote": "one line two",
+				"start": 5,
+				"end": 16
+			}
+		]
+	},
+	{
+		"name": "whitespace between tags",
+		"html": "\n<div>\n  <p>First para ends.</p>\n  <p>Second para starts.</p>\n</div>\n",
+		"text": "\n\n  First para ends.\n  Second para starts.\n\n",
+		"passages": [
+			{
+				"quote": "ends. Second para",
+				"start": 15,
+				"end": 34
+			}
+		]
+	},
+	{
+		"name": "comments are not text",
+		"html": "<p>before<!-- hidden note -->after the comment</p><!-- trailing -->",
+		"text": "beforeafter the comment",
+		"passages": [
+			{
+				"quote": "beforeafter the",
+				"start": 0,
+				"end": 15
+			}
+		]
+	},
+	{
+		"name": "blocks with nothing between them",
+		"html": "<h2>Closing words</h2><p>Each value has <em>one</em> owner.</p><p>It is dropped once.</p>",
+		"text": "Closing wordsEach value has one owner.It is dropped once.",
+		"passages": [
+			{
+				"quote": "words Each value",
+				"start": 8,
+				"end": 23
+			},
+			{
+				"quote": "has one owner. It is dropped",
+				"start": 24,
+				"end": 51
+			}
+		]
+	},
+	{
+		"name": "the newline opening a pre is not text",
+		"html": "<pre>\nfn main() {}\n</pre><p>tail</p>",
+		"text": "fn main() {}\ntail",
+		"passages": [
+			{
+				"quote": "fn main() {} tail",
+				"start": 0,
+				"end": 17
+			}
+		]
+	},
+	{
+		"name": "links, code and superscripts",
+		"html": "<p>See <a href=\"https://example.com/docs\">the docs</a> for <code>Vec&lt;T&gt;</code> and <sup>12</sup> notes.</p>",
+		"text": "See the docs for Vec<T> and 12 notes.",
+		"passages": [
+			{
+				"quote": "the docs for Vec<T> and 12 notes",
+				"start": 4,
+				"end": 36
+			}
+		]
+	}
+]
