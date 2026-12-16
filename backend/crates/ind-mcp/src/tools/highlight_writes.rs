@@ -1,5 +1,5 @@
 use ind_application::ports::{CreateHighlightRequest, QuotePresence};
-use ind_application::{AppError, TagChange, comparable_text};
+use ind_application::{AppError, HighlightWithNote, TagChange, comparable_text, quote_reads_as};
 use ind_domain::{
     DocumentId, DomainError, HighlightId, HighlightSourceLocator, UserId, normalize_tag_names,
 };
@@ -42,6 +42,26 @@ struct Passage {
     suffix: String,
 }
 
+impl Passage {
+    fn is(&self, presence: Option<QuotePresence>) -> bool {
+        matches!(
+            presence,
+            Some(QuotePresence::Unique { text, prefix, suffix })
+                if text == self.text && prefix == self.prefix && suffix == self.suffix
+        )
+    }
+}
+
+/// What a quote resolves to: the highlight the document already has of its passage, or
+/// the passage, not highlighted yet.
+enum Quoted {
+    Highlighted {
+        highlight_id: HighlightId,
+        has_note: bool,
+    },
+    Passage(Passage),
+}
+
 struct Highlighted {
     highlight_id: HighlightId,
     document_id: DocumentId,
@@ -73,56 +93,18 @@ impl McpServer {
         let tags = draft.tags.map(normalize_tag_names).transpose()?;
         let document_id = self.bulk_item(user_id, &draft.document).await?.document.id;
 
-        let wanted = comparable_text(quote);
-        let existing = self
-            .ports
-            .reader
-            .list_highlights(user_id, document_id)
-            .await?
-            .into_iter()
-            // A bookmark is stored as a highlight of a whole page. It marks a place and is
-            // never the highlight of a quoted passage, whatever text it holds.
-            .find(|item| {
-                item.highlight.color != BOOKMARK_COLOR
-                    && comparable_text(&item.highlight.text_content) == wanted
-            });
-        let (highlight_id, created, has_note) = match existing {
-            Some(found) => (found.highlight.id, false, found.note.is_some()),
-            None => {
-                let passage = self.quote_context(user_id, document_id, quote).await?;
-                // The passage and the words around it are the anchor: the reader finds it
-                // by its text when it renders the document, the way it re-places any
-                // highlight whose offsets have gone stale. The stored text is the
-                // document's own, since that is what the reader will be looking for.
-                let highlight_id = HighlightId::for_passage(user_id, document_id, &wanted);
-                let request = CreateHighlightRequest {
-                    requested_id: Some(highlight_id),
-                    color: color_name(draft.color.unwrap_or(HighlightColor::Yellow)).to_owned(),
-                    text_content: passage.text,
-                    locator: None,
-                    source_locator: Some(HighlightSourceLocator::TextQuote {
-                        prefix: Some(passage.prefix),
-                        suffix: Some(passage.suffix),
-                    }),
-                };
-                match self
-                    .ports
-                    .reader
-                    .create_highlight(user_id, document_id, request)
-                    .await
-                {
-                    Ok(creation) => (creation.highlight.id, creation.created, false),
-                    // The id is derived from the passage, so it being taken with other
-                    // content means a request for the same passage got there first with
-                    // a different colour. That highlight is the one this call is about;
-                    // whether it has a note is unknown, so none is written.
-                    Err(AppError::Domain(DomainError::Conflict { .. })) => {
-                        (highlight_id, false, true)
-                    }
-                    Err(error) => return Err(error),
+        let (highlight_id, created, has_note) =
+            match self.resolve_quote(user_id, document_id, quote).await? {
+                Quoted::Highlighted {
+                    highlight_id,
+                    has_note,
+                } => (highlight_id, false, has_note),
+                Quoted::Passage(passage) => {
+                    let color = draft.color.unwrap_or(HighlightColor::Yellow);
+                    self.highlight_passage(user_id, document_id, passage, color)
+                        .await?
                 }
-            }
-        };
+            };
 
         if let Some(note) = draft
             .note
@@ -144,6 +126,106 @@ impl McpServer {
             document_id,
             created,
         })
+    }
+
+    /// Highlights a passage no highlight covers yet, answering with the highlight's id,
+    /// whether this call created it and whether it may already have a note.
+    async fn highlight_passage(
+        &self,
+        user_id: UserId,
+        document_id: DocumentId,
+        passage: Passage,
+        color: HighlightColor,
+    ) -> Result<(HighlightId, bool, bool), AppError> {
+        // The passage and the words around it are the anchor: the reader finds it by its
+        // text when it renders the document, the way it re-places any highlight whose
+        // offsets have gone stale. The stored text is the document's own, since that is
+        // what the reader will be looking for, and the id comes from it too, so every
+        // spelling of the quote that finds this passage names the same highlight.
+        let highlight_id =
+            HighlightId::for_passage(user_id, document_id, &comparable_text(&passage.text));
+        let request = CreateHighlightRequest {
+            requested_id: Some(highlight_id),
+            color: color_name(color).to_owned(),
+            text_content: passage.text,
+            locator: None,
+            source_locator: Some(HighlightSourceLocator::TextQuote {
+                prefix: Some(passage.prefix),
+                suffix: Some(passage.suffix),
+            }),
+        };
+        match self
+            .ports
+            .reader
+            .create_highlight(user_id, document_id, request)
+            .await
+        {
+            Ok(creation) => Ok((creation.highlight.id, creation.created, false)),
+            // The id is derived from the passage, so it being taken with other content
+            // means a request for the same passage got there first with a different
+            // colour. That highlight is the one this call is about; whether it has a note
+            // is unknown, so none is written.
+            Err(AppError::Domain(DomainError::Conflict { .. })) => Ok((highlight_id, false, true)),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// The highlight the document already has of the quoted passage, or else the passage.
+    ///
+    /// A highlight whose text compares alike with the quote is that highlight, whether or
+    /// not the document's text can be read. Otherwise the quote is found in the document
+    /// first, since the same words can be spelled with or without the spaces the stored
+    /// text puts around inline markup.
+    async fn resolve_quote(
+        &self,
+        user_id: UserId,
+        document_id: DocumentId,
+        quote: &str,
+    ) -> Result<Quoted, AppError> {
+        let highlights: Vec<_> = self
+            .ports
+            .reader
+            .list_highlights(user_id, document_id)
+            .await?
+            .into_iter()
+            // A bookmark is stored as a highlight of a whole page. It marks a place and is
+            // never the highlight of a quoted passage, whatever text it holds.
+            .filter(|item| item.highlight.color != BOOKMARK_COLOR)
+            .collect();
+        let highlighted = |item: &HighlightWithNote| Quoted::Highlighted {
+            highlight_id: item.highlight.id,
+            has_note: item.note.is_some(),
+        };
+
+        let quoted = comparable_text(quote);
+        if let Some(item) = highlights
+            .iter()
+            .find(|item| comparable_text(&item.highlight.text_content) == quoted)
+        {
+            return Ok(highlighted(item));
+        }
+
+        let passage = self.quote_context(user_id, document_id, quote).await?;
+        let wanted = comparable_text(&passage.text);
+        for item in &highlights {
+            let text = &item.highlight.text_content;
+            if comparable_text(text) == wanted {
+                return Ok(highlighted(item));
+            }
+            // A highlight made in the reader holds the page's text, which runs together
+            // words the stored text separates around inline markup. Its text names this
+            // passage only if it leads to this passage and not to other words.
+            if quote_reads_as(text, &passage.text)
+                && passage.is(self
+                    .ports
+                    .content
+                    .find_quote(user_id, document_id, text.clone())
+                    .await?)
+            {
+                return Ok(highlighted(item));
+            }
+        }
+        Ok(Quoted::Passage(passage))
     }
 
     /// The passage as the document has it, with the text just before and after it, once

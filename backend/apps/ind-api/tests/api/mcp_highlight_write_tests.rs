@@ -5,7 +5,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use super::common::assert_json_response;
-use super::mcp_support::McpFixture;
+use super::mcp_support::{McpFixture, highlight};
 
 const PAGE: &str = "<html><body><h1>Ownership</h1>\
     <p>Each value has <em>one</em> owner. Values move.</p>\
@@ -211,4 +211,47 @@ async fn several_passages_are_highlighted_and_a_highlight_is_updated() {
         .await
         .unwrap_err();
     assert!(nothing.contains("note or a color"), "{nothing}");
+}
+
+#[tokio::test]
+async fn words_apart_and_run_together_are_different_passages() {
+    const PLACES: &str = "<html><body><p>It is nowhere; now here we are.</p>\
+        <p>Set in <b>bold</b>face type.</p></body></html>";
+    let fixture = McpFixture::new().await;
+    let saved = fixture.readable_document("Places", PLACES).await;
+    let key = fixture.key(&["library:read", "library:write"]).await;
+    let mcp = fixture.app.authed_client(&key);
+    let highlight_quote = |quote: &'static str| {
+        let mcp = &mcp;
+        let document = saved.document_id.clone();
+        async move {
+            mcp.mcp_call(
+                tool::CREATE_HIGHLIGHT,
+                json!({"document": document, "quote": quote}),
+            )
+            .await
+            .unwrap()
+        }
+    };
+
+    let apart = highlight_quote("now here").await;
+    let together = highlight_quote("nowhere").await;
+    assert_eq!(
+        (&apart["created"], &together["created"]),
+        (&json!(true), &json!(true))
+    );
+    assert_ne!(apart["highlight_id"], together["highlight_id"]);
+    assert_eq!(
+        highlight_quote("nowhere").await["highlight_id"],
+        together["highlight_id"]
+    );
+
+    // The reader's highlight holds the page's text, without the space the stored text
+    // has where the bold ends.
+    let in_reader = highlight(&fixture.web_client(), &saved.document_id, "boldface").await;
+    for quote in ["bold face", "boldface"] {
+        let found = highlight_quote(quote).await;
+        assert_eq!(found["created"], false, "{quote}");
+        assert_eq!(found["highlight_id"], in_reader.as_str(), "{quote}");
+    }
 }
