@@ -18,6 +18,7 @@ pub mod event_intents;
 pub mod export_summary;
 pub mod handlers;
 pub mod outputs;
+pub mod passages;
 pub mod ports;
 pub mod recovery_keys;
 pub mod renderer;

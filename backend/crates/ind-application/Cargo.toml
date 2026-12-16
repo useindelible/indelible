@@ -24,6 +24,7 @@ sha2 = { workspace = true }
 hex = { workspace = true }
 whatlang = { workspace = true }
 isolang = { workspace = true }
+aho-corasick = { workspace = true }
 
 [dev-dependencies]
 base64 = { workspace = true }

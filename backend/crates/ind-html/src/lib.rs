@@ -1,8 +1,10 @@
 mod prepare;
 mod reader_allowlist;
+mod reader_text;
 mod toc;
 
 pub use prepare::{ANCHOR_ID_PREFIX, PrepareError, prepare_reader_html};
+pub use reader_text::{ReaderText, reader_text};
 use scraper::{ElementRef, Html, Node, Selector};
 pub use toc::{ArticleToc, ArticleTocEntry, ArticleTocStatus, derive_article_toc};
 

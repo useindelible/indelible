@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { getSelectionOffsets, resolveHighlightRanges } from './highlight-utils';
+import { buildTextIndex, resolveTextAnchor } from '../../../../../shared/highlight-source';
+import readerTextCases from '../../../../../shared/fixtures/reader-text.json';
+import { sanitizeReaderHtml } from '$lib/utils/sanitize-html';
+import { applyHighlights, getSelectionOffsets, resolveHighlightRanges } from './highlight-utils';
 
 function container(html: string): HTMLElement {
 	const el = document.createElement('div');
@@ -84,4 +87,40 @@ describe('getSelectionOffsets', () => {
 			suffix: 'After words.'
 		});
 	});
+});
+
+// The server places quoted highlights by these cases too, so a highlight it stores is
+// drawn where the server meant it.
+describe('reader text shared with the server', () => {
+	for (const readerCase of readerTextCases) {
+		it(readerCase.name, () => {
+			const body = container(sanitizeReaderHtml(readerCase.html));
+			const text = buildTextIndex(body, () => true).text;
+			expect(text).toBe(readerCase.text);
+
+			for (const [index, { start, end }] of readerCase.passages.entries()) {
+				const stored = text.slice(start, end);
+				expect(resolveTextAnchor(text, { text: stored, hint: { start, end } })).toEqual({
+					kind: 'placed',
+					start,
+					end,
+					via: 'hint'
+				});
+				const id = `h${index}`;
+				const { ranges } = resolveHighlightRanges(body, [
+					{
+						id,
+						color: 'yellow',
+						text_content: stored,
+						locator: { start_offset: start, end_offset: end }
+					}
+				]);
+				applyHighlights(body, ranges);
+				const marked = Array.from(body.querySelectorAll(`mark[data-highlight-id="${id}"]`))
+					.map((mark) => mark.textContent)
+					.join('');
+				expect(marked).toBe(stored);
+			}
+		});
+	}
 });
