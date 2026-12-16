@@ -51,7 +51,7 @@ impl DocumentContentService {
         self.require_owned(user_id, document_id).await?;
         let text = self
             .content
-            .load_readable_text_for_document(document_id)
+            .load_stored_text_for_document(document_id)
             .await?;
         Ok(text.map(|text| quote_presence(&text, quote)))
     }
@@ -71,7 +71,7 @@ impl DocumentContentService {
         }
         let text = self
             .content
-            .load_readable_text_for_document(document_id)
+            .load_stored_text_for_document(document_id)
             .await?;
         Ok(text.map(|text| DocumentContent {
             format: DocumentContentFormat::PlainText,

@@ -181,7 +181,7 @@ impl McpServer {
             )),
             None => Err(invalid(
                 "document",
-                "the document has no readable text yet; try again once it is prepared",
+                "the document has no readable text: either it is still being prepared, or no text could be extracted from it",
             )),
         }
     }

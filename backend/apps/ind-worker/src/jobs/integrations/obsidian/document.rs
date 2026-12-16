@@ -69,7 +69,7 @@ pub(super) async fn build_render_document(
 
     let full_document_text = if settings.export_all_reader_documents {
         match full_content_provider {
-            Some(provider) => match provider.load_readable_text_for_document(document.id).await {
+            Some(provider) => match provider.load_stored_text_for_document(document.id).await {
                 Ok(Some(markdown)) if !markdown.trim().is_empty() => {
                     format_full_document_text(&document.title, &markdown)
                 }

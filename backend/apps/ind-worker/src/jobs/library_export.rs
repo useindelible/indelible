@@ -293,7 +293,7 @@ async fn document_text(
     match content.load_markdown_for_document(document_id).await {
         Ok(Some(markdown)) => Some(markdown),
         Ok(None) => content
-            .load_readable_text_for_document(document_id)
+            .load_stored_text_for_document(document_id)
             .await
             .unwrap_or_else(unavailable),
         Err(error) => unavailable(error),

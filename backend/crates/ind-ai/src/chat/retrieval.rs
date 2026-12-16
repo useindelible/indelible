@@ -296,9 +296,8 @@ impl MilaChatService {
             })
     }
 
-    /// Plain readable text for single-document chat (TASK-234). Resolves prepared content via the
-    /// id-reuse bridge (`load_for_document`), falling back to the document-addressable readable text
-    /// for net-new feed-prepared documents that have no legacy item.
+    /// Plain text for single-document chat: the prepared text, or the text already stored for
+    /// the document when preparing it yields none.
     pub(super) async fn load_document_plain_text(
         &self,
         document_id: DocumentId,
@@ -307,7 +306,7 @@ impl MilaChatService {
             Some(prepared) if !prepared.root_text.trim().is_empty() => prepared.root_text,
             _ => self
                 .content_provider
-                .load_readable_text_for_document(document_id)
+                .load_stored_text_for_document(document_id)
                 .await?
                 .filter(|text| !text.trim().is_empty())
                 .ok_or_else(|| {

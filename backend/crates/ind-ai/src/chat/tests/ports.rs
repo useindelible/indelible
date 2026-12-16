@@ -13,7 +13,7 @@ impl ChatContent for ChatHarness {
     ) -> Result<Option<PreparedItemContent>, AppError> {
         Ok(Some(self.prepared.lock().unwrap().clone()))
     }
-    async fn load_readable_text_for_document(
+    async fn load_stored_text_for_document(
         &self,
         _: DocumentId,
     ) -> Result<Option<String>, AppError> {

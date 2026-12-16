@@ -59,13 +59,10 @@ impl SearchIndexer {
         let metadata = build_document_metadata_text(&document, note.as_deref());
         let prepared = self.content_provider.load_for_document(document_id).await?;
         let root_body_text = match prepared.as_ref() {
-            // Migrated/saved content resolves prepared content (incl. EPUB chapters) via the
-            // id-bridge. A net-new feed-prepared document has no legacy item, so fall back to its
-            // document-addressable readable_html asset; only then to the excerpt.
             Some(prepared) => prepared.root_text.clone(),
             None => self
                 .content_provider
-                .load_readable_text_for_document(document_id)
+                .load_stored_text_for_document(document_id)
                 .await?
                 .unwrap_or_else(|| document.excerpt.clone().unwrap_or_default()),
         };
