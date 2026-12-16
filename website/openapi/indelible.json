@@ -413,10 +413,10 @@
           "source_locator": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
               },
               {
-                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
+                "type": "null"
               }
             ]
           },
@@ -942,10 +942,10 @@
           "position": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ReadingPositionSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingPositionSchema"
+                "type": "null"
               }
             ]
           },
@@ -1211,10 +1211,10 @@
           "routing_default": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/DestinationDto"
               },
               {
-                "$ref": "#/components/schemas/DestinationDto"
+                "type": "null"
               }
             ]
           }
@@ -2124,10 +2124,10 @@
           "source_locator": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
               },
               {
-                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
+                "type": "null"
               }
             ]
           },
@@ -2206,20 +2206,20 @@
           "note": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/HighlightNoteResponse"
               },
               {
-                "$ref": "#/components/schemas/HighlightNoteResponse"
+                "type": "null"
               }
             ]
           },
           "source_locator": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
               },
               {
-                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
+                "type": "null"
               }
             ]
           },
@@ -2365,10 +2365,10 @@
           "readwise_report": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ReadwiseImportReportDto"
               },
               {
-                "$ref": "#/components/schemas/ReadwiseImportReportDto"
+                "type": "null"
               }
             ]
           },
@@ -2939,10 +2939,10 @@
           "filter_expression": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/FilterExpressionNode"
               },
               {
-                "$ref": "#/components/schemas/FilterExpressionNode"
+                "type": "null"
               }
             ]
           },
@@ -3514,10 +3514,10 @@
           "provenance": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/MilaDocumentProvenanceResponse"
               },
               {
-                "$ref": "#/components/schemas/MilaDocumentProvenanceResponse"
+                "type": "null"
               }
             ]
           },
@@ -3733,10 +3733,10 @@
           "settings": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ObsidianSettingsDto"
               },
               {
-                "$ref": "#/components/schemas/ObsidianSettingsDto"
+                "type": "null"
               }
             ]
           }
@@ -4420,10 +4420,10 @@
           "position": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ReadingPositionSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingPositionSchema"
+                "type": "null"
               }
             ]
           },
@@ -4467,10 +4467,10 @@
           "anchor": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ReadingAnchorSchemaFlat"
               },
               {
-                "$ref": "#/components/schemas/ReadingAnchorSchemaFlat"
+                "type": "null"
               }
             ]
           },
@@ -4922,20 +4922,20 @@
           "section": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SearchSectionResponse"
               },
               {
-                "$ref": "#/components/schemas/SearchSectionResponse"
+                "type": "null"
               }
             ]
           },
           "sender": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SearchEmbeddedSenderResponse"
               },
               {
-                "$ref": "#/components/schemas/SearchEmbeddedSenderResponse"
+                "type": "null"
               }
             ]
           },
@@ -4985,10 +4985,10 @@
           "entity_card": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SearchEntityCardResponse"
               },
               {
-                "$ref": "#/components/schemas/SearchEntityCardResponse"
+                "type": "null"
               }
             ]
           },
@@ -5665,20 +5665,20 @@
           "render_default": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/RenderDefaultDto"
               },
               {
-                "$ref": "#/components/schemas/RenderDefaultDto"
+                "type": "null"
               }
             ]
           },
           "routing_default": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/DestinationDto"
               },
               {
-                "$ref": "#/components/schemas/DestinationDto"
+                "type": "null"
               }
             ]
           }
@@ -5846,10 +5846,10 @@
           "filter_expression": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/FilterExpressionNode"
               },
               {
-                "$ref": "#/components/schemas/FilterExpressionNode"
+                "type": "null"
               }
             ]
           },
