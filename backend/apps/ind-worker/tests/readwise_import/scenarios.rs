@@ -134,10 +134,11 @@ async fn epub_pdf_and_malformed_archive_asset_semantics_are_preserved() {
             "False",
         ),
     ]);
-    let zip = archive(&[
-        ("Library/Book (book01).epub", b"epub bytes"),
-        ("Library/Paper (pdf01).pdf", b"%PDF-1.4 bytes"),
-        ("Library/Broken (bad01).epub", b"not an epub"),
+    // 0x82 is not UTF-8: the entry name is legacy CP437, as old archivers write it.
+    let zip = archive::<&[u8]>(&[
+        (b"Library/Bo\x82k (book01).epub", b"epub bytes"),
+        (b"Library/Paper (pdf01).pdf", b"%PDF-1.4 bytes"),
+        (b"Library/Broken (bad01).epub", b"not an epub"),
     ]);
     let job = s.import(Some(&data), Some(&zip), None).await;
     assert_eq!(job_counts(&s, job).await, (3, 0, 0));
