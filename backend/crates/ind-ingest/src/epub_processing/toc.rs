@@ -8,7 +8,7 @@ use zip::ZipArchive;
 use super::io::read_zip_text;
 use super::paths::resolve_path;
 use super::types::{ManifestItem, NavPoint, ParsedOpf};
-use super::xml::{local_name, push_reference};
+use super::xml::{attr_value, local_name, push_reference};
 use crate::archive_limits::ArchiveReadBudget;
 
 pub(super) fn extract_toc(
@@ -102,10 +102,12 @@ fn parse_ncx(ncx_xml: &str) -> Vec<NavPoint> {
                         && !label.is_empty()
                     {
                         for attr in e.attributes().flatten() {
-                            if attr.key.as_ref() == "src" {
+                            if attr.key.as_ref() == "src"
+                                && let Some(content_src) = attr_value(&attr)
+                            {
                                 points.push(NavPoint {
                                     label,
-                                    content_src: attr.value.into_owned(),
+                                    content_src,
                                     depth,
                                 });
                                 break;
@@ -157,10 +159,10 @@ pub(super) fn parse_nav_html(nav_html: &str) -> Vec<NavPoint> {
                 let name = e.name();
                 let local = local_name(name.as_ref());
                 if local == "nav" {
-                    let is_toc = e
-                        .attributes()
-                        .flatten()
-                        .any(|a| a.key.as_ref() == "epub:type" && a.value.contains("toc"));
+                    let is_toc = e.attributes().flatten().any(|a| {
+                        a.key.as_ref() == "epub:type"
+                            && attr_value(&a).is_some_and(|value| value.contains("toc"))
+                    });
                     if is_toc {
                         in_nav = true;
                     }
@@ -172,7 +174,7 @@ pub(super) fn parse_nav_html(nav_html: &str) -> Vec<NavPoint> {
                     current_href.clear();
                     for attr in e.attributes().flatten() {
                         if attr.key.as_ref() == "href" {
-                            current_href = attr.value.into_owned();
+                            current_href = attr_value(&attr).unwrap_or_default();
                         }
                     }
                 }
