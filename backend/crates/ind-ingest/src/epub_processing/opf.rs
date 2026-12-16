@@ -2,17 +2,17 @@ use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 
 use super::types::{ManifestItem, ParsedOpf, SpineEntry};
-use super::xml::local_name;
+use super::xml::{local_name, push_reference};
 
 pub(super) fn parse_rootfile_path(container_xml: &str) -> Option<String> {
     let mut reader = Reader::from_str(container_xml);
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Empty(e)) | Ok(Event::Start(e)) if e.name().as_ref() == b"rootfile" => {
+            Ok(Event::Empty(e)) | Ok(Event::Start(e)) if e.name().as_ref() == "rootfile" => {
                 for attr in e.attributes().flatten() {
-                    if attr.key.as_ref() == b"full-path" {
-                        return String::from_utf8(attr.value.to_vec()).ok();
+                    if attr.key.as_ref() == "full-path" {
+                        return Some(attr.value.into_owned());
                     }
                 }
             }
@@ -48,21 +48,21 @@ pub(super) fn parse_opf(opf_xml: &str) -> ParsedOpf {
                 let name = e.name();
                 let local = local_name(name.as_ref());
                 match local {
-                    b"metadata" => in_metadata = true,
-                    b"title" | b"creator" | b"publisher" | b"language" | b"identifier"
+                    "metadata" => in_metadata = true,
+                    "title" | "creator" | "publisher" | "language" | "identifier"
                         if in_metadata =>
                     {
-                        current_tag = Some(String::from_utf8_lossy(local).into_owned());
+                        current_tag = Some(local.to_string());
                         current_text.clear();
-                        if local == b"identifier" {
+                        if local == "identifier" {
                             current_identifier_scheme = e
                                 .attributes()
                                 .flatten()
                                 .find(|a| {
                                     let key = a.key.as_ref();
-                                    key == b"opf:scheme" || key.ends_with(b":scheme")
+                                    key == "opf:scheme" || key.ends_with(":scheme")
                                 })
-                                .and_then(|a| String::from_utf8(a.value.to_vec()).ok());
+                                .map(|a| a.value.into_owned());
                         }
                     }
                     _ => {}
@@ -71,7 +71,7 @@ pub(super) fn parse_opf(opf_xml: &str) -> ParsedOpf {
             Ok(Event::End(e)) => {
                 let name = e.name();
                 let local = local_name(name.as_ref());
-                if local == b"metadata" {
+                if local == "metadata" {
                     in_metadata = false;
                 }
                 if let Some(ref tag) = current_tag {
@@ -98,31 +98,27 @@ pub(super) fn parse_opf(opf_xml: &str) -> ParsedOpf {
                     current_text.clear();
                 }
             }
-            Ok(Event::Text(e)) => {
-                if current_tag.is_some()
-                    && let Ok(t) = e.unescape()
-                {
-                    current_text.push_str(&t);
-                }
+            Ok(Event::Text(e)) if current_tag.is_some() => {
+                current_text.push_str(&e.xml10_content());
+            }
+            Ok(Event::CData(e)) if current_tag.is_some() => {
+                current_text.push_str(&e.xml10_content());
+            }
+            Ok(Event::GeneralRef(e)) if current_tag.is_some() => {
+                push_reference(&mut current_text, &e);
             }
             Ok(Event::Empty(e)) => {
                 let name = e.name();
                 let local = local_name(name.as_ref());
-                if local == b"item" {
+                if local == "item" {
                     let mut id = String::new();
                     let mut href = String::new();
                     let mut media_type = String::new();
                     for attr in e.attributes().flatten() {
                         match attr.key.as_ref() {
-                            b"id" => {
-                                id = String::from_utf8_lossy(&attr.value).into_owned();
-                            }
-                            b"href" => {
-                                href = String::from_utf8_lossy(&attr.value).into_owned();
-                            }
-                            b"media-type" => {
-                                media_type = String::from_utf8_lossy(&attr.value).into_owned();
-                            }
+                            "id" => id = attr.value.into_owned(),
+                            "href" => href = attr.value.into_owned(),
+                            "media-type" => media_type = attr.value.into_owned(),
                             _ => {}
                         }
                     }
@@ -133,11 +129,11 @@ pub(super) fn parse_opf(opf_xml: &str) -> ParsedOpf {
                             media_type,
                         });
                     }
-                } else if local == b"itemref" {
+                } else if local == "itemref" {
                     for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == b"idref" {
+                        if attr.key.as_ref() == "idref" {
                             spine.push(SpineEntry {
-                                idref: String::from_utf8_lossy(&attr.value).into_owned(),
+                                idref: attr.value.into_owned(),
                             });
                         }
                     }

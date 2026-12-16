@@ -1,6 +1,7 @@
 use super::opf::looks_like_isbn;
 use super::paths::normalize_path;
 use super::text::count_words;
+use super::toc::parse_nav_html;
 use super::*;
 use std::io::Write;
 
@@ -143,6 +144,50 @@ fn process_minimal_epub() {
     assert_eq!(result.chapters.len(), 2);
     assert_eq!(result.toc.len(), 2);
     assert_eq!(result.toc[0].start_page, 1);
+}
+
+#[test]
+fn entity_and_cdata_text_survives_metadata_toc_and_chapter_html() {
+    let chapters = &[(
+        "Part &amp; Parcel&#160;<![CDATA[<One>]]>",
+        "Cats &amp; mice &#8212; <![CDATA[a <chase> & more]]>",
+    )];
+    let data = create_epub_with_chapters(
+        "Tom &amp; Jerry&#8217;s <![CDATA[<Tales>]]>",
+        "Hanna &#38; Barbera &unknown;Studio",
+        chapters,
+    );
+    let result = process_epub(&data).unwrap();
+
+    assert_eq!(
+        result.metadata.title.as_deref(),
+        Some("Tom & Jerry\u{2019}s <Tales>")
+    );
+    assert_eq!(
+        result.metadata.author.as_deref(),
+        Some("Hanna & Barbera Studio")
+    );
+    assert_eq!(result.toc[0].title, "Part & Parcel\u{a0}<One>");
+    assert!(
+        result.chapters[0]
+            .html
+            .contains("<p>Cats &amp; mice \u{2014} a &lt;chase&gt; &amp; more</p>"),
+        "{}",
+        result.chapters[0].html
+    );
+}
+
+#[test]
+fn nav_document_labels_keep_entity_and_cdata_text() {
+    let nav = r#"<html xmlns:epub="http://www.idpf.org/2007/ops"><body>
+<nav epub:type="toc"><ol>
+<li><a href="ch1.xhtml">Tom &amp; Jerry&#8217;s <![CDATA[<Start>]]></a></li>
+</ol></nav></body></html>"#;
+    let points = parse_nav_html(nav);
+
+    assert_eq!(points.len(), 1);
+    assert_eq!(points[0].label, "Tom & Jerry\u{2019}s <Start>");
+    assert_eq!(points[0].content_src, "ch1.xhtml");
 }
 
 #[test]
