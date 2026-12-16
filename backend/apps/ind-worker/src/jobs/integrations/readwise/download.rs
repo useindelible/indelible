@@ -48,7 +48,10 @@ pub(super) async fn download_zip(
             continue;
         }
 
-        let path = file.name().to_string();
+        let path = file
+            .name()
+            .map_err(|e| AppError::Repository(format!("ZIP entry name error: {e}").into()))?
+            .into_owned();
         let ulid =
             extract_ulid_from_filename(&path).unwrap_or_else(|| stable_zip_external_id(&path));
         let ext = std::path::Path::new(&path)
