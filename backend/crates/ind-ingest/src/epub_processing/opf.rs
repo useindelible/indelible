@@ -2,7 +2,7 @@ use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 
 use super::types::{ManifestItem, ParsedOpf, SpineEntry};
-use super::xml::{local_name, push_reference};
+use super::xml::{attr_value, local_name, push_reference};
 
 pub(super) fn parse_rootfile_path(container_xml: &str) -> Option<String> {
     let mut reader = Reader::from_str(container_xml);
@@ -12,7 +12,7 @@ pub(super) fn parse_rootfile_path(container_xml: &str) -> Option<String> {
             Ok(Event::Empty(e)) | Ok(Event::Start(e)) if e.name().as_ref() == "rootfile" => {
                 for attr in e.attributes().flatten() {
                     if attr.key.as_ref() == "full-path" {
-                        return Some(attr.value.into_owned());
+                        return attr_value(&attr);
                     }
                 }
             }
@@ -62,7 +62,7 @@ pub(super) fn parse_opf(opf_xml: &str) -> ParsedOpf {
                                     let key = a.key.as_ref();
                                     key == "opf:scheme" || key.ends_with(":scheme")
                                 })
-                                .map(|a| a.value.into_owned());
+                                .and_then(|a| attr_value(&a));
                         }
                     }
                     _ => {}
@@ -115,11 +115,14 @@ pub(super) fn parse_opf(opf_xml: &str) -> ParsedOpf {
                     let mut href = String::new();
                     let mut media_type = String::new();
                     for attr in e.attributes().flatten() {
-                        match attr.key.as_ref() {
-                            "id" => id = attr.value.into_owned(),
-                            "href" => href = attr.value.into_owned(),
-                            "media-type" => media_type = attr.value.into_owned(),
-                            _ => {}
+                        let field = match attr.key.as_ref() {
+                            "id" => &mut id,
+                            "href" => &mut href,
+                            "media-type" => &mut media_type,
+                            _ => continue,
+                        };
+                        if let Some(value) = attr_value(&attr) {
+                            *field = value;
                         }
                     }
                     if !id.is_empty() {
@@ -131,10 +134,10 @@ pub(super) fn parse_opf(opf_xml: &str) -> ParsedOpf {
                     }
                 } else if local == "itemref" {
                     for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == "idref" {
-                            spine.push(SpineEntry {
-                                idref: attr.value.into_owned(),
-                            });
+                        if attr.key.as_ref() == "idref"
+                            && let Some(idref) = attr_value(&attr)
+                        {
+                            spine.push(SpineEntry { idref });
                         }
                     }
                 }

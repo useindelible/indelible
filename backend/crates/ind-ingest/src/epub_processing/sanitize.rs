@@ -1,13 +1,13 @@
 use std::io::Cursor;
 
 use base64::Engine;
-use quick_xml::events::Event;
+use quick_xml::events::{BytesStart, Event};
 use quick_xml::reader::Reader;
 use zip::ZipArchive;
 
 use super::io::read_zip_bytes;
 use super::paths::resolve_path_from_chapter;
-use super::xml::{local_name, push_reference};
+use super::xml::{attr_value, local_name, push_reference};
 use crate::archive_limits::ArchiveReadBudget;
 
 const ALLOWED_TAGS: &[&str] = &[
@@ -158,43 +158,9 @@ pub(super) fn sanitize_chapter_html(
                 } else if in_body && is_allowed_tag(local) {
                     result.push('<');
                     result.push_str(local);
-
-                    for attr in e.attributes().flatten() {
-                        let raw_key = attr.key.as_ref().to_string();
-                        // Normalize xml:id to id so fragment anchors work
-                        let key = if raw_key == "xml:id" {
-                            "id".to_string()
-                        } else {
-                            raw_key
-                        };
-                        let val = attr.value;
-
-                        if (key == "src" || key == "xlink:href")
-                            && let Some(data_uri) = resolve_image_as_data_uri(
-                                archive,
-                                opf_dir,
-                                chapter_dir,
-                                &val,
-                                budget,
-                            )
-                        {
-                            result.push(' ');
-                            result.push_str(&key);
-                            result.push_str("=\"");
-                            result.push_str(&data_uri);
-                            result.push('"');
-                            continue;
-                        }
-
-                        let is_url_attr = key == "href" || key == "src";
-                        if is_allowed_attr(&key) && (!is_url_attr || is_safe_uri(&val, &key)) {
-                            result.push(' ');
-                            result.push_str(&key);
-                            result.push_str("=\"");
-                            result.push_str(&escape_attr(&val));
-                            result.push('"');
-                        }
-                    }
+                    push_attributes(&mut result, e, |href| {
+                        resolve_image_as_data_uri(archive, opf_dir, chapter_dir, href, budget)
+                    });
                     result.push('>');
                 }
             }
@@ -222,37 +188,9 @@ pub(super) fn sanitize_chapter_html(
                     } else {
                         result.push('<');
                         result.push_str(local);
-
-                        for attr in e.attributes().flatten() {
-                            let key = attr.key.as_ref().to_string();
-                            let val = attr.value;
-
-                            if (key == "src" || key == "xlink:href")
-                                && let Some(data_uri) = resolve_image_as_data_uri(
-                                    archive,
-                                    opf_dir,
-                                    chapter_dir,
-                                    &val,
-                                    budget,
-                                )
-                            {
-                                result.push(' ');
-                                result.push_str(&key);
-                                result.push_str("=\"");
-                                result.push_str(&data_uri);
-                                result.push('"');
-                                continue;
-                            }
-
-                            let is_url_attr = key == "href" || key == "src";
-                            if is_allowed_attr(&key) && (!is_url_attr || is_safe_uri(&val, &key)) {
-                                result.push(' ');
-                                result.push_str(&key);
-                                result.push_str("=\"");
-                                result.push_str(&escape_attr(&val));
-                                result.push('"');
-                            }
-                        }
+                        push_attributes(&mut result, e, |href| {
+                            resolve_image_as_data_uri(archive, opf_dir, chapter_dir, href, budget)
+                        });
                         result.push_str(" />");
                     }
                 }
@@ -276,6 +214,47 @@ pub(super) fn sanitize_chapter_html(
     }
 
     result
+}
+
+/// Copies an allowed element's attributes, decoded and escaped exactly once.
+/// Images referenced by `src` or `xlink:href` are inlined by `inline_image`.
+fn push_attributes(
+    out: &mut String,
+    element: &BytesStart<'_>,
+    mut inline_image: impl FnMut(&str) -> Option<String>,
+) {
+    for attr in element.attributes().flatten() {
+        // A value whose references cannot be resolved is dropped rather than
+        // copied through undecoded.
+        let Some(value) = attr_value(&attr) else {
+            continue;
+        };
+        let key = match attr.key.as_ref() {
+            // Fragment anchors target `id`.
+            "xml:id" => "id",
+            key => key,
+        };
+
+        if (key == "src" || key == "xlink:href")
+            && let Some(data_uri) = inline_image(&value)
+        {
+            push_attribute(out, key, &data_uri);
+            continue;
+        }
+
+        let is_url_attr = key == "href" || key == "src";
+        if is_allowed_attr(key) && (!is_url_attr || is_safe_uri(&value, key)) {
+            push_attribute(out, key, &escape_attr(&value));
+        }
+    }
+}
+
+fn push_attribute(out: &mut String, key: &str, escaped_value: &str) {
+    out.push(' ');
+    out.push_str(key);
+    out.push_str("=\"");
+    out.push_str(escaped_value);
+    out.push('"');
 }
 
 fn resolve_image_as_data_uri(
@@ -336,14 +315,21 @@ fn escape_attr(text: &str) -> String {
 }
 
 fn is_safe_uri(val: &str, attr_name: &str) -> bool {
-    let trimmed = val.trim().to_lowercase();
-    if trimmed.is_empty() {
+    // Browsers ignore leading and trailing C0 controls and spaces and drop tab,
+    // CR and LF anywhere in a URL, so `java\tscript:` still runs as script.
+    let url: String = val
+        .trim_matches(|c: char| c <= ' ')
+        .chars()
+        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
+        .collect::<String>()
+        .to_lowercase();
+    if url.is_empty() {
         return true;
     }
     // Block dangerous URI schemes.
-    if trimmed.starts_with("javascript:")
-        || trimmed.starts_with("vbscript:")
-        || trimmed.starts_with("data:text/html")
+    if url.starts_with("javascript:")
+        || url.starts_with("vbscript:")
+        || url.starts_with("data:text/html")
     {
         return false;
     }
@@ -352,13 +338,13 @@ fn is_safe_uri(val: &str, attr_name: &str) -> bool {
     // referenced directly via `data:image/svg+xml` or a `.svg`/`.svgz` URL. SVG
     // is the one image format that can carry active content, so reject it here
     // (the attribute is then dropped rather than preserved).
-    if trimmed.starts_with("data:image/svg") || url_path_has_svg_extension(&trimmed) {
+    if url.starts_with("data:image/svg") || url_path_has_svg_extension(&url) {
         return false;
     }
     // For src attributes (which auto-load resources), block remote URLs.
     // Images are already inlined as data: URIs during processing;
     // any remaining http(s) src values are off-origin resource loads.
-    if attr_name == "src" && (trimmed.starts_with("http://") || trimmed.starts_with("https://")) {
+    if attr_name == "src" && (url.starts_with("http://") || url.starts_with("https://")) {
         return false;
     }
     true
