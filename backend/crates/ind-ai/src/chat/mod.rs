@@ -84,7 +84,7 @@ trait ChatContent: Send + Sync {
         &self,
         document_id: DocumentId,
     ) -> Result<Option<ind_domain::PreparedItemContent>, AppError>;
-    async fn load_readable_text_for_document(
+    async fn load_stored_text_for_document(
         &self,
         document_id: DocumentId,
     ) -> Result<Option<String>, AppError>;
@@ -183,11 +183,11 @@ impl ChatContent for ContentAdapter {
     ) -> Result<Option<ind_domain::PreparedItemContent>, AppError> {
         self.0.load_for_document(id).await
     }
-    async fn load_readable_text_for_document(
+    async fn load_stored_text_for_document(
         &self,
         id: DocumentId,
     ) -> Result<Option<String>, AppError> {
-        self.0.load_readable_text_for_document(id).await
+        self.0.load_stored_text_for_document(id).await
     }
 }
 

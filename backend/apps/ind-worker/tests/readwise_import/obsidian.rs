@@ -138,7 +138,7 @@ async fn seed_pdf(s: &ReadwiseScenario, document_id: DocumentId, text: Option<&s
 }
 
 #[tokio::test]
-async fn prepared_text_provider_returns_supported_root_text_and_rejects_unreadable_assets() {
+async fn stored_text_is_read_for_supported_assets_and_not_for_unreadable_ones() {
     let s = ReadwiseScenario::new().await;
     let article = SavedDocumentFactory::new(s.user_id)
         .with_title("Article")
@@ -211,12 +211,12 @@ async fn prepared_text_provider_returns_supported_root_text_and_rejects_unreadab
     ] {
         assert_eq!(
             provider
-                .load_readable_text_for_document(document_id)
+                .load_stored_text_for_document(document_id)
                 .await
                 .unwrap()
                 .as_deref(),
             expected,
-            "unexpected prepared text for {document_id}"
+            "unexpected stored text for {document_id}"
         );
     }
 }

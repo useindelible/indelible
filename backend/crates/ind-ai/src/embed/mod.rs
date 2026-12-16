@@ -53,7 +53,7 @@ trait EmbeddingContent: Send + Sync {
         &self,
         document_id: DocumentId,
     ) -> Result<Option<PreparedItemContent>, AppError>;
-    async fn readable_text(&self, document_id: DocumentId) -> Result<Option<String>, AppError>;
+    async fn stored_text(&self, document_id: DocumentId) -> Result<Option<String>, AppError>;
 }
 
 #[async_trait::async_trait]
@@ -95,8 +95,8 @@ impl EmbeddingContent for ContentAdapter {
         self.0.load_for_document(id).await
     }
 
-    async fn readable_text(&self, id: DocumentId) -> Result<Option<String>, AppError> {
-        self.0.load_readable_text_for_document(id).await
+    async fn stored_text(&self, id: DocumentId) -> Result<Option<String>, AppError> {
+        self.0.load_stored_text_for_document(id).await
     }
 }
 
@@ -207,14 +207,14 @@ impl EmbeddingIndexer {
         };
 
         let prepared = self.content_provider.prepared(document_id).await?;
-        let readable = match &prepared {
+        let stored = match &prepared {
             Some(prepared) if !prepared.leaves.is_empty() => None,
-            _ => self.content_provider.readable_text(document_id).await?,
+            _ => self.content_provider.stored_text(document_id).await?,
         };
         let detected_from = prepared
             .as_ref()
             .map(|content| content.root_text.as_str())
-            .or(readable.as_deref())
+            .or(stored.as_deref())
             .unwrap_or_default();
         let language_decision = classify_search_language(
             document.language.as_deref(),
@@ -234,7 +234,7 @@ impl EmbeddingIndexer {
         let search_config = language_decision.search_config.as_regconfig().to_string();
 
         // Build the text units to embed. Structured leaves come from prepared content; otherwise
-        // the readable-text fallback is chunked with the user's configured Mila chunk settings.
+        // the stored text is chunked with the user's configured Mila chunk settings.
         let units: Vec<EmbeddingUnit> = match &prepared {
             Some(prepared) if !prepared.leaves.is_empty() => prepared
                 .leaves
@@ -245,7 +245,7 @@ impl EmbeddingIndexer {
                     text: prepared.enriched_leaf_text(leaf),
                 })
                 .collect(),
-            _ => match readable {
+            _ => match stored {
                 Some(text) if !text.trim().is_empty() => chunk_text(
                     text.as_str(),
                     ChunkingConfig {

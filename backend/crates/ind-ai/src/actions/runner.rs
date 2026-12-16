@@ -41,7 +41,7 @@ pub(super) trait ActionStore: Send + Sync {
         &self,
         document_id: DocumentId,
     ) -> Result<Option<PreparedItemContent>, AppError>;
-    async fn load_readable(&self, document_id: DocumentId) -> Result<Option<String>, AppError>;
+    async fn load_stored_text(&self, document_id: DocumentId) -> Result<Option<String>, AppError>;
     async fn mila_config(&self, user_id: UserId) -> Result<Option<MilaConfig>, AppError>;
     async fn default_preset(
         &self,
@@ -89,8 +89,8 @@ impl ActionStore for ApplicationActionStore {
     async fn load_content(&self, id: DocumentId) -> Result<Option<PreparedItemContent>, AppError> {
         self.content.load_for_document(id).await
     }
-    async fn load_readable(&self, id: DocumentId) -> Result<Option<String>, AppError> {
-        self.content.load_readable_text_for_document(id).await
+    async fn load_stored_text(&self, id: DocumentId) -> Result<Option<String>, AppError> {
+        self.content.load_stored_text_for_document(id).await
     }
     async fn mila_config(&self, user: UserId) -> Result<Option<MilaConfig>, AppError> {
         self.configs.get_by_user(user).await
@@ -205,7 +205,7 @@ impl AiActionRunner {
         let user_id = match &prepared {
             Some(prepared) if !prepared.root_text.trim().is_empty() => prepared.user_id,
             Some(_) => return Ok(false),
-            None => match self.store.load_readable(document_id).await? {
+            None => match self.store.load_stored_text(document_id).await? {
                 Some(text) if !text.trim().is_empty() => self.document_user(document_id).await?,
                 _ => return Ok(false),
             },
@@ -439,11 +439,9 @@ impl AiActionRunner {
             return Ok(None);
         };
 
-        // Prefer structured prepared content via the id-reuse bridge; net-new feed-prepared
-        // documents (no legacy item) fall back to document-addressable readable text.
         let plain_text = match self.store.load_content(document_id).await? {
             Some(prepared) if !prepared.root_text.trim().is_empty() => prepared.root_text,
-            _ => match self.store.load_readable(document_id).await? {
+            _ => match self.store.load_stored_text(document_id).await? {
                 Some(text) if !text.trim().is_empty() => text,
                 _ => return Ok(None),
             },

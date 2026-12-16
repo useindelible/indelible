@@ -2,7 +2,7 @@ use ind_application::AppError;
 use ind_domain::{ArchiveAssetKind, ArchiveAssetStatus, PreparedContentKind, PreparedItemContent};
 
 use super::HandlerContext;
-use super::assets::{find_asset, load_asset_bytes, load_text_asset};
+use super::assets::{find_asset, load_asset_bytes, load_extracted_text};
 use super::root::build_root_prepared;
 use super::upsert_extracted_text_asset;
 
@@ -16,21 +16,19 @@ pub(super) async fn try_pdf(
         return Ok(None);
     }
 
-    if let Some(extracted) = ctx.assets.iter().find(|asset| {
-        asset.asset_kind == ArchiveAssetKind::ExtractedText
-            && asset.status == ArchiveAssetStatus::Completed
-            && asset.content_type == "text/plain"
-            && !asset.s3_key.is_empty()
-    }) {
-        let text = load_text_asset(ctx.object_storage, &extracted.s3_key).await?;
-        if !text.trim().is_empty() {
-            return Ok(Some(build_root_prepared(
-                ctx.document,
-                PreparedContentKind::Pdf,
-                &text,
-                ctx.chunking,
-            )));
-        }
+    if let Some(text) = load_extracted_text(
+        ctx.assets,
+        ctx.object_storage,
+        &[ArchiveAssetStatus::Completed],
+    )
+    .await?
+    {
+        return Ok(Some(build_root_prepared(
+            ctx.document,
+            PreparedContentKind::Pdf,
+            &text,
+            ctx.chunking,
+        )));
     }
 
     let bytes = load_asset_bytes(ctx.object_storage, &upload_asset.s3_key).await?;
