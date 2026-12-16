@@ -128,7 +128,7 @@ infer = { version = "0.19", default-features = false }
 csv = "1"
 minijinja = { version = "2.15.1", features = ["loader"] }
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
-pdf_oxide = { version = "0.3.60", features = ["rendering"] }
+pdf_oxide = { version = "0.3.78", features = ["rendering"] }
 svix = "1"
 ammonia = "4"
 scraper = "0.26.0"
