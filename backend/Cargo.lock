@@ -3430,6 +3430,7 @@ dependencies = [
  "ind-config",
  "ind-domain",
  "ind-egress",
+ "ind-html",
  "ind-http-api",
  "ind-ingest",
  "ind-integrations",

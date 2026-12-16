@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use ind_domain::HighlightLocator;
 use ind_html::{ReaderText, reader_text};
 use serde::Deserialize;
 
@@ -118,6 +119,46 @@ fn searching_is_linear_in_the_text() {
         "took {:?}",
         started.elapsed()
     );
+}
+
+#[test]
+fn a_highlight_marks_the_passage_where_it_covers_the_same_place() {
+    let epub = |chapter: &str, start, end| HighlightLocator::Epub {
+        chapter: chapter.into(),
+        start_offset: start,
+        end_offset: end,
+    };
+    let pdf = |page, x| HighlightLocator::Pdf {
+        page,
+        x,
+        y: 0.1,
+        width: 0.4,
+        height: 0.02,
+        text_snapshot: "words".into(),
+        rects: None,
+    };
+    let placed = |locator| QuotePlacement {
+        text: "words".into(),
+        prefix: String::new(),
+        suffix: String::new(),
+        locator,
+        reach: Some((9, 16)),
+    };
+    let in_chapter = placed(epub("ch1", 10, 15));
+    for (other, same) in [
+        (epub("ch1", 10, 15), true),
+        (epub("ch1", 9, 16), true),
+        (epub("ch1", 8, 15), false),
+        (epub("ch1", 10, 14), false),
+        (epub("ch2", 10, 15), false),
+    ] {
+        assert_eq!(in_chapter.marks_same_passage(&other), same, "{other:?}");
+    }
+    let on_page = placed(pdf(2, 0.2));
+    assert!(on_page.marks_same_passage(&pdf(2, 0.25)));
+    assert!(!on_page.marks_same_passage(&pdf(2, 0.45)));
+    assert!(!on_page.marks_same_passage(&pdf(3, 0.2)));
+    assert!(!on_page.marks_same_passage(&epub("ch1", 10, 15)));
 }
 
 #[derive(Deserialize)]
