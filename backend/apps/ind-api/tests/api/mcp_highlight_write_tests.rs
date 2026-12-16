@@ -5,7 +5,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use super::common::assert_json_response;
-use super::mcp_support::{McpFixture, highlight};
+use super::mcp_support::{McpFixture, highlight_at, reader_slice};
 
 const PAGE: &str = "<html><body><h1>Ownership</h1>\
     <p>Each value has <em>one</em> owner. Values move.</p>\
@@ -63,6 +63,12 @@ async fn a_quoted_passage_is_highlighted_once() {
     let highlights = stored["highlights"].as_array().unwrap();
     assert_eq!(highlights.len(), 1);
     assert_eq!(highlights[0]["text_content"], "has one owner.");
+    let locator = &highlights[0]["locator"];
+    assert_eq!(locator["type"], "html");
+    assert_eq!(
+        reader_slice(PAGE, &locator["start_offset"], &locator["end_offset"]),
+        "has one owner."
+    );
     assert_eq!(highlights[0]["color"], "blue");
     assert_eq!(
         highlights[0]["note"]["body"], "the key rule",
@@ -105,7 +111,11 @@ async fn a_quoted_passage_is_highlighted_once() {
         ),
         (saved.document_id.clone(), " ", "blank"),
         (DocumentId::new().to_string(), "has one owner.", "not found"),
-        (unprepared.id.to_string(), "anything", "no readable text"),
+        (
+            unprepared.id.to_string(),
+            "anything",
+            "still being prepared",
+        ),
     ] {
         let error = mcp
             .mcp_call(
@@ -116,6 +126,18 @@ async fn a_quoted_passage_is_highlighted_once() {
             .unwrap_err();
         assert!(error.contains(reason), "{quote}: {error}");
     }
+    let listed = mcp
+        .mcp_call(
+            tool::LIST_HIGHLIGHTS,
+            json!({"document": saved.document_id}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        listed["highlights"].as_array().unwrap().len(),
+        1,
+        "a refused quote stores nothing"
+    );
 }
 
 #[tokio::test]
@@ -127,7 +149,7 @@ async fn several_passages_are_highlighted_and_a_highlight_is_updated() {
 
     let request = json!({"highlights": [
         {"document": saved.document_id, "quote": "Values move."},
-        {"document": saved.library_id, "quote": "is dropped once", "note": "RAII"},
+        {"document": saved.library_id, "quote": "is **dropped** once", "note": "RAII"},
         {"document": saved.document_id, "quote": "never written"},
         {"document": DocumentId::new().to_string(), "quote": "Values move."}
     ]});
@@ -216,7 +238,8 @@ async fn several_passages_are_highlighted_and_a_highlight_is_updated() {
 #[tokio::test]
 async fn words_apart_and_run_together_are_different_passages() {
     const PLACES: &str = "<html><body><p>It is nowhere; now here we are.</p>\
-        <p>Set in <b>bold</b>face type.</p></body></html>";
+        <p>Set in <b>bold</b>face type.</p>\
+        <p>Read <a href=\"https://example.com/docs\">the docs</a> first.</p></body></html>";
     let fixture = McpFixture::new().await;
     let saved = fixture.readable_document("Places", PLACES).await;
     let key = fixture.key(&["library:read", "library:write"]).await;
@@ -230,28 +253,49 @@ async fn words_apart_and_run_together_are_different_passages() {
                 json!({"document": document, "quote": quote}),
             )
             .await
-            .unwrap()
         }
     };
 
-    let apart = highlight_quote("now here").await;
-    let together = highlight_quote("nowhere").await;
+    let apart = highlight_quote("now here").await.unwrap();
+    let together = highlight_quote("nowhere").await.unwrap();
     assert_eq!(
         (&apart["created"], &together["created"]),
         (&json!(true), &json!(true))
     );
     assert_ne!(apart["highlight_id"], together["highlight_id"]);
     assert_eq!(
-        highlight_quote("nowhere").await["highlight_id"],
+        highlight_quote("nowhere").await.unwrap()["highlight_id"],
         together["highlight_id"]
     );
+    // The page runs the bold word into the next, so a quote that parts them is another
+    // passage, which the document does not have.
+    let parted = highlight_quote("bold face").await.unwrap_err();
+    assert!(parted.contains("not in the document"), "{parted}");
 
-    // The reader's highlight holds the page's text, without the space the stored text
-    // has where the bold ends.
-    let in_reader = highlight(&fixture.web_client(), &saved.document_id, "boldface").await;
-    for quote in ["bold face", "boldface"] {
-        let found = highlight_quote(quote).await;
-        assert_eq!(found["created"], false, "{quote}");
-        assert_eq!(found["highlight_id"], in_reader.as_str(), "{quote}");
-    }
+    // A highlight made in the reader of the same words, its selection taking in the space
+    // after them, is the same passage.
+    let text = ind_html::reader_text(PLACES).text;
+    let start = text.find("boldface").unwrap();
+    let in_reader = highlight_at(
+        &fixture.web_client(),
+        &saved.document_id,
+        "boldface",
+        (start, start + "boldface ".len()),
+    )
+    .await;
+    let found = highlight_quote("boldface").await.unwrap();
+    assert_eq!(found["created"], false);
+    assert_eq!(found["highlight_id"], in_reader.as_str());
+
+    // A quote taken from the Markdown the document is offered as is read as the text it
+    // renders to.
+    let linked = highlight_quote("Read [the docs](https://example.com/docs) first.")
+        .await
+        .unwrap();
+    let plain = highlight_quote("Read the docs first.").await.unwrap();
+    assert_eq!(
+        (&linked["created"], &plain["created"]),
+        (&json!(true), &json!(false))
+    );
+    assert_eq!(linked["highlight_id"], plain["highlight_id"]);
 }

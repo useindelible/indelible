@@ -268,6 +268,6 @@ async fn reading_a_book_or_an_unextractable_pdf_writes_nothing() {
         )
         .await
         .unwrap_err();
-    assert!(quoted.contains("no text could be extracted"), "{quoted}");
+    assert!(quoted.contains("no readable text"), "{quoted}");
     assert_eq!(stored_assets(&fixture, &[book, pdf.id]).await, before);
 }

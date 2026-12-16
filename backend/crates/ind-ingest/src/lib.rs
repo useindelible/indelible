@@ -21,6 +21,7 @@ pub mod file_upload;
 pub mod html_extractor;
 pub mod http_fetcher;
 pub mod opml_parser;
+pub mod passages;
 pub mod pdf_extraction;
 pub mod prepared_content;
 
@@ -36,6 +37,7 @@ pub use file_upload::DocumentFileUploadProcessor;
 pub use html_extractor::ScraperHtmlExtractor;
 pub use http_fetcher::{ReqwestHttpFetcher, build_ingest_http_client};
 pub use opml_parser::QuickXmlOpmlParser;
+pub use passages::AssetPassageFinder;
 pub use pdf_extraction::{PdfExtractionError, extract_pdf_text};
 pub use prepared_content::AssetBackedPreparedContentProvider;
 

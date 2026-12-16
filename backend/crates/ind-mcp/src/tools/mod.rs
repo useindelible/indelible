@@ -3,6 +3,7 @@ mod documents;
 mod edits;
 mod exports;
 mod highlight_lists;
+mod highlight_quotes;
 mod highlight_writes;
 mod highlights;
 mod save;

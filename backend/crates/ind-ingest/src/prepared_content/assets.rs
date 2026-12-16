@@ -5,7 +5,7 @@ use ind_application::AppError;
 use ind_application::storage::ObjectStorage;
 use ind_domain::{ArchiveAssetKind, ArchiveAssetStatus, DocumentAsset};
 
-pub(super) fn find_asset(
+pub(crate) fn find_asset(
     assets: &[DocumentAsset],
     kind: ArchiveAssetKind,
 ) -> Option<&DocumentAsset> {
@@ -16,7 +16,7 @@ pub(super) fn find_asset(
     })
 }
 
-pub(super) async fn load_asset_bytes(
+pub(crate) async fn load_asset_bytes(
     object_storage: Option<&Arc<dyn ObjectStorage>>,
     key: &str,
 ) -> Result<Vec<u8>, AppError> {
@@ -34,7 +34,7 @@ pub(super) async fn load_asset_bytes(
     Ok(bytes)
 }
 
-pub(super) async fn load_text_asset(
+pub(crate) async fn load_text_asset(
     object_storage: Option<&Arc<dyn ObjectStorage>>,
     key: &str,
 ) -> Result<String, AppError> {

@@ -1,3 +1,4 @@
+use pdf_oxide::document::PdfDocument;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -11,21 +12,7 @@ pub enum PdfExtractionError {
 }
 
 pub fn extract_pdf_text(bytes: &[u8]) -> Result<String, PdfExtractionError> {
-    if !has_pdf_eof_marker(bytes) {
-        return Err(PdfExtractionError::Parse(
-            "missing final %%EOF marker".into(),
-        ));
-    }
-    let document = pdf_oxide::document::PdfDocument::from_bytes(bytes.to_vec())
-        .map_err(|err| PdfExtractionError::Parse(err.to_string()))?;
-    if document.is_encrypted() {
-        match document.authenticate(b"") {
-            Ok(false) => return Err(PdfExtractionError::PasswordProtected),
-            Ok(true) => {}
-            Err(err) => return Err(PdfExtractionError::Parse(err.to_string())),
-        }
-    }
-    let text = document
+    let text = open_pdf(bytes)?
         .extract_all_text()
         .map_err(|err| PdfExtractionError::Extract(err.to_string()))?;
     let normalized = normalize_whitespace(&text);
@@ -34,6 +21,25 @@ pub fn extract_pdf_text(bytes: &[u8]) -> Result<String, PdfExtractionError> {
     } else {
         Ok(normalized)
     }
+}
+
+/// A whole, readable PDF: one cut short or locked with a password is refused.
+pub(crate) fn open_pdf(bytes: &[u8]) -> Result<PdfDocument, PdfExtractionError> {
+    if !has_pdf_eof_marker(bytes) {
+        return Err(PdfExtractionError::Parse(
+            "missing final %%EOF marker".into(),
+        ));
+    }
+    let document = PdfDocument::from_bytes(bytes.to_vec())
+        .map_err(|err| PdfExtractionError::Parse(err.to_string()))?;
+    if document.is_encrypted() {
+        match document.authenticate(b"") {
+            Ok(false) => return Err(PdfExtractionError::PasswordProtected),
+            Ok(true) => {}
+            Err(err) => return Err(PdfExtractionError::Parse(err.to_string())),
+        }
+    }
+    Ok(document)
 }
 
 fn has_pdf_eof_marker(bytes: &[u8]) -> bool {

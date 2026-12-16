@@ -11,7 +11,7 @@ use ind_test_support::{
     TestPersonalAccessToken, spawn_app,
 };
 use reqwest::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::common::assert_json_response;
 
@@ -65,6 +65,16 @@ impl McpFixture {
 
 /// Highlights `text` on a document through the web API and returns its id.
 pub async fn highlight(client: &AuthedClient<'_>, document_id: &str, text: &str) -> String {
+    highlight_at(client, document_id, text, (0, text.len())).await
+}
+
+/// Highlights `text` as a reader does, at its UTF-16 offsets in the reader's text.
+pub async fn highlight_at(
+    client: &AuthedClient<'_>,
+    document_id: &str,
+    text: &str,
+    (start, end): (usize, usize),
+) -> String {
     let created = assert_json_response(
         client
             .post_json(
@@ -72,7 +82,7 @@ pub async fn highlight(client: &AuthedClient<'_>, document_id: &str, text: &str)
                 &json!({
                     "color": "yellow",
                     "text_content": text,
-                    "locator": {"type": "html", "start_offset": 0, "end_offset": text.len()}
+                    "locator": {"type": "html", "start_offset": start, "end_offset": end}
                 }),
             )
             .await,
@@ -80,6 +90,16 @@ pub async fn highlight(client: &AuthedClient<'_>, document_id: &str, text: &str)
     )
     .await;
     created["id"].as_str().expect("highlight id").to_owned()
+}
+
+/// The reader's text of `html` between two UTF-16 offsets, as a browser slices it.
+pub fn reader_slice(html: &str, start: &Value, end: &Value) -> String {
+    let units: Vec<u16> = ind_html::reader_text(html).text.encode_utf16().collect();
+    let (start, end) = (
+        start.as_u64().unwrap() as usize,
+        end.as_u64().unwrap() as usize,
+    );
+    String::from_utf16(&units[start..end]).unwrap()
 }
 
 pub async fn issue_key(
