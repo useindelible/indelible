@@ -10,6 +10,8 @@
 //! A PDF position is only ever filled in. It is drawn over the PDF the user uploaded, which
 //! no later processing replaces, so once known it stays right.
 
+mod backfill;
+
 #[cfg(test)]
 mod tests;
 
@@ -26,6 +28,8 @@ use crate::repos::event::MutationSideEffects;
 use crate::repos::highlight::HighlightRepository;
 use crate::repos::lifecycle_outbox::search_reindex_document_outbox;
 use crate::repos::prepared_content::PassageFinder;
+
+pub use backfill::{HighlightPlacementBackfill, PlacementBackfillStats};
 
 /// What placing one document's highlights came to.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]

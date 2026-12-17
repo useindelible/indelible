@@ -1,5 +1,7 @@
 //! Reads and writes that keep highlights at the place their reader shows their words.
 
+use uuid::Uuid;
+
 use ind_application::AppError;
 use ind_application::repos::event::MutationSideEffects;
 use ind_domain::{DocumentId, Highlight, HighlightId, HighlightLocator, UserId};
@@ -67,5 +69,29 @@ impl PgHighlightRepository {
         apply_mutation_side_effects_tx(&mut tx, effects).await?;
         tx.commit().await.map_err(map_sqlx_error)?;
         Highlight::try_from(row).map(Some)
+    }
+
+    pub(super) async fn documents_with_unplaced_highlights_impl(
+        &self,
+        after: Option<DocumentId>,
+        limit: i64,
+    ) -> Result<Vec<DocumentId>, AppError> {
+        let ids = sqlx::query_scalar!(
+            r#"SELECT DISTINCT document_id AS "document_id!"
+               FROM highlights
+               WHERE document_id IS NOT NULL
+                 AND locator IS NULL
+                 AND color <> 'bookmark'
+                 AND ($1::uuid IS NULL OR document_id > $1)
+               ORDER BY document_id
+               LIMIT $2"#,
+            after.map(DocumentId::into_uuid) as Option<Uuid>,
+            limit,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_sqlx_error)?;
+
+        Ok(ids.into_iter().map(DocumentId::from_uuid).collect())
     }
 }

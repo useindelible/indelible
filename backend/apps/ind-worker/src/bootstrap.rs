@@ -90,6 +90,7 @@ pub async fn run() -> anyhow::Result<()> {
 
     spawn_feed_source_entry_canonical_url_backfill(ctx.clone());
     spawn_epub_chapter_list_backfill(ctx.clone());
+    spawn_highlight_placement_backfill(ctx.clone());
 
     let backend = PostgresStorage::<GenericJobEnvelope>::new_with_notify(&pool, &apalis_config);
     let handles = spawn_background_loops(ctx.clone(), &config, handoff);
@@ -270,6 +271,32 @@ fn spawn_epub_chapter_list_backfill(ctx: Arc<WorkerContext>) {
                 tracing::info!("EPUB chapter list backfill is running on another worker")
             }
             Err(err) => tracing::error!(error = %err, "EPUB chapter list backfill failed"),
+        }
+    });
+}
+
+fn spawn_highlight_placement_backfill(ctx: Arc<WorkerContext>) {
+    let Some(placement) = ctx.highlight_placement.clone() else {
+        tracing::info!("object storage disabled; highlight placement backfill skipped");
+        return;
+    };
+    let Some(highlights) = ctx.highlight_repo.clone() else {
+        return;
+    };
+    tokio::spawn(async move {
+        match jobs::highlight_placement::run_highlight_placement_backfill(
+            placement,
+            highlights,
+            ctx.maintenance_task_repo.clone(),
+            &ctx.worker_id,
+        )
+        .await
+        {
+            Ok(Some(_)) => {}
+            Ok(None) => tracing::info!(
+                "highlight placement backfill already ran or is running on another worker"
+            ),
+            Err(err) => tracing::error!(error = %err, "highlight placement backfill failed"),
         }
     });
 }
