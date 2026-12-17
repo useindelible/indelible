@@ -6,12 +6,12 @@ use std::time::Duration;
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use ind_application::AppError;
+use ind_application::handlers::document_content::load_document_content;
 use ind_application::handlers::library_export::markdown::{
     ExportedDocument, ExportedHighlight, file_stem, render,
 };
 use ind_application::repos::highlight::HighlightRepository;
 use ind_application::repos::library_export::LibraryExportRepository;
-use ind_application::repos::prepared_content::PreparedContentProvider;
 use ind_application::storage::ObjectStorage;
 use ind_domain::{
     GenericJobEnvelope, HighlightId, LIBRARY_EXPORT_MAX_BYTES, LibraryEntryWithDocument,
@@ -266,27 +266,23 @@ async fn document_markdown(
     }))
 }
 
-/// An unreadable asset costs the document its text, not the whole library its export.
+/// A document whose stored text cannot be read is still worth exporting for its metadata
+/// and highlights; refusing the whole library over one bad asset is not.
 async fn document_text(
     content: &AssetBackedPreparedContentProvider,
     item: &LibraryEntryWithDocument,
 ) -> Option<String> {
     let document_id = item.document.id;
-    let unavailable = |error: AppError| {
-        tracing::warn!(
-            %document_id,
-            %error,
-            "library export: document text unavailable, exporting without it"
-        );
-        None
-    };
-    match content.load_markdown_for_document(document_id).await {
-        Ok(Some(markdown)) => Some(markdown),
-        Ok(None) => content
-            .load_stored_text_for_document(document_id)
-            .await
-            .unwrap_or_else(unavailable),
-        Err(error) => unavailable(error),
+    match load_document_content(content, document_id).await {
+        Ok(content) => content.map(|content| content.text),
+        Err(error) => {
+            tracing::warn!(
+                %document_id,
+                %error,
+                "library export: document text unavailable, exporting without it"
+            );
+            None
+        }
     }
 }
 
