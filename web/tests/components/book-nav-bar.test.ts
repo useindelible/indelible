@@ -112,4 +112,33 @@ describe('BookNavBar', () => {
 		expect(screen.getByText('1 of 3 chapters')).toBeTruthy();
 		expect(screen.getByText('Chapter 2')).toBeTruthy();
 	});
+
+	it('names no page before the first or after the last page of a PDF', () => {
+		const first = render(BookNavBar, {
+			props: {
+				chapters: [],
+				currentIndex: 0,
+				totalChapters: 2,
+				onPrev: vi.fn(),
+				onNext: vi.fn(),
+				isPdf: true
+			}
+		});
+		expect(screen.queryByText('Page 0')).toBeNull();
+		expect(screen.getByText('Page 2')).toBeTruthy();
+		first.unmount();
+
+		render(BookNavBar, {
+			props: {
+				chapters: [],
+				currentIndex: 1,
+				totalChapters: 2,
+				onPrev: vi.fn(),
+				onNext: vi.fn(),
+				isPdf: true
+			}
+		});
+		expect(screen.queryByText('Page 3')).toBeNull();
+		expect(screen.getByText('Page 1')).toBeTruthy();
+	});
 });
