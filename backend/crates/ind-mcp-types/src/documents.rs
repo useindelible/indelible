@@ -161,6 +161,18 @@ pub struct SearchResult {
     pub score: f64,
     /// When it was saved, RFC 3339.
     pub saved_at: String,
+    /// The chapter the match is in, for a book that has chapters. A book can appear once
+    /// per matching chapter, each time with the same id.
+    pub section: Option<SearchSection>,
+}
+
+/// A chapter of a book.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SearchSection {
+    /// Tells the book's chapters apart.
+    pub key: String,
+    /// The chapter's title, when the book gives one.
+    pub title: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
