@@ -1,6 +1,7 @@
 //! Placing a quoted passage where a reader shows it, so that a highlight made from a
 //! quote is drawn like one made in the reader.
 
+mod fold;
 mod search;
 
 use ind_domain::HighlightLocator;
