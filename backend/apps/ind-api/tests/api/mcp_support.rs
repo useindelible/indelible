@@ -211,7 +211,10 @@ pub async fn quote(
         match outcome {
             Ok(created) if reason.is_empty() => assert_eq!(created["document_id"], *document),
             Ok(created) => panic!("{quote:?} was highlighted: {created}"),
-            Err(error) => assert!(error.contains(reason), "{quote:?}: {error}"),
+            Err(error) => assert!(
+                !reason.is_empty() && error.contains(reason),
+                "{quote:?}: {error}"
+            ),
         }
     }
     let listed = assert_json_response(
