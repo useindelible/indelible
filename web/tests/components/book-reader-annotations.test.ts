@@ -90,6 +90,25 @@ function mixedDepthSource(): BookSource {
 	};
 }
 
+function unlistedChapterSource(): BookSource {
+	return {
+		...source(),
+		metadata: {
+			title: 'Unlisted',
+			totalChapters: 3,
+			chapters: [
+				{ index: 0, href: 'opening.xhtml', title: 'Opening' },
+				{ index: 1, href: 'interlude.xhtml', title: '' },
+				{ index: 2, href: 'closing.xhtml', title: 'Closing' }
+			]
+		},
+		toc: [
+			{ id: 'opening', title: 'Opening', depth: 1, index: 0 },
+			{ id: 'closing', title: 'Closing', depth: 1, index: 2 }
+		]
+	};
+}
+
 function targetHighlight(locator: HighlightWithNoteResponse['locator']): HighlightWithNoteResponse {
 	return {
 		id: 'hl_target',
@@ -284,6 +303,31 @@ describe('BookReader chapter navigation', () => {
 			expect(await screen.findByText('Page 2', { selector: '.toolbar-chapter' })).toBeTruthy();
 		}
 	);
+
+	it('opens at a linked highlight in a chapter the contents leave out', async () => {
+		mocks.createEpubSource.mockResolvedValue(unlistedChapterSource());
+		const highlights = [
+			targetHighlight({ type: 'epub', chapter: 'spine:1', start_offset: 3, end_offset: 9 })
+		];
+
+		render(BookReader, {
+			props: { item: item(), assets: [], highlights, targetHighlightId: 'hl_target' }
+		});
+
+		expect(await screen.findByText('Chapter 2', { selector: '.toolbar-chapter' })).toBeTruthy();
+		expect(screen.getByText('2 of 3 chapters')).toBeTruthy();
+	});
+
+	it('resumes a position saved in a chapter the contents leave out', async () => {
+		mocks.createEpubSource.mockResolvedValue(unlistedChapterSource());
+		const savedItem = { ...item(), chapter_locator: 'spine:1', chapter_offset: 4 };
+
+		render(BookReader, { props: { item: savedItem, assets: [], highlights: [] } });
+
+		expect(await screen.findByText('Chapter 2', { selector: '.toolbar-chapter' })).toBeTruthy();
+		await fireEvent.click(screen.getByRole('button', { name: /Ch\. 3: Closing/ }));
+		expect(mocks.scrollToChapter).toHaveBeenCalledWith(2, 0, undefined);
+	});
 
 	it('forwards the representative fragment when moving to the next EPUB spine', async () => {
 		mocks.createEpubSource.mockResolvedValue(mixedDepthSource());

@@ -1,5 +1,7 @@
 import type { DocumentListEntry, DocumentReaderAssetResponse } from '$lib/api';
-import { estimatePageNumber, type TocEntry } from './book-source';
+import type { Translate } from '$lib/i18n';
+import { chapterLabel, type BookChapter } from './book-chapters';
+import { estimatePageNumber } from './book-source';
 
 const IMAGE_ONLY_PDF_REASONS = [
 	'PDF text extraction produced no text',
@@ -43,28 +45,33 @@ export function isBookSourceReady(
 export interface ReadingLabelsInput {
 	isPdf: boolean;
 	index: number;
-	/** The chapters previous and next step through, in reading order. */
-	chapters: TocEntry[];
-	/** The first contents entry of the chapter on screen. */
-	contentsEntry?: TocEntry;
+	/** The book's chapters in reading order; unused for a PDF. */
+	chapters: BookChapter[];
 	charOffset: number;
 	chapterChars: number;
 	totalPages: number;
 }
 
 /** The toolbar's subtitle and page position for the place on screen. */
-export function readingLabels(input: ReadingLabelsInput): { subtitle: string; progress: string } {
+export function readingLabels(
+	input: ReadingLabelsInput,
+	translate: Translate
+): { subtitle: string; progress: string } {
 	const { isPdf, index, chapters, charOffset, chapterChars, totalPages } = input;
-	const entry = chapters.find((e) => e.index === index) ?? input.contentsEntry;
+	const position = chapters.findIndex((chapter) => chapter.index === index);
+	const chapter = chapters[position];
 	let subtitle = '';
 	let page = 1;
 	if (isPdf) {
-		subtitle = `Page ${index + 1}`;
+		subtitle = translate('reader_page_label', { values: { number: index + 1 } });
 		page = index + 1;
-	} else if (entry) {
-		const ordinal = chapters.findIndex((e) => e.index === index);
-		subtitle = `Ch. ${ordinal >= 0 ? ordinal + 1 : index + 1}: ${entry.title}`;
-		page = estimatePageNumber(entry, charOffset, chapterChars);
+	} else if (chapter) {
+		subtitle = chapterLabel(chapter, position + 1, translate);
+		page = estimatePageNumber(chapter, charOffset, chapterChars);
 	}
-	return { subtitle, progress: totalPages > 0 ? `Page ${page} of ${totalPages}` : '' };
+	const progress =
+		totalPages > 0
+			? translate('reader_page_position', { values: { current: page, total: totalPages } })
+			: '';
+	return { subtitle, progress };
 }

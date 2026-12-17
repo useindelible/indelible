@@ -10,7 +10,7 @@
 		HighlightWithNoteResponse
 	} from '$lib/api';
 	import type { BookSource } from './book-source';
-	import { epubChapterSequence } from './book-source';
+	import { bookChapters, findChapter } from './book-chapters';
 	import ReaderToolbar from '$lib/components/reader/ReaderToolbar.svelte';
 	import TypographyPopover from '$lib/components/reader/TypographyPopover.svelte';
 	import HighlightToolbar from '$lib/components/reader/HighlightToolbar.svelte';
@@ -105,18 +105,20 @@
 	const metadata = $derived(source?.metadata ?? { totalChapters: 0 });
 	const totalPages = $derived(metadata.estimatedPages ?? metadata.totalChapters);
 
-	const currentTocEntry = $derived(toc.find((e) => e.index === currentIndex));
-	const navigableEntries = $derived(epubChapterSequence(toc));
+	const chapters = $derived(isPdf ? [] : bookChapters(toc, metadata.chapters));
+	const currentChapter = $derived(chapters.find((c) => c.index === currentIndex));
 	const labels = $derived(
-		readingLabels({
-			isPdf,
-			index: currentIndex,
-			chapters: navigableEntries,
-			contentsEntry: currentTocEntry,
-			charOffset: currentCharOffset,
-			chapterChars: chapterBodyEl?.textContent?.length ?? 1,
-			totalPages
-		})
+		readingLabels(
+			{
+				isPdf,
+				index: currentIndex,
+				chapters,
+				charOffset: currentCharOffset,
+				chapterChars: chapterBodyEl?.textContent?.length ?? 1,
+				totalPages
+			},
+			$t
+		)
 	);
 
 	const hideDetailPanel = $derived(sidebarTab === 'search' && sidebarOpen);
@@ -218,11 +220,11 @@
 			}
 			return;
 		}
-		const entry = toc.find((e) => e.id === chapterId);
-		if (entry) {
-			currentIndex = entry.index;
+		const chapter = findChapter(chapters, toc, chapterId);
+		if (chapter) {
+			currentIndex = chapter.index;
 			currentCharOffset = offset;
-			epubScrollViewRef?.scrollToChapter(entry.index, offset);
+			epubScrollViewRef?.scrollToChapter(chapter.index, offset);
 		}
 	}
 
@@ -233,8 +235,8 @@
 				pdfScrollViewRef?.scrollToPage(currentIndex);
 			}
 		} else {
-			const idx = navigableEntries.findIndex((e) => e.index === currentIndex);
-			const prev = idx > 0 ? navigableEntries[idx - 1] : undefined;
+			const idx = chapters.findIndex((c) => c.index === currentIndex);
+			const prev = idx > 0 ? chapters[idx - 1] : undefined;
 			if (prev) {
 				handleNavigate(prev.index, prev.fragment);
 			}
@@ -248,9 +250,8 @@
 				pdfScrollViewRef?.scrollToPage(currentIndex);
 			}
 		} else {
-			const idx = navigableEntries.findIndex((e) => e.index === currentIndex);
-			const next =
-				idx >= 0 && idx < navigableEntries.length - 1 ? navigableEntries[idx + 1] : undefined;
+			const idx = chapters.findIndex((c) => c.index === currentIndex);
+			const next = idx >= 0 && idx < chapters.length - 1 ? chapters[idx + 1] : undefined;
 			if (next) {
 				handleNavigate(next.index, next.fragment);
 			}
@@ -283,10 +284,10 @@
 		currentIndex = chapterIndex;
 		currentCharOffset = charOffset;
 		progress = pct;
-		const entry = toc.find((e) => e.index === chapterIndex);
+		const chapter = chapters.find((c) => c.index === chapterIndex);
 		progressSaver?.update({
 			progress_percent: pct,
-			chapter_locator: entry?.id ?? null,
+			chapter_locator: chapter?.key ?? null,
 			chapter_offset: charOffset
 		});
 	}
@@ -308,7 +309,7 @@
 	const readingSpot: ReadingSpot = $derived({
 		isPdf,
 		pageIndex: currentIndex,
-		chapterId: currentTocEntry?.id ?? '',
+		chapterId: currentChapter?.key ?? '',
 		charOffset: currentCharOffset
 	});
 
@@ -373,6 +374,7 @@
 				docked={sidebarOpen}
 				bind:mobileOpen={mobileTocOpen}
 				{source}
+				{chapters}
 				{currentIndex}
 				{activeEntryId}
 				{progress}
@@ -480,7 +482,7 @@
 			</div>
 
 			<BookNavBar
-				{toc}
+				{chapters}
 				{currentIndex}
 				totalChapters={metadata.totalChapters}
 				onPrev={handlePrevChapter}

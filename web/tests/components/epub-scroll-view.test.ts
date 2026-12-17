@@ -1,8 +1,9 @@
-import { fireEvent, render } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import EpubScrollView from '$lib/components/reader/book/EpubScrollView.svelte';
 import type { BookSource } from '$lib/components/reader/book/book-source';
+import type { HighlightWithNoteResponse } from '$lib/api';
 
 class StubIntersectionObserver implements IntersectionObserver {
 	readonly root = null;
@@ -81,7 +82,7 @@ describe('EpubScrollView.scrollToChapter', () => {
 		rendered.component.scrollToChapter(1, 0, 'section');
 
 		expect(onChapterChange).toHaveBeenCalledOnce();
-		expect(onChapterChange).toHaveBeenCalledWith(1, 'spine-1');
+		expect(onChapterChange).toHaveBeenCalledWith(1, 'chapter-1');
 		expect(onActiveEntryChange).toHaveBeenCalledOnce();
 		expect(onActiveEntryChange).toHaveBeenCalledWith('chapter-1-section');
 		expect(onProgress).toHaveBeenCalledOnce();
@@ -140,7 +141,109 @@ describe('EpubScrollView.scrollToChapter', () => {
 
 		await fireEvent.scroll(scrollContainer);
 
-		expect(onChapterChange).toHaveBeenCalledWith(1, 'spine-1');
+		expect(onChapterChange).toHaveBeenCalledWith(1, 'chapter-1');
 		expect(onProgress).toHaveBeenCalledWith(0, 1, 0);
+	});
+});
+
+function bookWithUnlistedChapter(): BookSource {
+	const html: Record<number, string> = {
+		0: '<p>Opening words. Read the <a href="../Text/interlude.xhtml#quiet">interlude</a>.</p>',
+		1: '<p>Before the harbour.</p><p id="quiet">The quiet harbour sleeps.</p>',
+		2: '<p>Closing words.</p>'
+	};
+	return {
+		metadata: {
+			title: 'Unlisted chapter',
+			totalChapters: 3,
+			chapters: [
+				{ index: 0, href: 'opening.xhtml', title: 'Opening' },
+				{ index: 1, href: 'interlude.xhtml', title: '' },
+				{ index: 2, href: 'closing.xhtml', title: 'Closing' }
+			]
+		},
+		toc: [
+			{ id: 'opening', title: 'Opening', depth: 1, index: 0, spineHref: 'opening.xhtml' },
+			{ id: 'closing', title: 'Closing', depth: 1, index: 2, spineHref: 'closing.xhtml' }
+		],
+		loadPage: vi.fn(async (index: number) => ({
+			type: 'html' as const,
+			html: html[index] ?? '',
+			id: index === 1 ? 'spine:1' : `ch-${index}`,
+			title: index === 1 ? '' : index === 0 ? 'Opening' : 'Closing',
+			wordCount: 3
+		})),
+		destroy: vi.fn()
+	};
+}
+
+function highlight(chapter: string, start: number, end: number): HighlightWithNoteResponse {
+	return {
+		id: 'hl_quiet',
+		document_id: 'doc_1',
+		color: 'green',
+		text_content: 'quiet harbour',
+		locator: { type: 'epub', chapter, start_offset: start, end_offset: end },
+		note: null,
+		tags: [],
+		created_at: '2026-12-17T00:00:00Z',
+		updated_at: '2026-12-17T00:00:00Z'
+	};
+}
+
+describe('EpubScrollView chapters outside the table of contents', () => {
+	beforeEach(() => {
+		vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+		vi.stubGlobal('CSS', { escape: (value: string) => value });
+		vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+			callback(0);
+			return 0;
+		});
+		Element.prototype.scrollIntoView = vi.fn();
+	});
+
+	it('renders every stored chapter in spine order, keyed like the server keys it', () => {
+		const rendered = render(EpubScrollView, {
+			props: { source: bookWithUnlistedChapter(), highlights: [] }
+		});
+
+		const wrappers = rendered.container.querySelectorAll<HTMLElement>('[data-chapter-index]');
+		expect([...wrappers].map((w) => [w.dataset.chapterIndex, w.dataset.chapterId])).toEqual([
+			['0', 'opening'],
+			['1', 'spine:1'],
+			['2', 'closing']
+		]);
+	});
+
+	it('opens at an unlisted chapter and draws its highlight under a fallback title', async () => {
+		const rendered = render(EpubScrollView, {
+			props: {
+				source: bookWithUnlistedChapter(),
+				highlights: [highlight('spine:1', 23, 36)],
+				initialChapterIndex: 1
+			}
+		});
+
+		const chapter = rendered.container.querySelector<HTMLElement>('[data-chapter-index="1"]')!;
+		await waitFor(() => expect(chapter.querySelector('mark')?.textContent).toBe('quiet harbour'));
+		expect(chapter.querySelector('.chapter-title')?.textContent).toBe('Chapter 2');
+	});
+
+	it('follows a link into an unlisted chapter', async () => {
+		const onChapterChange = vi.fn();
+		const rendered = render(EpubScrollView, {
+			props: { source: bookWithUnlistedChapter(), highlights: [], onChapterChange }
+		});
+		const scrollContainer =
+			rendered.container.querySelector<HTMLElement>('.epub-scroll-container')!;
+		setScrollMetrics(scrollContainer, 800, 800);
+		const body = rendered.container.querySelector<HTMLElement>(
+			'[data-chapter-index="0"] .book-body'
+		)!;
+		body.innerHTML = '<a href="../Text/interlude.xhtml#quiet">interlude</a>';
+
+		await fireEvent.click(body.querySelector('a')!);
+
+		expect(onChapterChange).toHaveBeenCalledWith(1, 'spine:1');
 	});
 });
