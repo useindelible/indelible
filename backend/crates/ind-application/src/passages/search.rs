@@ -1,8 +1,11 @@
 //! Quotes and text are compared folded: spacing, typographic quotes and dashes, and
 //! invisible characters are ignored, but "now here" never matches "nowhere".
+//! Accents and ligatures match however either side stores them.
 
 use aho_corasick::AhoCorasick;
 use ind_html::ReaderText;
+
+use super::fold::{Folded, Unit, fold};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct QuoteContext {
@@ -31,23 +34,6 @@ pub struct Found {
 /// Bounded so that telling many occurrences apart stays linear in the text.
 const CONTEXT_CHARS: usize = 64;
 
-#[derive(Clone, Copy)]
-struct Unit {
-    section: u32,
-    /// Byte offset in the folded text.
-    at: u32,
-    /// Byte offset in the section's text.
-    origin: u32,
-    utf16: u32,
-    len: u8,
-    len_utf16: u8,
-}
-
-struct Folded {
-    text: String,
-    units: Vec<Unit>,
-}
-
 pub struct ReadableText {
     folded: Folded,
 }
@@ -71,10 +57,17 @@ impl ReadableText {
         let Ok(searcher) = AhoCorasick::new([quote.text.as_str()]) else {
             return Located::Missing;
         };
-        let matches: Vec<(usize, usize)> = searcher
+        let mut matches: Vec<(usize, usize)> = searcher
             .find_overlapping_iter(self.folded.text.as_str())
             .map(|found| (found.start(), found.end()))
+            .filter(|&found| self.units_of(found).is_some())
             .collect();
+        // Matches that differ only among the letters of the ligatures at their ends cover
+        // the same characters of the text, and they come out one after another.
+        matches.dedup_by_key(|&mut found| {
+            self.units_of(found)
+                .map(|(first, last)| (first.section, first.origin, last.origin + last.len))
+        });
         let chosen = match matches.as_slice() {
             [] => return Located::Missing,
             [only] => *only,
@@ -122,14 +115,21 @@ impl ReadableText {
             .collect()
     }
 
-    fn found(&self, (start, end): (usize, usize)) -> Located {
+    /// The first and last units of the folded range `start..end`, unless it parts a letter
+    /// from its marks.
+    fn units_of(&self, (start, end): (usize, usize)) -> Option<(&Unit, &Unit)> {
         let units = &self.folded.units;
         let first = units.partition_point(|unit| (unit.at as usize) < start);
-        let last = units
-            .partition_point(|unit| (unit.at as usize) < end)
-            .checked_sub(1);
-        let (Some(first), Some(last)) = (units.get(first), last.and_then(|last| units.get(last)))
-        else {
+        let past = units.partition_point(|unit| (unit.at as usize) < end);
+        let parts = |at: usize| units.get(at).is_some_and(|unit| unit.attached);
+        if parts(first) || parts(past) {
+            return None;
+        }
+        Some((units.get(first)?, units.get(past.checked_sub(1)?)?))
+    }
+
+    fn found(&self, chosen: (usize, usize)) -> Located {
+        let Some((first, last)) = self.units_of(chosen) else {
             return Located::Missing;
         };
         if first.section != last.section {
@@ -138,9 +138,9 @@ impl ReadableText {
         Located::Once(Found {
             section: first.section as usize,
             start: first.origin as usize,
-            end: last.origin as usize + usize::from(last.len),
+            end: last.origin as usize + last.len as usize,
             start_utf16: first.utf16 as usize,
-            end_utf16: last.utf16 as usize + usize::from(last.len_utf16),
+            end_utf16: last.utf16 as usize + last.len_utf16 as usize,
         })
     }
 }
@@ -151,68 +151,6 @@ pub fn comparable(text: &str) -> String {
         breaks: Vec::new(),
     }])
     .text
-}
-
-fn fold(sections: &[ReaderText]) -> Folded {
-    let capacity = sections.iter().map(|section| section.text.len()).sum();
-    let mut folded = Folded {
-        text: String::with_capacity(capacity),
-        units: Vec::with_capacity(capacity),
-    };
-    let mut previous: Option<char> = None;
-    for (index, section) in sections.iter().enumerate() {
-        let mut gap = true;
-        let mut breaks = section.breaks.iter().peekable();
-        let mut utf16 = 0;
-        for (origin, ch) in section.text.char_indices() {
-            while breaks.next_if(|&&at| at <= origin).is_some() {
-                gap = true;
-            }
-            let len_utf16 = ch.len_utf16();
-            let unit_utf16 = utf16;
-            utf16 += len_utf16;
-            if ch.is_whitespace() {
-                gap = true;
-                continue;
-            }
-            if is_invisible(ch) {
-                continue;
-            }
-            let len = ch.len_utf8();
-            let ch = fold_char(ch);
-            if gap && ch.is_alphanumeric() && previous.is_some_and(char::is_alphanumeric) {
-                folded.text.push(' ');
-            }
-            folded.units.push(Unit {
-                section: index as u32,
-                at: folded.text.len() as u32,
-                origin: origin as u32,
-                utf16: unit_utf16 as u32,
-                len: len as u8,
-                len_utf16: len_utf16 as u8,
-            });
-            folded.text.push(ch);
-            previous = Some(ch);
-            gap = false;
-        }
-    }
-    folded
-}
-
-fn fold_char(ch: char) -> char {
-    match ch {
-        '\u{2018}' | '\u{2019}' | '\u{201a}' | '\u{201b}' => '\'',
-        '\u{201c}' | '\u{201d}' | '\u{201e}' | '\u{201f}' => '"',
-        '\u{2010}' | '\u{2011}' | '\u{2013}' | '\u{2014}' => '-',
-        other => other,
-    }
-}
-
-fn is_invisible(ch: char) -> bool {
-    matches!(
-        ch,
-        '\u{ad}' | '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}' | '\u{feff}'
-    )
 }
 
 fn last_chars(text: &str, count: usize) -> &str {

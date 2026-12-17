@@ -54,9 +54,9 @@ async fn quotes_on_lines_with_ligatures_and_accents_are_boxed() {
         ("profile", ""),
         ("kerned", ""),
         ("plan", ""),
-        ("\u{fb01}sh", ""),
+        ("fish", ""),
         ("caf\u{e9} cr\u{e8}me", ""),
-        ("decomposed cafe\u{301}", ""),
+        ("decomposed caf\u{e9}", ""),
     ];
     let highlights = quote((&mcp, &web), &document, &quotes).await;
     let boxed = |snapshot: &str| {
@@ -82,7 +82,8 @@ async fn quotes_on_lines_with_ligatures_and_accents_are_boxed() {
     let before_plan = "kerned pro\u{fb01}le and \u{fb02}oor ";
     let plan = box_at(700.0, span(before_plan, "plan"));
     close_box(&boxed("plan"), plan, "word after the ligatures");
-    // One character stands for the ligature in the text and on the page.
+    // One character stands for the ligature in the text and on the page, and the quote
+    // spells out its letters.
     let fish = box_at(680.0, span("single ", "\u{fb01}sh"));
     close_box(&boxed("\u{fb01}sh"), fish, "word read with a ligature");
     let composed = box_at(660.0, span("composed ", "caf\u{e9} cr\u{e8}me"));

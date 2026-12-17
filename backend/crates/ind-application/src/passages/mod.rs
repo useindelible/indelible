@@ -1,3 +1,4 @@
+mod fold;
 mod search;
 
 use ind_domain::HighlightLocator;

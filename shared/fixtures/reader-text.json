@@ -126,5 +126,22 @@
 				"end": 36
 			}
 		]
+	},
+	{
+		"name": "decomposed accents and ligatures",
+		"html": "<p>Un cafe&#769; et un &#xFB01;let.</p>",
+		"text": "Un cafe\u0301 et un \ufb01let.",
+		"passages": [
+			{
+				"quote": "caf\u00e9 et",
+				"start": 3,
+				"end": 11
+			},
+			{
+				"quote": "filet.",
+				"start": 15,
+				"end": 20
+			}
+		]
 	}
 ]
