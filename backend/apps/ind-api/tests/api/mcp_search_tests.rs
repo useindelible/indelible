@@ -195,3 +195,53 @@ async fn the_excerpt_comes_from_the_part_that_matched() {
     let title_only = snippet(keyword_search(&fixture, "lighthouses").await);
     assert_eq!(title_only, opening.chars().take(240).collect::<String>());
 }
+
+#[tokio::test]
+async fn a_book_is_found_once_per_matching_chapter_and_says_which() {
+    let fixture = McpFixture::new().await;
+    let chapter = |key, title, body| Indexed {
+        chapter: Some((key, title)),
+        highlights: "",
+        body,
+    };
+    let parts = [
+        whole("", "Stories of the coast."),
+        chapter(
+            "ch01",
+            "The keeper",
+            "The keeper climbed the lighthouse stairs.",
+        ),
+        chapter(
+            "ch02",
+            "The storm",
+            "Waves broke over the lighthouse all night.",
+        ),
+        chapter("ch03", "The harbour", "Boats waited in the harbour."),
+    ];
+    let book = save_indexed(&fixture.app, fixture.web.user.id, "Sea stories", &parts).await;
+
+    let found = keyword_search(&fixture, "lighthouse").await;
+    let mut chapters: Vec<(String, Value)> = found
+        .iter()
+        .map(|hit| {
+            (
+                hit["id"].as_str().unwrap().to_owned(),
+                hit["section"].clone(),
+            )
+        })
+        .collect();
+    chapters.sort_by_key(|(_, section)| section.to_string());
+    assert_eq!(
+        chapters,
+        [
+            (
+                book.document_id.clone(),
+                json!({"key": "ch01", "title": "The keeper"})
+            ),
+            (
+                book.document_id.clone(),
+                json!({"key": "ch02", "title": "The storm"})
+            ),
+        ]
+    );
+}

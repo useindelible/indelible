@@ -6,6 +6,7 @@ use ind_domain::{
 use ind_mcp_types::{
     BulkResult, DocumentKind, DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location,
     MoveDocumentsInput, SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult,
+    SearchSection,
 };
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::{tool, tool_router};
@@ -206,7 +207,7 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Search the text and titles of saved documents. Returns the best matches with the passage that matched, and mode says how they were matched: by keyword, paged with next_cursor, or hybrid, which also matches on meaning and needs a key with the ai:use permission and Mila switched on. A query that uses a filter such as tag:rust is always matched by keyword. A page can hold fewer results than limit even when next_cursor is set.",
+        description = "Search the text and titles of saved documents. Returns the best matches with the passage that matched, and mode says how they were matched: by keyword, paged with next_cursor, or hybrid, which also matches on meaning and needs a key with the ai:use permission and Mila switched on. A query that uses a filter such as tag:rust is always matched by keyword. A book can appear once per matching chapter, with the same id and the chapter in section. A page can hold fewer results than limit even when next_cursor is set.",
         annotations(read_only_hint = true)
     )]
     async fn search_documents(
@@ -268,6 +269,10 @@ fn search_result(hit: SearchHit) -> Option<SearchResult> {
         url: hit.url,
         score: hit.score,
         saved_at: hit.saved_at.to_rfc3339(),
+        section: hit.section.map(|section| SearchSection {
+            key: section.key,
+            title: section.title,
+        }),
     })
 }
 
