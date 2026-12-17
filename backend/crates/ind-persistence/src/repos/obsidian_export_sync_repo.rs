@@ -123,10 +123,9 @@ impl PgObsidianExportRepository {
         run: &ObsidianSyncRunRecord,
         export_all_reader_documents: bool,
     ) -> Result<Vec<ObsidianSyncCandidateRecord>, AppError> {
-        // TASK-236: only saved Library content is enumerable (AC#4). `library_entries JOIN
-        // documents` is the saved set, so the legacy explicitly-saved-feed-item filter is gone.
-        // Capabilities/assets hydrate by `document_id`; cursor/refresh-queue join on
-        // `library_entry_id`. Unsaved-authored documents (AC#5) are served by the plugin pull API
+        // Only saved Library content is enumerable: `library_entries JOIN documents` is the
+        // saved set. Capabilities/assets hydrate by `document_id`; cursor/refresh-queue join on
+        // `library_entry_id`. Unsaved-authored documents are served by the plugin pull API
         // under `ExportScope::IncludeUnsavedAuthored`, not by this server-built ZIP sync.
         let rows = sqlx::query_as!(
             ObsidianSyncCandidateRecord,
