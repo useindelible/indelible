@@ -22,7 +22,7 @@ use crate::error::AppError;
 use crate::event_intents::document_highlighted;
 use crate::handlers::highlight::HighlightWithNote;
 use crate::handlers::highlight::validation::{
-    validate_color, validate_highlight_locators_for_document,
+    BOOKMARK_COLOR, validate_color, validate_highlight_locators_for_document,
 };
 use crate::ports::{
     CreateHighlightRequest, DocumentReaderOperations, DocumentReaderView, DocumentReprocessOutput,
@@ -36,7 +36,7 @@ use crate::repos::epub_format::{EpubAssetFormat, EpubChapterListState, EpubForma
 use crate::repos::event::MutationSideEffects;
 use crate::repos::highlight::{HighlightRepository, HighlightWrite};
 use crate::repos::library::LibraryRepository;
-use crate::repos::lifecycle_outbox::search_reindex_document_outbox;
+use crate::repos::lifecycle_outbox::{highlight_placement_outbox, search_reindex_document_outbox};
 use crate::repos::user_document_state::{AppendOutcome, UserDocumentStateRepository};
 
 const REPROCESS_COOLDOWN: Duration = Duration::from_secs(5 * 60);
@@ -257,9 +257,15 @@ impl DocumentReaderService {
             source_locator: request.source_locator,
         };
         let now = Utc::now();
+        let mut outbox = vec![search_reindex_document_outbox(document_id, now)];
+        // A passage highlighted before the reader's copy could be read arrives without a
+        // position; the copy exists by now, so it is looked up there.
+        if new_highlight.locator.is_none() && new_highlight.color != BOOKMARK_COLOR {
+            outbox.push(highlight_placement_outbox(document_id, now));
+        }
         let effects = MutationSideEffects {
             events: vec![document_highlighted(user_id, document_id, new_highlight.id)],
-            outbox: vec![search_reindex_document_outbox(document_id, now)],
+            outbox,
         };
 
         match self

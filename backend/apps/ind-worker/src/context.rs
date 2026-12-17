@@ -3,6 +3,7 @@ use std::sync::Arc;
 use ind_ai::{AiActionRunner, AiHttpClientConfig, EmbeddingIndexer, ReqwestAiProviderClient};
 use ind_application::export_summary::ExportSummaryProvider;
 use ind_application::handlers::feed::FeedPollScheduleConfig;
+use ind_application::handlers::highlight_placement::HighlightPlacement;
 use ind_application::renderer::RendererClient;
 use ind_application::repos::RetentionCleanupRepository;
 use ind_application::repos::apalis_job::ApalisJobRepository;
@@ -46,7 +47,7 @@ use std::sync::Mutex;
 use ind_application::services::tts::synthesis::TtsOrphanSweeper;
 use ind_application::storage::ObjectStorage;
 use ind_domain::IntegrationConnectionId;
-use ind_ingest::AssetBackedPreparedContentProvider;
+use ind_ingest::{AssetBackedPreparedContentProvider, AssetPassageFinder};
 use ind_integrations::email::InboundEmailProvider;
 use ind_integrations::notion::NotionRateLimiter;
 use ind_persistence::repos::{
@@ -128,6 +129,8 @@ pub struct WorkerContext {
     pub integrity_stats_repo: Arc<dyn IntegrityStatsRepository>,
     pub maintenance_task_repo: Arc<dyn MaintenanceTaskRepository>,
     pub tts_orphan_sweeper: Option<Arc<TtsOrphanSweeper>>,
+    /// Absent without object storage, where there is no reader copy to place highlights in.
+    pub highlight_placement: Option<Arc<HighlightPlacement>>,
     pub event_repo: Arc<dyn EventRepository>,
     pub feed_repo: Arc<dyn FeedRepository>,
     pub feed_delivery_repo: Arc<dyn FeedDeliveryRepository>,
@@ -265,6 +268,17 @@ impl WorkerServicesBuilder {
             ))
         });
 
+        let highlight_placement = object_storage.as_ref().map(|storage| {
+            Arc::new(HighlightPlacement::new(
+                document_repo.clone(),
+                Arc::new(PgHighlightRepository::new(pool.clone())),
+                Arc::new(AssetPassageFinder::new(
+                    document_asset_repo.clone(),
+                    storage.clone(),
+                )),
+            ))
+        });
+
         Ok(Self {
             context: WorkerContext {
                 renderer,
@@ -276,6 +290,7 @@ impl WorkerServicesBuilder {
                 integrity_stats_repo: Arc::new(PgIntegrityStatsRepository::new(pool.clone())),
                 maintenance_task_repo: Arc::new(PgMaintenanceTaskRepository::new(pool.clone())),
                 tts_orphan_sweeper,
+                highlight_placement,
                 event_repo: Arc::new(PgEventRepository::new(pool.clone())),
                 feed_repo: Arc::new(PgFeedRepository::new(pool.clone())),
                 feed_delivery_repo: Arc::new(PgFeedDeliveryRepository::new(pool.clone())),
@@ -434,6 +449,7 @@ impl WorkerServicesBuilder {
     pub fn without_object_storage(mut self) -> Self {
         self.context.object_storage = None;
         self.context.tts_orphan_sweeper = None;
+        self.context.highlight_placement = None;
         self
     }
 

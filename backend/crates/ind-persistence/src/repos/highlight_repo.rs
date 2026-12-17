@@ -11,7 +11,8 @@ use ind_application::repos::highlight::{
 };
 use ind_application::repos::{Cursor, Page};
 use ind_domain::{
-    DocumentId, DomainError, Highlight, HighlightId, HighlightNote, NewHighlight, Tag, UserId,
+    DocumentId, DomainError, Highlight, HighlightId, HighlightLocator, HighlightNote, NewHighlight,
+    Tag, UserId,
 };
 
 use super::write_helpers::apply_mutation_side_effects_tx;
@@ -20,6 +21,7 @@ use rows::HighlightRow;
 mod annotations;
 mod document;
 mod library;
+mod placement;
 mod rows;
 
 pub struct PgHighlightRepository {
@@ -294,5 +296,24 @@ impl HighlightRepository for PgHighlightRepository {
         .map_err(map_sqlx_error)?;
 
         rows.into_iter().map(Highlight::try_from).collect()
+    }
+
+    async fn list_passages_on_document(
+        &self,
+        document_id: DocumentId,
+    ) -> Result<Vec<Highlight>, AppError> {
+        self.list_passages_on_document_impl(document_id).await
+    }
+
+    async fn set_locator(
+        &self,
+        id: HighlightId,
+        user_id: UserId,
+        expected: Option<&HighlightLocator>,
+        locator: &HighlightLocator,
+        effects: MutationSideEffects,
+    ) -> Result<Option<Highlight>, AppError> {
+        self.set_locator_impl(id, user_id, expected, locator, effects)
+            .await
     }
 }
