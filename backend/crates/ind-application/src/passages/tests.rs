@@ -9,6 +9,7 @@ fn plain(text: &str) -> ReaderText {
     ReaderText {
         text: text.to_owned(),
         breaks: Vec::new(),
+        cells: Vec::new(),
     }
 }
 
@@ -67,6 +68,7 @@ fn a_letter_matches_however_either_side_stores_it_and_other_letters_do_not() {
     let parted = ReaderText {
         text: "cafe\u{301}x".into(),
         breaks: vec![4],
+        cells: Vec::new(),
     };
     for (text, quote, expected) in [
         (&plain("a \u{fb01}sh dish"), "fish", "\u{fb01}sh"),
@@ -175,6 +177,8 @@ struct Passage {
     quote: String,
     start: usize,
     end: usize,
+    /// The text a selection of the passage reads, which a highlight of it stores.
+    stored: String,
 }
 
 /// The same cases run through the web reader's own sanitiser and text index, so the
@@ -190,16 +194,23 @@ fn offsets_agree_with_the_reader() {
         assert_eq!(reader.text, case.text, "{}", case.name);
         let text = ReadableText::new(std::slice::from_ref(&reader));
         for passage in case.passages {
-            let Located::Once(found) = text.find(&plain(&passage.quote), None) else {
-                panic!("{}: {:?} not found once", case.name, passage.quote);
-            };
-            assert_eq!(
-                (found.start_utf16, found.end_utf16),
-                (passage.start, passage.end),
-                "{}: {:?}",
-                case.name,
-                passage.quote
-            );
+            for quote in [&passage.quote, &passage.stored] {
+                let Located::Once(found) = text.find(&plain(quote), None) else {
+                    panic!("{}: {quote:?} not found once", case.name);
+                };
+                assert_eq!(
+                    (found.start_utf16, found.end_utf16),
+                    (passage.start, passage.end),
+                    "{}: {quote:?}",
+                    case.name,
+                );
+                assert_eq!(
+                    reader.selected(found.start, found.end),
+                    passage.stored,
+                    "{}",
+                    case.name
+                );
+            }
         }
     }
 }

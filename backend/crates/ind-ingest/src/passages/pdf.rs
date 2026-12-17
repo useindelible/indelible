@@ -49,6 +49,7 @@ pub(super) fn search(bytes: &[u8], queries: &[PassageQuery]) -> QuoteSearch {
         .map(|page| ReaderText {
             text: document.extract_text(page).unwrap_or_default(),
             breaks: Vec::new(),
+            cells: Vec::new(),
         })
         .collect();
     let text = ReadableText::new(&pages);
@@ -85,7 +86,7 @@ pub(super) fn search(bytes: &[u8], queries: &[PassageQuery]) -> QuoteSearch {
                 text_snapshot: passage.trim().chars().take(SNAPSHOT_CHARS).collect(),
                 rects: Some(boxes.lines),
             };
-            QuoteLookup::Placed(placement(&page.text, &found, locator))
+            QuoteLookup::Placed(placement(page, &found, locator))
         })
         .collect();
     QuoteSearch::Searched(lookups)
