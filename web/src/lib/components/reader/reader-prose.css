@@ -1,0 +1,129 @@
+/* Saved article and book HTML relies on the browser's default look for lists, headings,
+   tables and rules, which Tailwind's preflight removes. Selectors stay at one class so a
+   book's own stylesheet still wins where it styles these elements itself. */
+
+:is(.article-body, .book-body) :is(ul, ol) {
+	margin: 0 0 var(--reader-paragraph-spacing, 1.2em);
+	padding-inline-start: 1.6em;
+}
+
+:is(.article-body, .book-body) ul {
+	list-style-type: disc;
+}
+
+:is(.article-body, .book-body) :is(ul, ol) ul {
+	list-style-type: circle;
+}
+
+:is(.article-body, .book-body) :is(ul, ol) :is(ul, ol) ul {
+	list-style-type: square;
+}
+
+:is(.article-body, .book-body) ol {
+	list-style-type: decimal;
+}
+
+/* DOMPurify keeps an ordered list's type attribute, which the rule above would hide. */
+:is(.article-body, .book-body) ol[type='a' s] {
+	list-style-type: lower-alpha;
+}
+
+:is(.article-body, .book-body) ol[type='A' s] {
+	list-style-type: upper-alpha;
+}
+
+:is(.article-body, .book-body) ol[type='i' s] {
+	list-style-type: lower-roman;
+}
+
+:is(.article-body, .book-body) ol[type='I' s] {
+	list-style-type: upper-roman;
+}
+
+:is(.article-body, .book-body) li :is(ul, ol) {
+	margin: 0.3em 0 0;
+}
+
+:is(.article-body, .book-body) li + li {
+	margin-top: 0.3em;
+}
+
+:is(.article-body, .book-body) li::marker {
+	color: var(--text-secondary);
+}
+
+/* Lists a page uses for navigation or layout: the sanitiser keeps only class and id,
+   so the common "unstyled" class names and nav menus are all there is to go by. */
+:is(.article-body, .book-body)
+	:is(
+		nav ul,
+		nav ol,
+		ul[class~='list-none'],
+		ol[class~='list-none'],
+		ul[class~='list-unstyled'],
+		ol[class~='list-unstyled'],
+		ul[class~='list-inline'],
+		ul[class~='unstyled'],
+		ul[role='presentation'],
+		ul[role='none'],
+		ol[role='presentation'],
+		ol[role='none']
+	) {
+	list-style-type: none;
+	padding-inline-start: 0;
+}
+
+:is(.article-body, .book-body) dd {
+	margin-inline-start: 1.6em;
+}
+
+:is(.article-body, .book-body) :is(h2, h3, h4, h5, h6) {
+	font-weight: 650;
+	line-height: 1.3;
+	letter-spacing: -0.015em;
+}
+
+:is(.article-body, .book-body) h2 {
+	font-size: 1.4em;
+}
+
+:is(.article-body, .book-body) h3 {
+	font-size: 1.2em;
+}
+
+:is(.article-body, .book-body) h4 {
+	font-size: 1.05em;
+}
+
+:is(.article-body, .book-body) :is(h5, h6) {
+	font-size: 1em;
+	margin: 1.4em 0 0.4em;
+}
+
+:is(.article-body, .book-body) h6 {
+	color: var(--text-secondary);
+}
+
+:is(.article-body, .book-body) hr {
+	margin: 2em 0;
+	border: 0;
+	border-top: 1px solid var(--border-primary);
+}
+
+:is(.article-body, .book-body) table {
+	margin: 0 0 var(--reader-paragraph-spacing, 1.2em);
+	font-size: 0.9em;
+	line-height: 1.5;
+}
+
+:is(.article-body, .book-body) :is(th, td) {
+	padding: 0.4em 0.75em;
+	border: 1px solid var(--border-primary);
+	text-align: start;
+	vertical-align: top;
+}
+
+:is(.article-body, .book-body) th {
+	font-weight: 600;
+	background: var(--bg-secondary);
+}

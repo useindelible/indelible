@@ -4,6 +4,7 @@
 	import { hasScrollableOverflow, scrollProgressPercent } from './progress-geometry';
 	import { sanitizeReaderHtml } from '$lib/utils/sanitize-html';
 	import { date } from '$lib/i18n';
+	import './reader-prose.css';
 	import './reader-tts.css';
 
 	interface Props {
