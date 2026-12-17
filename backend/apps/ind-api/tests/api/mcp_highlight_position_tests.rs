@@ -1,56 +1,8 @@
-use ind_mcp_types::tool;
-use ind_test_support::{AuthedClient, PdfLine, PdfPage, build_epub, build_pdf};
+use ind_test_support::{PdfLine, PdfPage, build_epub, build_pdf};
 use reqwest::StatusCode;
-use reqwest::multipart::{Form, Part};
-use serde_json::{Value, json};
 
 use super::common::assert_json_response;
-use super::mcp_support::{McpFixture, reader_slice};
-
-async fn upload(client: &AuthedClient<'_>, bytes: Vec<u8>, name: &str, mime: &str) -> String {
-    let form = Form::new().part(
-        "file",
-        Part::bytes(bytes)
-            .file_name(name.to_owned())
-            .mime_str(mime)
-            .unwrap(),
-    );
-    let uploaded = assert_json_response(
-        client.post_multipart("/api/v1/library/uploads", form).await,
-        StatusCode::OK,
-    )
-    .await;
-    uploaded["document_id"].as_str().unwrap().to_owned()
-}
-
-/// Highlights each quote on the document, then lists what the document holds as the
-/// reader receives it; every refusal must say `reason`.
-async fn quote(
-    (mcp, web): (&AuthedClient<'_>, &AuthedClient<'_>),
-    document: &str,
-    quotes: &[(&str, &str)],
-) -> Vec<Value> {
-    for (quote, reason) in quotes {
-        let outcome = mcp
-            .mcp_call(
-                tool::CREATE_HIGHLIGHT,
-                json!({"document": document, "quote": quote}),
-            )
-            .await;
-        match outcome {
-            Ok(created) if reason.is_empty() => assert_eq!(created["document_id"], *document),
-            Ok(created) => panic!("{quote:?} was highlighted: {created}"),
-            Err(error) => assert!(error.contains(reason), "{quote:?}: {error}"),
-        }
-    }
-    let listed = assert_json_response(
-        web.get(&format!("/api/v1/documents/{document}/highlights"))
-            .await,
-        StatusCode::OK,
-    )
-    .await;
-    listed["highlights"].as_array().unwrap().clone()
-}
+use super::mcp_support::{McpFixture, close, quote, reader_slice, upload};
 
 #[tokio::test]
 async fn a_quote_in_a_book_is_placed_in_its_chapter() {
@@ -108,14 +60,6 @@ async fn a_quote_in_a_book_is_placed_in_its_chapter() {
     assert_eq!(
         reader_slice(&chapter, &locator["start_offset"], &locator["end_offset"]),
         "Borrowing \u{2014} it ends"
-    );
-}
-
-fn close(actual: &Value, expected: f64, what: &str) {
-    let actual = actual.as_f64().unwrap();
-    assert!(
-        (actual - expected).abs() < 0.002,
-        "{what}: {actual} is not {expected}"
     );
 }
 
