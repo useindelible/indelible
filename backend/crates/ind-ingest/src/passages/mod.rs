@@ -10,6 +10,7 @@ mod epub;
 mod html;
 mod pdf;
 mod pdf_geometry;
+mod pdf_letters;
 mod text;
 
 use std::sync::Arc;
