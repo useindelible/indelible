@@ -68,7 +68,8 @@ export function captureSelectionRects(
 	const clientRects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
 	if (clientRects.length === 0) return null;
 
-	const merged = mergeLineRects(clientRects, containerRect);
+	const rotation = Number(textLayerEl.dataset.mainRotation ?? 0);
+	const merged = mergeLineRects(clientRects, containerRect, rotation % 180 !== 0);
 
 	const rects: PdfRect[] = merged.map((r) => ({
 		x: clamp01(r.x / containerRect.width),
@@ -169,23 +170,33 @@ function computeBoundingBox(rects: PdfRect[]): {
 }
 
 /**
- * Merge client rects that overlap vertically (same text line) into
- * single line-level rects. Coordinates are relative to the container.
+ * Merge client rects on the same text line into single line-level rects. Coordinates are
+ * relative to the container. On a page turned a quarter, lines run down the screen, so
+ * rects share a line when they overlap across rather than down.
  */
 function mergeLineRects(
 	clientRects: DOMRect[],
-	containerRect: DOMRect
-): Array<{ x: number; y: number; width: number; height: number }> {
+	containerRect: DOMRect,
+	sideways: boolean
+): PdfRect[] {
 	const relative = clientRects.map((r) => ({
 		x: Math.max(0, r.left - containerRect.left),
 		y: Math.max(0, r.top - containerRect.top),
 		width: r.width,
 		height: r.height
 	}));
+	if (!sideways) return mergeRows(relative);
+	return mergeRows(relative.map(transpose)).map(transpose);
+}
 
+function transpose(rect: PdfRect): PdfRect {
+	return { x: rect.y, y: rect.x, width: rect.height, height: rect.width };
+}
+
+function mergeRows(relative: PdfRect[]): PdfRect[] {
 	relative.sort((a, b) => a.y - b.y || a.x - b.x);
 
-	const lines: Array<{ x: number; y: number; width: number; height: number }> = [];
+	const lines: PdfRect[] = [];
 
 	for (const rect of relative) {
 		const last = lines[lines.length - 1];

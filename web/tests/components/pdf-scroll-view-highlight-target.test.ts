@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +22,10 @@ vi.mock('$lib/stores/reader-preferences.svelte', () => ({
 }));
 
 import PdfScrollView from '$lib/components/reader/book/PdfScrollView.svelte';
+import { captureSelectionRects } from '$lib/components/reader/book/pdf/pdf-highlight-overlay';
+
+// Vitest does not load component CSS, so the stylesheet is read as text.
+const textLayerCss = readFileSync('src/lib/components/reader/book/pdf/pdf-text-layer.css', 'utf8');
 
 let intersectionCallback: IntersectionObserverCallback;
 
@@ -158,5 +163,78 @@ describe('PdfScrollView highlight targets', () => {
 			targetHighlightId: second.id
 		});
 		expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('PDF pages with a /Rotate', () => {
+	function textLayer(rotation: string): HTMLElement {
+		const layer = document.createElement('div');
+		layer.className = 'textLayer';
+		layer.dataset.mainRotation = rotation;
+		return layer;
+	}
+
+	it.each([
+		['90', 'rotate(90deg) translateY(-100%)'],
+		['180', 'rotate(180deg) translate(-100%, -100%)'],
+		['270', 'rotate(270deg) translateX(-100%)']
+	])('turns the text layer of a page rotated %s with its canvas', (rotation, transform) => {
+		const style = document.createElement('style');
+		style.textContent = textLayerCss;
+		document.head.append(style);
+		const layer = textLayer(rotation);
+		const upright = textLayer('0');
+		document.body.append(layer, upright);
+
+		expect(getComputedStyle(layer).transform).toBe(transform);
+		expect(getComputedStyle(upright).transform).toBe('');
+
+		style.remove();
+		layer.remove();
+		upright.remove();
+	});
+
+	it.each([
+		['90', 'columns'],
+		['270', 'columns'],
+		['0', 'rows'],
+		['180', 'rows']
+	])('keeps the lines of a selection on a page rotated %s apart', (rotation, lines) => {
+		const page = document.createElement('div');
+		const layer = textLayer(rotation);
+		const first = document.createElement('span');
+		first.textContent = 'silver river';
+		const second = document.createElement('span');
+		second.textContent = 'distant mountain';
+		layer.append(first, second);
+		page.append(layer);
+		document.body.append(page);
+		vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 400));
+		// Two lines of text, drawn side by side down the page on a sideways page and one
+		// above the other on an upright or upside-down one.
+		const drawn =
+			lines === 'columns'
+				? [new DOMRect(100, 40, 20, 200), new DOMRect(124, 40, 20, 160)]
+				: [new DOMRect(40, 100, 200, 20), new DOMRect(40, 124, 160, 20)];
+		const range = document.createRange();
+		range.setStart(first.firstChild!, 0);
+		range.setEnd(second.firstChild!, 7);
+		range.getClientRects = () => drawn as unknown as DOMRectList;
+		const selection = window.getSelection()!;
+		selection.removeAllRanges();
+		selection.addRange(range);
+		vi.spyOn(selection, 'getRangeAt').mockReturnValue(range);
+
+		const captured = captureSelectionRects(layer, page);
+
+		expect(captured?.rects).toEqual(
+			drawn.map((rect) => ({
+				x: rect.x / 400,
+				y: rect.y / 400,
+				width: rect.width / 400,
+				height: rect.height / 400
+			}))
+		);
+		page.remove();
 	});
 });
