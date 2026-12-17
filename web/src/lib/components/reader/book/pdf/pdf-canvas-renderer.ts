@@ -1,4 +1,4 @@
-import type { PDFPageProxy } from 'pdfjs-dist/types/src/display/api';
+import type { PDFPageProxy, RenderTask } from 'pdfjs-dist/types/src/display/api';
 
 export function computeScale(
 	pageWidth: number,
@@ -9,12 +9,13 @@ export function computeScale(
 	return { cssScale, dpr };
 }
 
-export async function renderCanvas(
+/** Starts drawing the page; the caller awaits the task's promise and may cancel it. */
+export function renderCanvas(
 	page: PDFPageProxy,
 	canvas: HTMLCanvasElement,
 	cssScale: number,
 	dpr: number
-): Promise<void> {
+): RenderTask | null {
 	const viewport = page.getViewport({ scale: cssScale });
 
 	canvas.width = Math.floor(viewport.width * dpr);
@@ -23,14 +24,14 @@ export async function renderCanvas(
 	canvas.style.height = `${viewport.height}px`;
 
 	const ctx = canvas.getContext('2d');
-	if (!ctx) return;
+	if (!ctx) return null;
 	ctx.setTransform(1, 0, 0, 1, 0, 0);
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-	await page.render({
+	return page.render({
 		canvasContext: ctx,
 		viewport,
 		transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
 		canvas
-	} as Parameters<typeof page.render>[0]).promise;
+	} as Parameters<typeof page.render>[0]);
 }

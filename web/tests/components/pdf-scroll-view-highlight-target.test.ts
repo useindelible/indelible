@@ -6,7 +6,8 @@ import type { HighlightWithNoteResponse } from '$lib/api';
 import type { BookSource, PDFPageProxy } from '$lib/components/reader/book/book-source';
 
 const mocks = vi.hoisted(() => ({
-	renderCanvas: vi.fn(async () => undefined),
+	renderCanvas: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+	applyThemeRemap: vi.fn(),
 	renderPdfTextLayer: vi.fn(async () => ({ hasText: true, cancel: vi.fn() }))
 }));
 
@@ -17,11 +18,13 @@ vi.mock('$lib/components/reader/book/pdf/pdf-canvas-renderer', () => ({
 vi.mock('$lib/components/reader/book/pdf/pdf-text-layer', () => ({
 	renderPdfTextLayer: (...args: unknown[]) => mocks.renderPdfTextLayer(...args)
 }));
-vi.mock('$lib/stores/reader-preferences.svelte', () => ({
-	getReaderPreferences: () => ({ theme: 'light' })
+vi.mock('$lib/components/reader/book/pdf/pdf-dark-mode', () => ({
+	applyThemeRemap: (...args: unknown[]) => mocks.applyThemeRemap(...args)
 }));
-
 import PdfScrollView from '$lib/components/reader/book/PdfScrollView.svelte';
+import { getReaderPreferences } from '$lib/stores/reader-preferences.svelte';
+
+const readerPreferences = getReaderPreferences();
 import { captureSelectionRects } from '$lib/components/reader/book/pdf/pdf-highlight-overlay';
 
 // Vitest does not load component CSS, so the stylesheet is read as text.
@@ -83,6 +86,8 @@ describe('PdfScrollView highlight targets', () => {
 		Element.prototype.scrollIntoView = vi.fn();
 		mocks.renderCanvas.mockClear();
 		mocks.renderPdfTextLayer.mockClear();
+		mocks.applyThemeRemap.mockClear();
+		readerPreferences.theme = 'light';
 	});
 
 	it('scrolls to the exact target overlay once after the page renders', async () => {
@@ -236,5 +241,62 @@ describe('PDF pages with a /Rotate', () => {
 			}))
 		);
 		page.remove();
+	});
+});
+
+describe('PdfScrollView theme changes', () => {
+	beforeEach(() => {
+		vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+		Element.prototype.scrollIntoView = vi.fn();
+		mocks.renderCanvas.mockClear();
+		mocks.renderPdfTextLayer.mockClear();
+		mocks.applyThemeRemap.mockClear();
+		readerPreferences.theme = 'light';
+	});
+
+	async function renderVisiblePage() {
+		const rendered = render(PdfScrollView, {
+			props: { source: source(), highlights: [targetHighlight('hl_kept')] }
+		});
+		await waitFor(() => expect(intersectionCallback).toBeTypeOf('function'));
+		const page = rendered.container.querySelector<HTMLElement>('[data-pdf-page="1"]')!;
+		intersectionCallback(
+			[{ isIntersecting: true, target: page } as IntersectionObserverEntry],
+			{} as IntersectionObserver
+		);
+		await waitFor(() => expect(mocks.applyThemeRemap).toHaveBeenCalledOnce());
+		return rendered;
+	}
+
+	it('redraws the visible page in the new theme, keeping its place, text and highlights', async () => {
+		const rendered = await renderVisiblePage();
+		const scroller = rendered.container.querySelector<HTMLElement>('.pdf-scroll-container')!;
+		scroller.scrollTop = 120;
+
+		readerPreferences.theme = 'dark';
+
+		await waitFor(() =>
+			expect(mocks.applyThemeRemap).toHaveBeenLastCalledWith(expect.anything(), 'dark')
+		);
+		expect(mocks.renderCanvas).toHaveBeenCalledTimes(2);
+		expect(mocks.renderPdfTextLayer).toHaveBeenCalledTimes(2);
+		expect(rendered.container.querySelector('[data-highlight-id="hl_kept"]')).not.toBeNull();
+		expect(scroller.scrollTop).toBe(120);
+	});
+
+	it('drops a redraw that a later theme change overtakes', async () => {
+		await renderVisiblePage();
+		const overtaken = { promise: new Promise<void>(() => {}), cancel: vi.fn() };
+		mocks.renderCanvas.mockReturnValueOnce(overtaken);
+
+		readerPreferences.theme = 'sepia';
+		await waitFor(() => expect(mocks.renderCanvas).toHaveBeenCalledTimes(2));
+		readerPreferences.theme = 'dark';
+
+		await waitFor(() =>
+			expect(mocks.applyThemeRemap).toHaveBeenLastCalledWith(expect.anything(), 'dark')
+		);
+		expect(overtaken.cancel).toHaveBeenCalledOnce();
+		expect(mocks.applyThemeRemap).not.toHaveBeenCalledWith(expect.anything(), 'sepia');
 	});
 });
