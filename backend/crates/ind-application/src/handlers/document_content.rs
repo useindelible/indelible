@@ -58,6 +58,7 @@ impl DocumentContentService {
             .map(|quote| PassageQuery {
                 quote,
                 context: None,
+                placed: None,
             })
             .collect();
         self.passages

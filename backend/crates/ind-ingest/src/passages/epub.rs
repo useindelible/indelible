@@ -9,7 +9,7 @@ use ind_domain::{ArchiveAssetKind, DocumentAsset, HighlightLocator};
 use ind_html::reader_text;
 use tracing::warn;
 
-use super::text::{QuoteForm, search_sections};
+use super::text::{QuoteForm, offset, search_sections};
 use super::{Source, readiness};
 use crate::epub_processing::EpubTocResponse;
 use crate::prepared_content::assets::{load_asset_bytes, load_text_asset};
@@ -100,16 +100,30 @@ pub(super) fn search(chapters: Vec<Chapter>, queries: &[PassageQuery]) -> QuoteS
         .iter()
         .map(|chapter| reader_text(&chapter.html))
         .collect();
-    search_sections(&sections, queries, QuoteForm::Plain, |found| {
-        HighlightLocator::Epub {
+    search_sections(
+        &sections,
+        queries,
+        QuoteForm::Plain,
+        |found| HighlightLocator::Epub {
             chapter: chapters
                 .get(found.section)
                 .map(|chapter| chapter.key.clone())
                 .unwrap_or_default(),
             start_offset: found.start_utf16 as i64,
             end_offset: found.end_utf16 as i64,
-        }
-    })
+        },
+        |placed| match placed {
+            HighlightLocator::Epub {
+                chapter,
+                start_offset,
+                end_offset,
+            } => Some((
+                chapters.iter().position(|stored| &stored.key == chapter)?,
+                (offset(*start_offset)?, offset(*end_offset)?),
+            )),
+            _ => None,
+        },
+    )
 }
 
 #[cfg(test)]
