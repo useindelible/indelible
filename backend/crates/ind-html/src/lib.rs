@@ -1,8 +1,10 @@
+mod markdown;
 mod prepare;
 mod reader_allowlist;
 mod reader_text;
 mod toc;
 
+pub use markdown::html_to_markdown;
 pub use prepare::{ANCHOR_ID_PREFIX, PrepareError, prepare_reader_html};
 pub use reader_text::{ReaderText, reader_text};
 use scraper::{ElementRef, Html, Node, Selector};
@@ -40,25 +42,6 @@ pub fn html_to_text(html: &str) -> String {
     }
 
     normalize_whitespace(&parts.join(" "))
-}
-
-pub fn html_to_markdown(html: &str) -> String {
-    let html = html_body_fragment(html);
-    html2md::parse_html(&html).trim().to_string()
-}
-
-fn html_body_fragment(html: &str) -> String {
-    let document = Html::parse_document(html);
-    #[expect(
-        clippy::expect_used,
-        reason = "\"body\" is a constant, always-valid CSS selector"
-    )]
-    let body_selector = Selector::parse("body").expect("body selector is valid");
-    document
-        .select(&body_selector)
-        .next()
-        .map(|body| body.inner_html())
-        .unwrap_or_else(|| html.to_string())
 }
 
 /// Renders Markdown as HTML. Raw HTML inside the Markdown passes through unchanged, so the
