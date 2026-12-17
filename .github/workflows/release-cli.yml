@@ -1,8 +1,11 @@
 name: Release CLI Binaries
 
-# Builds the `ind` command line for each platform and attaches the archives to
-# a draft release. Kept apart from Prepare Release so that a platform that
-# fails to build cannot hold up the release itself.
+# Builds the `ind` command line for each platform and runs it where the runner
+# can. A pull request that could change the binary gets the same build with no
+# release attached, so a platform that stopped building is found then and not
+# on release day. Started by hand with the tag of a draft release, it builds
+# that tag and attaches the archives. Kept apart from Prepare Release so that a
+# platform that fails to build cannot hold up the release itself.
 on:
   workflow_dispatch:
     inputs:
@@ -10,6 +13,15 @@ on:
         description: Release tag to build from and attach to, such as v0.2.0
         required: true
         type: string
+  pull_request:
+    paths:
+      - 'backend/apps/ind-cli/**'
+      - 'backend/crates/ind-mcp-types/**'
+      - 'backend/Cargo.lock'
+      - 'backend/Cargo.toml'
+      - 'backend/rust-toolchain.toml'
+      - 'scripts/package-cli.sh'
+      - '.github/workflows/release-cli.yml'
 
 env:
   GH_REPO: ${{ github.repository }}
@@ -18,21 +30,26 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-cli-${{ inputs.tag }}
-  cancel-in-progress: false
+  group: release-cli-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     name: Build ind for ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
         include:
-          - target: x86_64-unknown-linux-gnu
+          # Static musl binaries have no glibc floor, so one file per
+          # architecture runs on old and minimal distributions alike.
+          - target: x86_64-unknown-linux-musl
             runner: ubuntu-latest
-          - target: aarch64-unknown-linux-gnu
+          - target: aarch64-unknown-linux-musl
             runner: ubuntu-24.04-arm
           - target: aarch64-apple-darwin
             runner: macos-15
@@ -40,11 +57,13 @@ jobs:
             runner: macos-15
           - target: x86_64-pc-windows-msvc
             runner: windows-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      TARGET: ${{ matrix.target }}
+      BIN: backend/target/${{ matrix.target }}/release/ind${{ contains(matrix.target, 'windows') && '.exe' || '' }}
     steps:
       - name: Validate release tag
-        shell: bash
-        env:
-          TAG: ${{ inputs.tag }}
+        if: github.event_name == 'workflow_dispatch'
         run: |
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Expected a stable vX.Y.Z tag, got $TAG"
@@ -53,44 +72,48 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          # The full ref: a branch that happens to share the tag's name must not be built.
-          ref: refs/tags/${{ inputs.tag }}
+          # The full ref: a branch that happens to share the tag's name must not
+          # be built. A pull request leaves it empty and builds its merge commit.
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
           persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@e43eeffd51aefeea929f4ea14e09fd077153e788 # 1.94.1
         with:
           targets: ${{ matrix.target }}
 
+      # aws-lc-sys compiles C for the target. Windows needs no NASM: rustls turns
+      # on aws-lc-sys's prebuilt-nasm feature, which uses NASM when it is on the
+      # PATH and the crate's shipped objects when it is not.
+      - name: Install a musl C compiler
+        if: endsWith(matrix.target, '-linux-musl')
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends musl-tools
+
       - name: Build
         working-directory: backend
-        run: cargo build --release --locked --package ind-cli --target ${{ matrix.target }}
+        run: cargo build --release --locked --package ind-cli --target "$TARGET"
+
+      - name: Run the built binary
+        run: |
+          launcher=()
+          if [[ "$TARGET" == x86_64-apple-darwin ]]; then
+            # The macOS runner is arm64, where an x86_64 binary runs only under Rosetta.
+            if ! arch -x86_64 /usr/bin/true 2> /dev/null; then
+              echo "::notice::Rosetta is not installed on this runner; $TARGET was built but not run"
+              exit 0
+            fi
+            launcher=(arch -x86_64)
+          fi
+          version="$("${launcher[@]}" "$BIN" --version)"
+          echo "$version"
+          if [[ -n "$TAG" && "$version" != "ind ${TAG#v}" ]]; then
+            echo "::error::$TAG built a binary that reports $version"
+            exit 1
+          fi
 
       - name: Package and checksum
-        shell: bash
-        env:
-          TAG: ${{ inputs.tag }}
-          TARGET: ${{ matrix.target }}
-        run: |
-          name="ind-$TAG-$TARGET"
-          out="$RUNNER_TEMP/release"
-          mkdir -p "$out/$name"
-          cp LICENSE "$out/$name/"
-          cd "$out"
-          if [[ "$TARGET" == *windows* ]]; then
-            cp "$GITHUB_WORKSPACE/backend/target/$TARGET/release/ind.exe" "$name/"
-            7z a "$name.zip" "$name" > /dev/null
-            archive="$name.zip"
-          else
-            cp "$GITHUB_WORKSPACE/backend/target/$TARGET/release/ind" "$name/"
-            tar -czf "$name.tar.gz" "$name"
-            archive="$name.tar.gz"
-          fi
-          rm -r "$name"
-          if command -v sha256sum > /dev/null; then
-            sha256sum "$archive" > "$archive.sha256"
-          else
-            shasum -a 256 "$archive" > "$archive.sha256"
-          fi
+        run: bash scripts/package-cli.sh "$TARGET" "$BIN" "$RUNNER_TEMP/release"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -102,11 +125,11 @@ jobs:
     name: Attach archives to the release
     needs: build
     # Attach what built even when one platform did not; the run still reports
-    # the failed platform.
-    if: ${{ !cancelled() }}
+    # the failed platform. A pull request only builds.
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write # uploads the archives to the draft release
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
