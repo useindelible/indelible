@@ -13,7 +13,9 @@ async fn insert_search_document(
             saved_at, updated_at
         )
         VALUES (
-            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ($11::text)::regconfig, $12, $13
+            $1, $2, $3, $4, $5, $6, $7,
+            public.search_document_body_within(($11::text)::regconfig, $7, $6, $9, $10, $8),
+            $9, $10, ($11::text)::regconfig, $12, $13
         )
         "#,
         document.id.as_uuid(),
@@ -51,7 +53,9 @@ impl PgSearchRepository {
                 search_config, saved_at, updated_at
             )
             VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ($11::text)::regconfig, $12, $13
+                $1, $2, $3, $4, $5, $6, $7,
+                public.search_document_body_within(($11::text)::regconfig, $7, $6, $9, $10, $8),
+                $9, $10, ($11::text)::regconfig, $12, $13
             )
             ON CONFLICT (document_id, section_key) WHERE document_id IS NOT NULL DO UPDATE SET
                 user_id = EXCLUDED.user_id,
