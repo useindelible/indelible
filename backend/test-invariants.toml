@@ -834,7 +834,7 @@ rationale = "Replay and terminalization require an unexpired matching lease; a s
 id = "account-purge-leaves-no-residue"
 risk = "data-retention"
 owner_layer = "persistence"
-path = "crates/ind-persistence/tests/account_purge_tests.rs"
+path = "crates/ind-persistence/tests/account_purge_tests/cascade.rs"
 test = "every_user_owned_column_cascades_from_users"
 rationale = "Delete-forever must remove every row a user owns; a new user-owned table must join the cascade before it ships."
 
