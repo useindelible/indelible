@@ -105,13 +105,22 @@ pub fn resolve() -> Result<Target> {
         Some(key) => key,
         None => keyring::Entry::new(KEYCHAIN_SERVICE, &url)
             .and_then(|entry| entry.get_password())
-            .map_err(|error| {
-                anyhow!(
-                    "no API key for {url} ({error}); run `ind login {url}` or set {KEY_VARIABLE}"
-                )
-            })?,
+            .map_err(|error| missing_key(&url, &error))?,
     };
     Ok(Target { url, key })
+}
+
+/// Where a host has no keychain service at all, as on most servers, `ind login` cannot
+/// store a key either, so only the variable is worth suggesting.
+fn missing_key(url: &str, error: &keyring::Error) -> anyhow::Error {
+    match error {
+        keyring::Error::NoDefaultStore => {
+            anyhow!(
+                "no API key for {url}: this system has no keychain to keep one in; set {KEY_VARIABLE}"
+            )
+        }
+        _ => anyhow!("no API key for {url} ({error}); run `ind login {url}` or set {KEY_VARIABLE}"),
+    }
 }
 
 pub fn remember(target: &Target) -> Result<()> {
@@ -150,7 +159,7 @@ pub fn forget() -> Result<Option<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{chosen_url, normalize_url, sends_key_in_the_clear};
+    use super::{chosen_url, missing_key, normalize_url, sends_key_in_the_clear};
 
     #[test]
     fn the_environment_wins_over_the_remembered_address() {
@@ -167,6 +176,21 @@ mod tests {
             Some("https://remembered.example.com")
         );
         assert!(chosen_url(Some("not an address".into()), remembered).is_err());
+    }
+
+    #[test]
+    fn without_a_keychain_only_the_variable_is_suggested() {
+        let url = "https://read.example.com";
+        let headless = missing_key(url, &keyring::Error::NoDefaultStore).to_string();
+        assert!(headless.contains("set IND_API_KEY"), "{headless}");
+        assert!(!headless.contains("ind login"), "{headless}");
+
+        let not_stored = missing_key(url, &keyring::Error::NoEntry).to_string();
+        assert!(
+            not_stored.contains(&format!("run `ind login {url}`")),
+            "{not_stored}"
+        );
+        assert!(not_stored.contains("set IND_API_KEY"), "{not_stored}");
     }
 
     #[test]
