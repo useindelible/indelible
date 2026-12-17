@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 	createEpubSource: vi.fn(),
 	createPdfSource: vi.fn(),
 	scrollToChapter: vi.fn(),
+	chapterText: vi.fn((): string => ''),
 	streamAsset: vi.fn(),
 	updateProgress: vi.fn(async () => ({ data: {} }))
 }));
@@ -43,7 +44,10 @@ vi.mock('$lib/components/reader/book/PdfScrollView.svelte', () => ({
 	default: vi.fn(() => ({ c: vi.fn(), m: vi.fn(), p: vi.fn(), d: vi.fn() }))
 }));
 vi.mock('$lib/components/reader/book/EpubScrollView.svelte', () => ({
-	default: vi.fn(() => ({ scrollToChapter: mocks.scrollToChapter }))
+	default: vi.fn(() => ({
+		scrollToChapter: mocks.scrollToChapter,
+		chapterText: mocks.chapterText
+	}))
 }));
 
 import BookReader from '$lib/components/reader/book/BookReader.svelte';
@@ -165,6 +169,7 @@ beforeEach(() => {
 	mocks.createEpubSource.mockReset().mockResolvedValue(source());
 	mocks.createPdfSource.mockReset().mockResolvedValue(source());
 	mocks.scrollToChapter.mockReset();
+	mocks.chapterText.mockReset().mockReturnValue('');
 	mocks.streamAsset.mockReset().mockResolvedValue({ data: new Blob(['pdf']) });
 	mocks.updateProgress.mockClear();
 });
@@ -455,6 +460,35 @@ describe('BookReader annotation failures', () => {
 
 		expect((await screen.findByRole('alert')).textContent).toContain(
 			'Could not save annotation. Please try again.'
+		);
+	});
+});
+
+describe('BookReader position in the chapter on screen', () => {
+	it('bookmarks the text at the reading position and counts pages through the chapter', async () => {
+		const passage = 'The keeper counts seven gulls at dawn.';
+		mocks.chapterText.mockReturnValue('a'.repeat(200) + passage + 'b'.repeat(162));
+		mocks.createEpubSource.mockResolvedValue({
+			...source(),
+			metadata: { title: 'Long chapter', totalChapters: 1, estimatedPages: 9 },
+			toc: [
+				{ id: 'chapter-1', title: 'Chapter 1', depth: 1, index: 0, wordCount: 1000, startPage: 1 }
+			]
+		});
+		mocks.createHighlight.mockResolvedValueOnce({ data: createdBookmark(), error: undefined });
+		const savedItem = { ...item(), chapter_locator: 'chapter-1', chapter_offset: 200 };
+
+		render(BookReader, { props: { item: savedItem, assets: [], highlights: [] } });
+
+		expect(await screen.findByText('Page 3 of 9')).toBeTruthy();
+		await fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }));
+		expect(mocks.createHighlight).toHaveBeenCalledWith(
+			expect.objectContaining({
+				body: expect.objectContaining({
+					text_content: passage + 'b'.repeat(112),
+					locator: expect.objectContaining({ chapter: 'chapter-1', start_offset: 200 })
+				})
+			})
 		);
 	});
 });
