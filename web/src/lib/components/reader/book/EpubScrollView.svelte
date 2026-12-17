@@ -43,7 +43,8 @@
 	let currentChapterIndex = $state(initialChapterIndex);
 	let hasScrolledToInitial = $state(initialChapterIndex <= 0 && initialCharOffset <= 0);
 	let loadedChapterVersion = $state(0);
-	let pendingFragment = $state<string | undefined>(undefined);
+	// Where the last scrollToChapter call was headed when its chapter had not loaded yet.
+	let pendingTarget: { index: number; charOffset: number; fragment?: string } | undefined;
 	let currentActiveEntryId = $state<string>('');
 
 	$effect(() => {
@@ -114,6 +115,29 @@
 			containerEl.scrollTop = Math.max(0, target.offsetTop - 8);
 			hasScrolledToInitial = true;
 		});
+	});
+
+	// Scroll events also come from our own smooth scrolling, so only input the reader gives
+	// marks a scroll by hand; a pointer press on the container itself is its scrollbar.
+	$effect(() => {
+		const el = containerEl;
+		if (!el) return;
+		const drop = () => {
+			pendingTarget = undefined;
+		};
+		const dropOnScrollbar = (event: PointerEvent) => {
+			if (event.target === el) drop();
+		};
+		el.addEventListener('wheel', drop, { passive: true });
+		el.addEventListener('touchmove', drop, { passive: true });
+		el.addEventListener('keydown', drop);
+		el.addEventListener('pointerdown', dropOnScrollbar);
+		return () => {
+			el.removeEventListener('wheel', drop);
+			el.removeEventListener('touchmove', drop);
+			el.removeEventListener('keydown', drop);
+			el.removeEventListener('pointerdown', dropOnScrollbar);
+		};
 	});
 
 	// Re-apply highlights when highlights array changes
@@ -259,16 +283,10 @@
 				chapterBodyEls.set(index, bodyEl);
 				applyHighlightsForChapter(index, bodyEl);
 
-				if (pendingFragment) {
-					const frag = pendingFragment;
-					pendingFragment = undefined;
+				if (pendingTarget?.index === index) {
+					const { charOffset, fragment } = pendingTarget;
 					requestAnimationFrame(() => {
-						const anchor =
-							bodyEl.querySelector<HTMLElement>(`#${CSS.escape(frag)}`) ??
-							bodyEl.querySelector<HTMLElement>(`[name="${CSS.escape(frag)}"]`);
-						if (anchor) {
-							anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
-						}
+						if (pendingTarget?.index === index) scrollToChapter(index, charOffset, fragment);
 					});
 				}
 			}
@@ -369,6 +387,7 @@
 	}
 
 	export function scrollToChapter(index: number, charOffset = 0, fragment?: string) {
+		pendingTarget = undefined;
 		if (!containerEl) return;
 		const target = containerEl.querySelector<HTMLElement>(`[data-chapter-index="${index}"]`);
 		if (!target) return;
@@ -387,44 +406,41 @@
 			return;
 		}
 
-		if (fragment) {
-			const bodyEl = chapterBodyEls.get(index);
-			if (bodyEl) {
-				const anchor =
-					bodyEl.querySelector<HTMLElement>(`#${CSS.escape(fragment)}`) ??
-					bodyEl.querySelector<HTMLElement>(`[name="${CSS.escape(fragment)}"]`);
-				if (anchor) {
-					anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
-					return;
-				}
-			}
-			// Chapter not loaded yet — store fragment so loadChapter can scroll after render
-			pendingFragment = fragment;
+		const bodyEl = chapterBodyEls.get(index);
+		if (!bodyEl && (fragment || charOffset > 0)) {
+			pendingTarget = { index, charOffset, fragment };
 		}
 
-		if (charOffset > 0) {
-			const bodyEl = chapterBodyEls.get(index);
-			if (bodyEl) {
-				const walker = document.createTreeWalker(bodyEl, NodeFilter.SHOW_TEXT);
-				let charCount = 0;
-				let node = walker.nextNode();
-				while (node) {
-					const len = node.textContent?.length ?? 0;
-					if (charCount + len >= charOffset) {
-						const range = document.createRange();
-						range.setStart(node, Math.min(charOffset - charCount, len));
-						range.collapse(true);
-						const rect = range.getBoundingClientRect();
-						const scrollRect = containerEl!.getBoundingClientRect();
-						containerEl!.scrollTo({
-							top: containerEl!.scrollTop + rect.top - scrollRect.top - 100,
-							behavior: 'smooth'
-						});
-						return;
-					}
-					charCount += len;
-					node = walker.nextNode();
+		if (fragment && bodyEl) {
+			const anchor =
+				bodyEl.querySelector<HTMLElement>(`#${CSS.escape(fragment)}`) ??
+				bodyEl.querySelector<HTMLElement>(`[name="${CSS.escape(fragment)}"]`);
+			if (anchor) {
+				anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+				return;
+			}
+		}
+
+		if (charOffset > 0 && bodyEl) {
+			const walker = document.createTreeWalker(bodyEl, NodeFilter.SHOW_TEXT);
+			let charCount = 0;
+			let node = walker.nextNode();
+			while (node) {
+				const len = node.textContent?.length ?? 0;
+				if (charCount + len >= charOffset) {
+					const range = document.createRange();
+					range.setStart(node, Math.min(charOffset - charCount, len));
+					range.collapse(true);
+					const rect = range.getBoundingClientRect();
+					const scrollRect = containerEl!.getBoundingClientRect();
+					containerEl!.scrollTo({
+						top: containerEl!.scrollTop + rect.top - scrollRect.top - 100,
+						behavior: 'smooth'
+					});
+					return;
 				}
+				charCount += len;
+				node = walker.nextNode();
 			}
 		}
 

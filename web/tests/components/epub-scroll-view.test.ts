@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import EpubScrollView from '$lib/components/reader/book/EpubScrollView.svelte';
 import type { BookSource } from '$lib/components/reader/book/book-source';
@@ -13,7 +13,13 @@ class StubIntersectionObserver implements IntersectionObserver {
 	observe = vi.fn();
 	takeRecords = vi.fn(() => []);
 	unobserve = vi.fn();
+
+	constructor(callback?: IntersectionObserverCallback) {
+		if (callback) intersectionCallback = callback;
+	}
 }
+
+let intersectionCallback: IntersectionObserverCallback | undefined;
 
 function source(): BookSource {
 	return {
@@ -310,5 +316,86 @@ describe('EpubScrollView chapter text', () => {
 		expect([...chapter.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual([
 			'harbour sleeps'
 		]);
+	});
+});
+
+describe('EpubScrollView targets in chapters not yet loaded', () => {
+	beforeEach(() => {
+		intersectionCallback = undefined;
+		vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+		vi.stubGlobal('CSS', { escape: (value: string) => value });
+		vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+			callback(0);
+			return 0;
+		});
+		Element.prototype.scrollIntoView = vi.fn();
+		Range.prototype.getBoundingClientRect = () => new DOMRect(0, 300, 0, 20);
+	});
+
+	afterEach(() => {
+		Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect');
+	});
+
+	async function openBook() {
+		const rendered = render(EpubScrollView, {
+			props: { source: bookWithUnlistedChapter(), highlights: [] }
+		});
+		const scroller = rendered.container.querySelector<HTMLElement>('.epub-scroll-container')!;
+		setScrollMetrics(scroller, 4000, 800);
+		scroller.scrollTo = vi.fn() as typeof scroller.scrollTo;
+		await waitFor(() => expect(intersectionCallback).toBeTypeOf('function'));
+
+		async function load(index: number) {
+			const chapter = rendered.container.querySelector<HTMLElement>(
+				`[data-chapter-index="${index}"]`
+			)!;
+			intersectionCallback!(
+				[{ isIntersecting: true, target: chapter } as unknown as IntersectionObserverEntry],
+				{} as IntersectionObserver
+			);
+			await waitFor(() => expect(chapter.querySelector('.book-body')?.textContent).not.toBe(''));
+		}
+
+		return { scrollToChapter: rendered.component.scrollToChapter, scroller, load };
+	}
+
+	it('goes to the bookmarked place once the chapter has loaded', async () => {
+		const book = await openBook();
+
+		book.scrollToChapter(1, 23);
+		expect(book.scroller.scrollTo).not.toHaveBeenCalled();
+		await book.load(1);
+
+		expect(book.scroller.scrollTo).toHaveBeenCalledOnce();
+	});
+
+	it('forgets the bookmarked place once the reader goes elsewhere', async () => {
+		const book = await openBook();
+
+		book.scrollToChapter(1, 23);
+		book.scrollToChapter(2);
+		await book.load(1);
+
+		expect(book.scroller.scrollTo).not.toHaveBeenCalled();
+	});
+
+	it('forgets the bookmarked place once the reader scrolls by hand', async () => {
+		const book = await openBook();
+
+		book.scrollToChapter(1, 23);
+		await fireEvent.wheel(book.scroller);
+		await book.load(1);
+
+		expect(book.scroller.scrollTo).not.toHaveBeenCalled();
+	});
+
+	it('looks for a link target only in its own chapter', async () => {
+		const book = await openBook();
+
+		book.scrollToChapter(2, 0, 'quiet');
+		await book.load(1);
+
+		const anchor = book.scroller.querySelector('#quiet');
+		expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).not.toContain(anchor);
 	});
 });
