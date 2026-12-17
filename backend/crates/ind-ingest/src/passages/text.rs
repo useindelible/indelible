@@ -34,12 +34,14 @@ pub(super) fn locate(text: &ReadableText, query: &PassageQuery, form: QuoteForm)
 
 /// Searches documents whose reader positions are text offsets: an article's body as one
 /// section, or a book's chapters. `locator` turns an occurrence into the reader's
-/// position for it.
+/// position for it, and `position` reads a stored position back as a section and a UTF-16
+/// range in it.
 pub(super) fn search_sections(
     sections: &[ReaderText],
     queries: &[PassageQuery],
     form: QuoteForm,
     locator: impl Fn(&Found) -> HighlightLocator,
+    position: impl Fn(&HighlightLocator) -> Option<(usize, (usize, usize))>,
 ) -> QuoteSearch {
     let text = ReadableText::new(sections);
     if text.is_empty() {
@@ -47,20 +49,53 @@ pub(super) fn search_sections(
     }
     let lookups = queries
         .iter()
-        .map(|query| match locate(&text, query, form) {
-            Located::Once(found) => match sections.get(found.section) {
-                Some(section) => QuoteLookup::Placed(placement(
-                    &section.text,
-                    &found,
-                    locator(&found),
-                    Some(reach(&section.text, &found)),
-                )),
-                None => QuoteLookup::Missing,
-            },
-            other => lookup(other),
+        .map(|query| {
+            let still = query.placed.as_ref().and_then(|placed| {
+                let (section, range) = position(placed)?;
+                let quote = ReaderText {
+                    text: query.quote.clone(),
+                    breaks: Vec::new(),
+                };
+                let found = text.holds_at(section, range, &quote)?;
+                Some((placed.clone(), found))
+            });
+            match still {
+                Some((placed, found)) => placed_at(sections, &found, placed),
+                None => search_section_text(sections, &text, query, form, &locator),
+            }
         })
         .collect();
     QuoteSearch::Searched(lookups)
+}
+
+fn search_section_text(
+    sections: &[ReaderText],
+    text: &ReadableText,
+    query: &PassageQuery,
+    form: QuoteForm,
+    locator: &impl Fn(&Found) -> HighlightLocator,
+) -> QuoteLookup {
+    match locate(text, query, form) {
+        Located::Once(found) => placed_at(sections, &found, locator(&found)),
+        other => lookup(other),
+    }
+}
+
+fn placed_at(sections: &[ReaderText], found: &Found, locator: HighlightLocator) -> QuoteLookup {
+    match sections.get(found.section) {
+        Some(section) => QuoteLookup::Placed(placement(
+            &section.text,
+            found,
+            locator,
+            Some(reach(&section.text, found)),
+        )),
+        None => QuoteLookup::Missing,
+    }
+}
+
+/// A stored offset as an index, when it can be one.
+pub(super) fn offset(value: i64) -> Option<usize> {
+    usize::try_from(value).ok()
 }
 
 /// The outcome of a search that did not find the quote exactly once.

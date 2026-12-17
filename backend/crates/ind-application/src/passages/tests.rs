@@ -202,3 +202,43 @@ fn offsets_agree_with_the_reader() {
         }
     }
 }
+
+#[test]
+fn a_stored_range_holds_a_quote_only_where_its_words_fill_it() {
+    let chapters = [
+        plain("Intro."),
+        plain("Each value \u{2014} it has one owner. Each value moves."),
+    ];
+    let text = ReadableText::new(&chapters);
+    let utf16 = |at: &str| {
+        let byte = chapters[1].text.find(at).unwrap();
+        chapters[1].text[..byte].encode_utf16().count()
+    };
+    let range = |from: &str, to: &str| (utf16(from), utf16(to) + to.len());
+    let passage = "it has one owner.";
+    for (section, bounds, quote, held) in [
+        (1, range("it has", "owner."), passage, Some(passage)),
+        (
+            1,
+            range("it has", "owner."),
+            "it has  one\nowner .",
+            Some(passage),
+        ),
+        (
+            1,
+            (utf16("it has") - 1, utf16("one") - 1),
+            "it has",
+            Some("it has"),
+        ),
+        (1, range("it has", "owner"), passage, None),
+        (1, range("t has", "owner."), passage, None),
+        (1, range("Each", "moves."), "Each value moves.", None),
+        (0, range("it has", "owner."), passage, None),
+        (2, (0, 3), "Each", None),
+    ] {
+        let at = text
+            .holds_at(section, bounds, &plain(quote))
+            .map(|found| &chapters[found.section].text[found.start..found.end]);
+        assert_eq!(at, held, "{quote:?} at {section}:{bounds:?}");
+    }
+}

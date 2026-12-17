@@ -8,10 +8,14 @@ use ind_domain::HighlightLocator;
 pub use search::{Found, Located, QuoteContext, ReadableText, comparable};
 
 /// A quote to place in a document, with the text around it when the caller knows it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PassageQuery {
     pub quote: String,
     pub context: Option<QuoteContext>,
+    /// Where a highlight of the quote is stored. A text position that still holds the quote
+    /// is answered as it is, without searching: the quote may occur elsewhere too, and the
+    /// highlight already says which occurrence it marks.
+    pub placed: Option<HighlightLocator>,
 }
 
 /// The outcome of placing quotes in one document, one lookup per query in order, or why
