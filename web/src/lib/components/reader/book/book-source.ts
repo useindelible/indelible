@@ -1,6 +1,7 @@
 import * as apiSdk from '$lib/api';
 import type { EpubTocResponse } from '$lib/api';
 import type { PDFPageProxy, TextItem } from 'pdfjs-dist/types/src/display/api';
+import { spineKey } from './book-chapters';
 
 export type { PDFPageProxy, TextItem };
 
@@ -20,15 +21,14 @@ export interface TocEntry {
 	spineHref?: string;
 }
 
-export function epubChapterSequence(toc: TocEntry[]): TocEntry[] {
-	const representatives = new Map<number, TocEntry>();
-	for (const entry of toc) {
-		const current = representatives.get(entry.index);
-		if (!current || entry.depth > current.depth) {
-			representatives.set(entry.index, entry);
-		}
-	}
-	return [...representatives.values()].sort((a, b) => a.index - b.index);
+/** A chapter the server stores for an EPUB, whether or not its contents point at it. */
+export interface StoredChapter {
+	/** Spine index. */
+	index: number;
+	/** Basename of the chapter's file. */
+	href: string;
+	/** Empty when the contents leave the chapter out. */
+	title: string;
 }
 
 export interface BookMetadata {
@@ -40,6 +40,8 @@ export interface BookMetadata {
 	totalChapters: number;
 	totalWords?: number;
 	estimatedPages?: number;
+	/** Every stored chapter of an EPUB; absent for books processed before the list existed. */
+	chapters?: StoredChapter[];
 }
 
 export type BookPageContent =
@@ -59,7 +61,7 @@ export interface BookSource {
 }
 
 export function estimatePageNumber(
-	entry: TocEntry,
+	entry: Pick<TocEntry, 'startPage' | 'wordCount'>,
 	charOffset: number,
 	chapterTotalChars: number
 ): number {
@@ -91,7 +93,12 @@ export async function createEpubSource(itemId: string): Promise<BookSource> {
 		language: meta.language ?? undefined,
 		totalChapters: meta.total_chapters,
 		totalWords: meta.total_words,
-		estimatedPages: meta.estimated_pages
+		estimatedPages: meta.estimated_pages,
+		chapters: meta.chapters?.map((chapter) => ({
+			index: chapter.spine_index,
+			href: chapter.href,
+			title: chapter.title
+		}))
 	};
 
 	const toc: TocEntry[] = tocResponse.toc.map((entry) => ({
@@ -124,8 +131,8 @@ export async function createEpubSource(itemId: string): Promise<BookSource> {
 			const content: BookPageContent = {
 				type: 'html',
 				html: (chapterHtml as unknown as string) ?? '',
-				id: tocEntry?.id ?? `ch-${index}`,
-				title: tocEntry?.title ?? `Chapter ${index + 1}`,
+				id: tocEntry?.id ?? spineKey(index),
+				title: tocEntry?.title ?? '',
 				wordCount: tocEntry?.wordCount ?? 0
 			};
 

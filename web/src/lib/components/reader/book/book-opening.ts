@@ -6,6 +6,7 @@ import type {
 } from '$lib/api';
 import { createEpubSource, createPdfSource, type BookSource } from './book-source';
 import { findPdfSourceAsset } from './book-reader-model';
+import { bookChapters, findChapter } from './book-chapters';
 
 export interface OpenedBook {
 	source: BookSource;
@@ -31,19 +32,14 @@ export async function openBook(
 
 async function openEpub(item: DocumentListEntry, target: TargetLocator | undefined) {
 	const source = await createEpubSource(item.id);
-	const targetEntry =
-		target?.type === 'epub' && target.chapter
-			? source.toc.find((entry) => entry.id === target.chapter)
-			: undefined;
+	const chapters = bookChapters(source.toc, source.metadata.chapters);
 
-	if (targetEntry) {
-		const charOffset = target?.type === 'epub' ? (target.start_offset ?? 0) : 0;
-		return { source, index: targetEntry.index, charOffset };
+	if (target?.type === 'epub') {
+		const chapter = findChapter(chapters, source.toc, target.chapter);
+		if (chapter) return { source, index: chapter.index, charOffset: target.start_offset ?? 0 };
 	}
-	if (item.chapter_locator) {
-		const entry = source.toc.find((e) => e.id === item.chapter_locator);
-		if (entry) return { source, index: entry.index, charOffset: item.chapter_offset ?? 0 };
-	}
+	const saved = findChapter(chapters, source.toc, item.chapter_locator);
+	if (saved) return { source, index: saved.index, charOffset: item.chapter_offset ?? 0 };
 	return { source, index: 0, charOffset: 0 };
 }
 

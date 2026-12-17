@@ -2,16 +2,19 @@
 	import type { HighlightWithNoteResponse } from '$lib/api/generated/types.gen';
 	import type { TocEntry } from './book-source';
 	import { estimatePageNumber } from './book-source';
+	import { findChapter, type BookChapter } from './book-chapters';
 	import { date, t } from '$lib/i18n';
 	import { relativeTime } from '$lib/utils/relative-time';
 
 	interface Props {
 		highlights: HighlightWithNoteResponse[];
+		/** The chapters of an EPUB in reading order; empty for a PDF. */
+		chapters: BookChapter[];
 		toc: TocEntry[];
 		onNavigate: (chapterId: string, offset: number) => void;
 	}
 
-	let { highlights, toc, onNavigate }: Props = $props();
+	let { highlights, chapters, toc, onNavigate }: Props = $props();
 
 	const bookmarks = $derived(
 		highlights
@@ -19,45 +22,37 @@
 			.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
 	);
 
-	const navigableEntries = $derived(
-		(() => {
-			const deep = toc.filter((e) => e.depth >= 2);
-			return deep.length > 0 ? deep : toc;
-		})()
-	);
+	function bookmarkChapter(bookmark: HighlightWithNoteResponse): BookChapter | undefined {
+		const loc = bookmark.locator;
+		return loc?.type === 'epub' ? findChapter(chapters, toc, loc.chapter) : undefined;
+	}
 
 	function getBookmarkChapterLabel(bookmark: HighlightWithNoteResponse): string {
 		const loc = bookmark.locator;
-		if (!loc) return '';
-		if (loc.type === 'pdf') {
+		if (loc?.type === 'pdf') {
 			return $t('reader_page_label', { values: { number: loc.page } });
 		}
-		if (loc.type !== 'epub') return '';
-		const entry = toc.find((e) => e.id === loc.chapter);
-		if (!entry) return '';
-		return $t('reader_bookmark_chapter', {
-			values: { number: navigableEntries.indexOf(entry) + 1, title: entry.title }
-		});
+		const chapter = bookmarkChapter(bookmark);
+		if (!chapter) return '';
+		const number = chapters.findIndex((c) => c.index === chapter.index) + 1;
+		return chapter.title
+			? $t('reader_bookmark_chapter', { values: { number, title: chapter.title } })
+			: $t('reader_chapter_fallback', { values: { number } });
 	}
 
 	function getBookmarkPageLabel(bookmark: HighlightWithNoteResponse): string {
 		const loc = bookmark.locator;
-		if (!loc) return '';
-		if (loc.type === 'epub') {
-			const entry = toc.find((e) => e.id === loc.chapter);
-			if (entry) {
-				const page = estimatePageNumber(
-					entry,
-					loc.start_offset ?? 0,
-					entry.wordCount ? entry.wordCount * 5 : 1
-				);
-				return $t('reader_page_label', { values: { number: page } });
-			}
-		}
-		if (loc.type === 'pdf') {
+		if (loc?.type === 'pdf') {
 			return $t('reader_page_label', { values: { number: loc.page } });
 		}
-		return '';
+		const chapter = bookmarkChapter(bookmark);
+		if (loc?.type !== 'epub' || !chapter) return '';
+		const page = estimatePageNumber(
+			chapter,
+			loc.start_offset ?? 0,
+			chapter.wordCount ? chapter.wordCount * 5 : 1
+		);
+		return $t('reader_page_label', { values: { number: page } });
 	}
 
 	function getRelativeTime(dateStr: string): string {

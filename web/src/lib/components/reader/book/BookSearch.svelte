@@ -2,11 +2,13 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import type { BookSource, TocEntry } from './book-source';
 	import { estimatePageNumber } from './book-source';
+	import type { BookChapter } from './book-chapters';
 	import { t } from '$lib/i18n';
 
 	interface SearchResult {
 		chapterIndex: number;
-		chapterTitle: string;
+		/** Set for an EPUB. */
+		chapter: BookChapter | undefined;
 		tocEntry: TocEntry | undefined;
 		charOffset: number;
 		context: string;
@@ -16,10 +18,12 @@
 
 	interface Props {
 		source: BookSource;
+		/** The chapters of an EPUB in reading order; empty for a PDF, which is searched by page. */
+		chapters: BookChapter[];
 		onNavigate: (chapterIndex: number) => void;
 	}
 
-	let { source, onNavigate }: Props = $props();
+	let { source, chapters, onNavigate }: Props = $props();
 
 	let query = $state('');
 	let results = $state<SearchResult[]>([]);
@@ -29,10 +33,14 @@
 	let searchTimeout: ReturnType<typeof setTimeout> | undefined;
 
 	async function loadAllChapters() {
-		if (chapterTexts.size >= source.metadata.totalChapters) return;
+		const indices =
+			chapters.length > 0
+				? chapters.map((chapter) => chapter.index)
+				: Array.from({ length: source.metadata.totalChapters }, (_, i) => i);
+		if (chapterTexts.size >= indices.length) return;
 
 		const texts = new SvelteMap<number, string>();
-		for (let i = 0; i < source.metadata.totalChapters; i++) {
+		for (const i of indices) {
 			try {
 				const page = await source.loadPage(i);
 				if (page.type === 'html') {
@@ -84,14 +92,10 @@
 					text.slice(contextStart, contextEnd) +
 					(contextEnd < text.length ? '...' : '');
 
-				const tocEntry = source.toc.find((e) => e.index === chapterIdx);
-
 				found.push({
 					chapterIndex: chapterIdx,
-					chapterTitle:
-						tocEntry?.title ??
-						$t('reader_chapter_fallback', { values: { number: chapterIdx + 1 } }),
-					tocEntry,
+					chapter: chapters.find((chapter) => chapter.index === chapterIdx),
+					tocEntry: source.toc.find((e) => e.index === chapterIdx),
 					charOffset: matchIdx,
 					context,
 					matchStart: matchIdx - contextStart + (contextStart > 0 ? 3 : 0),
@@ -114,6 +118,13 @@
 	}
 
 	function getPageLabel(result: SearchResult): string {
+		const chapter = result.chapter;
+		if (chapter) {
+			const number = chapters.findIndex((c) => c.index === chapter.index) + 1;
+			const chapterChars = chapterTexts.get(result.chapterIndex)?.length ?? 1;
+			const page = estimatePageNumber(chapter, result.charOffset, chapterChars);
+			return $t('reader_chapter_page', { values: { chapter: number, page } });
+		}
 		if (!result.tocEntry) return '';
 		const deep = source.toc.filter((e) => e.depth >= 2);
 		const navigable = deep.length > 0 ? deep : source.toc;

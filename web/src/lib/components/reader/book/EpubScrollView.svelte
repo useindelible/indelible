@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { SvelteSet, SvelteMap } from 'svelte/reactivity';
-	import type { BookSource, BookPageContent, TocEntry } from './book-source';
+	import type { BookSource, BookPageContent } from './book-source';
+	import { bookChapters, type BookChapter } from './book-chapters';
+	import { t } from '$lib/i18n';
 	import type { HighlightWithNoteResponse } from '$lib/api/generated/types.gen';
 	import { getReaderPreferences } from '$lib/stores/reader-preferences.svelte';
 	import { sanitizeReaderHtml } from '$lib/utils/sanitize-html';
@@ -34,18 +36,7 @@
 	const prefs = getReaderPreferences();
 	const sepiaTheme = $derived(prefs.theme === 'sepia' ? 'sepia' : undefined);
 
-	// Deduplicate spine indices to get the list of chapters to render
-	const chapterEntries: TocEntry[] = (() => {
-		const seen = new SvelteSet<number>();
-		const entries: TocEntry[] = [];
-		for (const entry of source.toc) {
-			if (!seen.has(entry.index)) {
-				seen.add(entry.index);
-				entries.push(entry);
-			}
-		}
-		return entries.sort((a, b) => a.index - b.index);
-	})();
+	const chapterEntries = $derived(bookChapters(source.toc, source.metadata.chapters));
 
 	let containerEl = $state<HTMLDivElement | undefined>(undefined);
 	let currentChapterIndex = $state(initialChapterIndex);
@@ -162,8 +153,8 @@
 
 		if (active !== currentChapterIndex) {
 			currentChapterIndex = active;
-			const entry = chapterEntries.find((e) => e.index === active);
-			onChapterChange?.(active, entry?.chapterId ?? entry?.id ?? '');
+			const chapter = chapterEntries.find((e) => e.index === active);
+			onChapterChange?.(active, chapter?.key ?? '');
 		}
 
 		// Determine which specific TOC entry is active by checking fragment anchors
@@ -255,10 +246,14 @@
 			const bodyEl = wrapperEl.querySelector('.book-body') as HTMLDivElement;
 			const placeholder = wrapperEl.querySelector('.chapter-placeholder') as HTMLElement;
 
-			if (titleEl) titleEl.textContent = content.title;
+			const position = chapterEntries.findIndex((chapter) => chapter.index === index);
+			if (titleEl) {
+				titleEl.textContent =
+					content.title || $t('reader_chapter_fallback', { values: { number: position + 1 } });
+			}
 			if (labelEl) {
 				labelEl.textContent = content.title.match(/^\d/)
-					? `Chapter ${content.title.split(/\s/)[0]}`
+					? $t('reader_chapter_fallback', { values: { number: content.title.split(/\s/)[0] } })
 					: '';
 			}
 			if (bodyEl) {
@@ -294,12 +289,12 @@
 	}
 
 	function applyHighlightsForChapter(index: number, bodyEl: HTMLDivElement) {
-		const entry = chapterEntries.find((e) => e.index === index);
-		if (!entry) return;
+		const chapter = chapterEntries.find((e) => e.index === index);
+		if (!chapter) return;
 
 		const ranges: HighlightRange[] = highlights.flatMap((h) => {
 			const loc = h.locator;
-			if (h.color === 'bookmark' || loc?.type !== 'epub' || loc.chapter !== entry.id) {
+			if (h.color === 'bookmark' || loc?.type !== 'epub' || loc.chapter !== chapter.key) {
 				return [];
 			}
 			return [
@@ -320,7 +315,7 @@
 		updateCurrentChapter();
 	}
 
-	function estimateChapterHeight(entry: TocEntry): number {
+	function estimateChapterHeight(entry: BookChapter): number {
 		const words = entry.wordCount ?? 200;
 		const linesPerWord = 1 / 8;
 		const lineHeight = (prefs.fontSize ?? 18) * (prefs.lineHeight ?? 1.75);
@@ -391,17 +386,14 @@
 		if (!target) return;
 
 		if (!hasScrollableOverflow(containerEl)) {
+			const firstEntry = source.toc.find((entry) => entry.index === index);
 			const targetEntry = fragment
 				? source.toc.find((entry) => entry.index === index && entry.fragment === fragment)
-				: chapterEntries.find((entry) => entry.index === index);
-			const chapterEntry = chapterEntries.find((entry) => entry.index === index);
+				: firstEntry;
 
 			currentChapterIndex = index;
-			currentActiveEntryId = targetEntry?.id ?? chapterEntry?.id ?? '';
-			onChapterChange?.(
-				index,
-				targetEntry?.chapterId ?? chapterEntry?.chapterId ?? chapterEntry?.id ?? ''
-			);
+			currentActiveEntryId = targetEntry?.id ?? firstEntry?.id ?? '';
+			onChapterChange?.(index, chapterEntries.find((c) => c.index === index)?.key ?? '');
 			onActiveEntryChange?.(currentActiveEntryId);
 			onProgress?.(scrollProgressPercent(containerEl), index, charOffset);
 			return;
@@ -467,7 +459,7 @@
 		{#each chapterEntries as entry (entry.index)}
 			<EpubChapterSection
 				index={entry.index}
-				chapterId={entry.id}
+				chapterId={entry.key}
 				placeholderHeight={estimateChapterHeight(entry)}
 			/>
 		{/each}

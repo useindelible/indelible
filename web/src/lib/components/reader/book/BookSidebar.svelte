@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { BookSource } from './book-source';
+	import type { BookChapter } from './book-chapters';
 	import type { HighlightWithNoteResponse } from '$lib/api/generated/types.gen';
 	import BookToc from './BookToc.svelte';
 	import BookBookmarks from './BookBookmarks.svelte';
@@ -10,6 +11,8 @@
 
 	interface Props {
 		source: BookSource;
+		/** The chapters of an EPUB in reading order; empty for a PDF. */
+		chapters: BookChapter[];
 		currentIndex: number;
 		activeEntryId: string | null;
 		progress: number;
@@ -24,6 +27,7 @@
 
 	let {
 		source,
+		chapters,
 		currentIndex,
 		activeEntryId,
 		progress,
@@ -121,9 +125,9 @@
 		{#if activeTab === 'contents'}
 			<BookToc toc={source.toc} {currentIndex} {activeEntryId} {onNavigate} />
 		{:else if activeTab === 'bookmarks'}
-			<BookBookmarks {highlights} toc={source.toc} onNavigate={onBookmarkNavigate} />
+			<BookBookmarks {highlights} {chapters} toc={source.toc} onNavigate={onBookmarkNavigate} />
 		{:else if activeTab === 'search' && textAvailable}
-			<BookSearch {source} {onNavigate} />
+			<BookSearch {source} {chapters} {onNavigate} />
 		{/if}
 	</div>
 </div>

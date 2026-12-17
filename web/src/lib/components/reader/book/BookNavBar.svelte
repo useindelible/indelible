@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { t } from '$lib/i18n';
-	import { epubChapterSequence, type TocEntry } from './book-source';
+	import { chapterLabel, type BookChapter } from './book-chapters';
 
 	interface Props {
-		toc: TocEntry[];
+		/** The book's chapters in reading order; unused for a PDF. */
+		chapters: BookChapter[];
 		currentIndex: number;
 		totalChapters: number;
 		onPrev: () => void;
@@ -11,26 +12,12 @@
 		isPdf?: boolean;
 	}
 
-	let { toc, currentIndex, totalChapters, onPrev, onNext, isPdf = false }: Props = $props();
+	let { chapters, currentIndex, totalChapters, onPrev, onNext, isPdf = false }: Props = $props();
 
-	const chapterEntries = $derived(epubChapterSequence(toc));
-	const currentChapterIndex = $derived(chapterEntries.findIndex((e) => e.index === currentIndex));
-	const currentChapterNum = $derived(
-		currentChapterIndex >= 0 ? currentChapterIndex + 1 : currentIndex + 1
-	);
-
-	const prevEntry = $derived(
-		(() => {
-			const idx = chapterEntries.findIndex((e) => e.index === currentIndex);
-			return idx > 0 ? chapterEntries[idx - 1] : null;
-		})()
-	);
-
+	const position = $derived(chapters.findIndex((e) => e.index === currentIndex));
+	const prevEntry = $derived(position > 0 ? chapters[position - 1] : null);
 	const nextEntry = $derived(
-		(() => {
-			const idx = chapterEntries.findIndex((e) => e.index === currentIndex);
-			return idx >= 0 && idx < chapterEntries.length - 1 ? chapterEntries[idx + 1] : null;
-		})()
+		position >= 0 && position < chapters.length - 1 ? chapters[position + 1] : null
 	);
 
 	const hasPrev = $derived(isPdf ? currentIndex > 0 : prevEntry != null);
@@ -38,16 +25,12 @@
 
 	function prevLabel(): string {
 		if (isPdf) return $t('reader_page_label', { values: { number: currentIndex } });
-		if (!prevEntry) return '';
-		const num = chapterEntries.indexOf(prevEntry) + 1;
-		return $t('reader_chapter_label', { values: { number: num, title: prevEntry.title } });
+		return prevEntry ? chapterLabel(prevEntry, position, $t) : '';
 	}
 
 	function nextLabel(): string {
 		if (isPdf) return $t('reader_page_label', { values: { number: currentIndex + 2 } });
-		if (!nextEntry) return '';
-		const num = chapterEntries.indexOf(nextEntry) + 1;
-		return $t('reader_chapter_label', { values: { number: num, title: nextEntry.title } });
+		return nextEntry ? chapterLabel(nextEntry, position + 2, $t) : '';
 	}
 
 	function centerLabel(): string {
@@ -57,7 +40,7 @@
 			});
 		}
 		return $t('reader_chapter_position', {
-			values: { current: currentChapterNum, total: chapterEntries.length }
+			values: { current: position >= 0 ? position + 1 : currentIndex + 1, total: chapters.length }
 		});
 	}
 </script>
