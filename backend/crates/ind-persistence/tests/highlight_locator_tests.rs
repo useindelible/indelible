@@ -67,10 +67,21 @@ async fn a_position_is_written_only_over_the_one_that_was_read() {
 
     let passages = repo.list_passages_on_document(document.id).await.unwrap();
     assert_eq!(passages.len(), 2, "a bookmark marks no passage");
+    let unplaced = repo
+        .documents_with_unplaced_highlights(None, 10)
+        .await
+        .unwrap();
+    assert_eq!(unplaced, vec![document.id]);
 
     let placed = place(None, at(0)).await.expect("placed");
     assert_eq!(placed.locator, Some(at(0)));
     assert_eq!(events().await, 1);
+    assert!(
+        repo.documents_with_unplaced_highlights(None, 10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 
     assert!(place(None, at(8)).await.is_none(), "a stale read loses");
     let kept = repo

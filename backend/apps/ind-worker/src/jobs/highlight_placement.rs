@@ -1,9 +1,21 @@
-//! `highlight.place_document`.
+//! `highlight.place_document`, and the one pass that places highlights stored without a
+//! position before positions were filled in.
+
+use std::sync::Arc;
 
 use ind_application::AppError;
+use ind_application::handlers::highlight_placement::{
+    HighlightPlacement, HighlightPlacementBackfill, PlacementBackfillStats,
+};
+use ind_application::repos::highlight::HighlightRepository;
+use ind_application::repos::maintenance::MaintenanceTaskRepository;
 use ind_domain::{GenericJobEnvelope, PlaceDocumentHighlightsJob, job_types};
 
 use crate::context::WorkerContext;
+
+const BACKFILL_BATCH_SIZE: i64 = 25;
+/// Long enough for a batch whose every document takes the reader's whole time limit.
+const BACKFILL_LEASE: chrono::Duration = chrono::Duration::minutes(15);
 
 pub async fn dispatch_generic_job(
     ctx: &WorkerContext,
@@ -31,4 +43,17 @@ pub async fn dispatch_generic_job(
         "placed a document's highlights"
     );
     Ok(Some(()))
+}
+
+/// Runs the placement pass over highlights stored without a position. `None` when another
+/// worker holds it or it already ran.
+pub async fn run_highlight_placement_backfill(
+    placement: Arc<HighlightPlacement>,
+    highlights: Arc<dyn HighlightRepository>,
+    tasks: Arc<dyn MaintenanceTaskRepository>,
+    worker_id: &str,
+) -> Result<Option<PlacementBackfillStats>, AppError> {
+    HighlightPlacementBackfill::new(highlights, tasks, placement, worker_id, BACKFILL_LEASE)
+        .run(BACKFILL_BATCH_SIZE)
+        .await
 }

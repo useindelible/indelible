@@ -151,4 +151,11 @@ pub trait HighlightRepository: Send + Sync {
         locator: &HighlightLocator,
         effects: MutationSideEffects,
     ) -> Result<Option<Highlight>, AppError>;
+
+    /// Documents, in id order after `after`, holding a passage highlight with no position.
+    async fn documents_with_unplaced_highlights(
+        &self,
+        after: Option<DocumentId>,
+        limit: i64,
+    ) -> Result<Vec<DocumentId>, AppError>;
 }
