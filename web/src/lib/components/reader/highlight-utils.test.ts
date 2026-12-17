@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildTextIndex, resolveTextAnchor } from '../../../../../shared/highlight-source';
+import {
+	buildTextIndex,
+	readText,
+	resolveTextAnchor
+} from '../../../../../shared/highlight-source';
 import readerTextCases from '../../../../../shared/fixtures/reader-text.json';
 import { sanitizeReaderHtml } from '$lib/utils/sanitize-html';
 import { applyHighlights, getSelectionOffsets, resolveHighlightRanges } from './highlight-utils';
@@ -90,37 +94,74 @@ describe('getSelectionOffsets', () => {
 });
 
 // The server places quoted highlights by these cases too, so a highlight it stores is
-// drawn where the server meant it.
+// drawn where the server meant it. `stored` is the text a selection reads, with a line
+// break or tab where blocks part words; a highlight stored before breaks were read has
+// the words run together instead, and both are drawn.
 describe('reader text shared with the server', () => {
 	for (const readerCase of readerTextCases) {
 		it(readerCase.name, () => {
 			const body = container(sanitizeReaderHtml(readerCase.html));
-			const text = buildTextIndex(body, () => true).text;
-			expect(text).toBe(readerCase.text);
+			const index = buildTextIndex(body, () => true);
+			expect(index.text).toBe(readerCase.text);
 
-			for (const [index, { start, end }] of readerCase.passages.entries()) {
-				const stored = text.slice(start, end);
-				expect(resolveTextAnchor(text, { text: stored, hint: { start, end } })).toEqual({
-					kind: 'placed',
-					start,
-					end,
-					via: 'hint'
-				});
-				const id = `h${index}`;
+			for (const [n, { start, end, stored }] of readerCase.passages.entries()) {
+				const shown = index.text.slice(start, end);
+				expect(readText(index, start, end).replace(/\t/g, '\n')).toBe(stored.replace(/\t/g, '\n'));
+				for (const text of [stored, shown]) {
+					const placed = { kind: 'placed', start, end };
+					const at = { text, hint: { start, end } };
+					expect(resolveTextAnchor(index.text, at, index.breaks)).toEqual({
+						...placed,
+						via: 'hint'
+					});
+					expect(resolveTextAnchor(index.text, { text }, index.breaks)).toEqual({
+						...placed,
+						via: 'search'
+					});
+				}
+				const id = `h${n}`;
 				const { ranges } = resolveHighlightRanges(body, [
-					{
-						id,
-						color: 'yellow',
-						text_content: stored,
-						locator: { start_offset: start, end_offset: end }
-					}
+					{ id, color: 'yellow', text_content: stored, locator: null }
 				]);
 				applyHighlights(body, ranges);
 				const marked = Array.from(body.querySelectorAll(`mark[data-highlight-id="${id}"]`))
 					.map((mark) => mark.textContent)
 					.join('');
-				expect(marked).toBe(stored);
+				expect(marked).toBe(shown);
 			}
 		});
 	}
+});
+
+describe('block edges', () => {
+	it('part words in comparison but not in the text', () => {
+		const el = container('<p>It is now</p><p>here we are, nowhere else.</p>');
+		const index = buildTextIndex(el, () => true);
+		expect(index.text).toBe('It is nowhere we are, nowhere else.');
+		const find = (text: string) => resolveTextAnchor(index.text, { text }, index.breaks);
+		expect(find('now here we')).toMatchObject({ kind: 'placed', start: 6, end: 16 });
+		expect(find('nowhere else')).toMatchObject({ kind: 'placed', start: 22, end: 34 });
+		expect(find('now here else')).toEqual({ kind: 'missing' });
+	});
+
+	it('give selection context a line break', () => {
+		const el = container('<ul><li>Nets are checked.</li><li>Hulls are scraped.</li></ul>');
+		const [first, second] = Array.from(el.querySelectorAll('li'), (li) => li.firstChild as Text);
+		const select = (node: Text, start: number, end: number) => {
+			const range = document.createRange();
+			range.setStart(node, start);
+			range.setEnd(node, end);
+			window.getSelection()!.removeAllRanges();
+			window.getSelection()!.addRange(range);
+			return getSelectionOffsets(el);
+		};
+		expect(select(second!, 10, 17)).toMatchObject({
+			text: 'scraped',
+			prefix: 'Nets are checked.\nHulls are'
+		});
+		expect(select(first!, 0, 4)).toMatchObject({
+			text: 'Nets',
+			suffix: 'are checked.\nHulls are scraped.'
+		});
+	});
 });

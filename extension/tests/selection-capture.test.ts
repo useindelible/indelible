@@ -70,4 +70,16 @@ describe('captureSelection', () => {
     expect(result.payload.sourceLocator.offset).toBe(5)
     expect(result.payload.sourceLocator.location).toBe('1/0/0:5,1/0/0:8')
   })
+
+  it('reads a line break into context where blocks meet', () => {
+    document.body.innerHTML = '<ul><li>Nets are checked.</li><li>Hulls are scraped.</li></ul>'
+    const textNode = document.querySelectorAll('li')[1]!.firstChild as Text
+    select(textNode, 10, 17)
+
+    const result = captureSelection(document)
+
+    expect(result.action).toBe('selection:result')
+    if (result.action !== 'selection:result') return
+    expect(result.payload.sourceLocator.prefix).toBe('Nets are checked.\nHulls are')
+  })
 })
