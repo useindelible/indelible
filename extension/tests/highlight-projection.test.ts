@@ -160,4 +160,16 @@ describe('highlight projection', () => {
     ])
     expect(document.body.textContent).toBe('one two three four five')
   })
+
+  it('marks only the highlighted part of each text node it spans', () => {
+    document.body.innerHTML = '<p>Nets are <b>checked</b> by hand.</p>'
+
+    expect(projectHighlights([{ id: 'h', text_content: 'are checked by' }], document)).toEqual({
+      placed: 1,
+      unplaced: 0,
+    })
+    expect(
+      Array.from(document.querySelectorAll('mark'), (mark) => mark.textContent).join('|'),
+    ).toBe('are |checked| by')
+  })
 })

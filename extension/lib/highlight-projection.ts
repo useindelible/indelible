@@ -191,10 +191,12 @@ function wrapTextRange(
   if (!root) return 0
 
   const textNodes = collectTextNodesInRange(root, range, doc)
+  // Wrapping moves text nodes, which moves the live range's boundaries with them.
+  const { startContainer, startOffset, endContainer, endOffset } = range
   let wrapped = 0
   for (const textNode of textNodes.reverse()) {
-    const start = textNode === range.startContainer ? range.startOffset : 0
-    const end = textNode === range.endContainer ? range.endOffset : textNode.length
+    const start = textNode === startContainer ? startOffset : 0
+    const end = textNode === endContainer ? endOffset : textNode.length
     if (start >= end) continue
 
     wrapTextNodeSlice(textNode, start, end, highlight, index, doc)
