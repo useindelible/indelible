@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { BookPageContent } from './book-source';
 	import { getReaderPreferences } from '$lib/stores/reader-preferences.svelte';
-	import { sanitizeReaderHtml } from '$lib/utils/sanitize-html';
+	import { sanitizeChapterHtml } from '$lib/utils/sanitize-html';
 	import { computeScale, renderCanvas } from './pdf/pdf-canvas-renderer';
 	import { renderPdfTextLayer } from './pdf/pdf-text-layer';
 	import { applyThemeRemap, type PdfThemeMode } from './pdf/pdf-dark-mode';
@@ -150,13 +150,7 @@
 		onScroll(estimatedCharOffset, scrollPercent);
 	}
 
-	// DOMPurify strips active content; the font-family strip keeps the reader's chosen font from
-	// being overridden by the EPUB's own inline styles.
-	const sanitizedHtml = $derived(
-		content?.type === 'html'
-			? sanitizeReaderHtml(content.html).replace(/font-family\s*:[^;"']+(;?)/gi, '$1')
-			: ''
-	);
+	const sanitizedHtml = $derived(content?.type === 'html' ? sanitizeChapterHtml(content.html) : '');
 </script>
 
 {#if loading}

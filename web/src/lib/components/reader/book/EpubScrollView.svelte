@@ -5,7 +5,7 @@
 	import { t } from '$lib/i18n';
 	import type { HighlightWithNoteResponse } from '$lib/api/generated/types.gen';
 	import { getReaderPreferences } from '$lib/stores/reader-preferences.svelte';
-	import { sanitizeReaderHtml } from '$lib/utils/sanitize-html';
+	import { sanitizeChapterHtml } from '$lib/utils/sanitize-html';
 	import { applyHighlights, type HighlightRange } from '../highlight-utils';
 	import { hasScrollableOverflow, scrollProgressPercent } from '../progress-geometry';
 	import { textPositionAt } from './restore-position';
@@ -236,10 +236,7 @@
 			loadedChapters.set(index, content);
 			loadedChapterVersion += 1;
 
-			const sanitized = sanitizeReaderHtml(content.html).replace(
-				/font-family\s*:[^;"']+(;?)/gi,
-				'$1'
-			);
+			const sanitized = sanitizeChapterHtml(content.html);
 
 			const titleEl = wrapperEl.querySelector('.chapter-title') as HTMLElement;
 			const labelEl = wrapperEl.querySelector('.chapter-label') as HTMLElement;
