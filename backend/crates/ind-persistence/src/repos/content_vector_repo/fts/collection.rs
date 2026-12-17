@@ -30,6 +30,8 @@ impl PgContentVectorRepository {
                     cv.id AS chunk_id,
                     cv.document_id,
                     cv.content AS snippet,
+                    NULL::uuid AS search_document_id,
+                    NULL::regconfig AS headline_config,
                     (
                         ts_rank_cd(cv.content_tsv, fts_relaxed_query('english'::regconfig, $2), 32)::double precision
                         + CASE
@@ -52,6 +54,8 @@ impl PgContentVectorRepository {
                     cv.id AS chunk_id,
                     cv.document_id,
                     cv.content AS snippet,
+                    NULL::uuid AS search_document_id,
+                    NULL::regconfig AS headline_config,
                     (
                         ts_rank_cd(cv.content_tsv, fts_relaxed_query('simple'::regconfig, $2), 32)::double precision
                         + CASE
@@ -73,19 +77,9 @@ impl PgContentVectorRepository {
                 SELECT
                     NULL::uuid AS chunk_id,
                     sd.document_id,
-                    ts_headline(
-                        'english'::regconfig,
-                        concat_ws(
-                            E'\n',
-                            NULLIF(sd.title, ''),
-                            NULLIF(sd.section_title, ''),
-                            NULLIF(sd.highlight_text, ''),
-                            NULLIF(sd.metadata_text, ''),
-                            NULLIF(sd.body_text, '')
-                        ),
-                        fts_relaxed_query('english'::regconfig, $2),
-                        'StartSel=<<,StopSel=>>,MaxFragments=1,MinWords=8,MaxWords=40'
-                    ) AS snippet,
+                    NULL::text AS snippet,
+                    sd.id AS search_document_id,
+                    'english'::regconfig AS headline_config,
                     (
                         ts_rank_cd(sd.document_tsv, fts_relaxed_query('english'::regconfig, $2), 32)::double precision
                         + CASE
@@ -113,19 +107,9 @@ impl PgContentVectorRepository {
                 SELECT
                     NULL::uuid AS chunk_id,
                     sd.document_id,
-                    ts_headline(
-                        'simple'::regconfig,
-                        concat_ws(
-                            E'\n',
-                            NULLIF(sd.title, ''),
-                            NULLIF(sd.section_title, ''),
-                            NULLIF(sd.highlight_text, ''),
-                            NULLIF(sd.metadata_text, ''),
-                            NULLIF(sd.body_text, '')
-                        ),
-                        fts_relaxed_query('simple'::regconfig, $2),
-                        'StartSel=<<,StopSel=>>,MaxFragments=1,MinWords=8,MaxWords=40'
-                    ) AS snippet,
+                    NULL::text AS snippet,
+                    sd.id AS search_document_id,
+                    'simple'::regconfig AS headline_config,
                     (
                         ts_rank_cd(sd.document_tsv, fts_relaxed_query('simple'::regconfig, $2), 32)::double precision
                         + CASE
@@ -147,36 +131,65 @@ impl PgContentVectorRepository {
                       WHERE existing.user_id = $1
                         AND existing.document_id = sd.document_id
                   )
+            ),
+            page AS (
+                SELECT
+                    matches.*,
+                    d.title AS item_title,
+                    d.document_type AS item_type,
+                    COALESCE(d.canonical_url, d.original_url) AS url,
+                    COALESCE(le.saved_at, d.created_at) AS saved_at,
+                    d.updated_at
+                FROM matches
+                JOIN documents d ON d.id = matches.document_id AND d.user_id = $1
+                LEFT JOIN library_entries le
+                    ON le.document_id = d.id AND le.user_id = $1 AND le.deleted_at IS NULL
+                WHERE EXISTS (
+                    SELECT 1
+                    FROM collection_entries ce
+                    JOIN collection_scope cs ON cs.id = ce.collection_id
+                    JOIN library_entries le2
+                      ON le2.id = ce.library_entry_id AND le2.deleted_at IS NULL
+                    WHERE le2.document_id = matches.document_id
+                      AND le2.user_id = $1
+                )
+                ORDER BY matches.fts_rank DESC, COALESCE(le.saved_at, d.created_at) DESC
+                LIMIT $4
             )
+            -- A document not yet cut into passages is matched on its whole text. Its excerpt
+            -- is made for the returned rows only, as ts_headline reads all of the text.
             SELECT
-                COALESCE(matches.chunk_id, matches.document_id) AS "chunk_id!",
-                (matches.chunk_id IS NULL) AS "coarse_fallback!",
-                matches.document_id AS "document_id!",
-                d.title AS item_title,
-                matches.snippet AS "snippet!",
-                matches.fts_rank AS "fts_rank!",
-                d.document_type AS item_type,
-                COALESCE(d.canonical_url, d.original_url) AS url,
-                COALESCE(le.saved_at, d.created_at) AS "saved_at!",
-                d.updated_at,
-                matches.section_kind,
-                matches.section_key,
-                matches.section_title
-            FROM matches
-            JOIN documents d ON d.id = matches.document_id AND d.user_id = $1
-            LEFT JOIN library_entries le
-                ON le.document_id = d.id AND le.user_id = $1 AND le.deleted_at IS NULL
-            WHERE EXISTS (
-                SELECT 1
-                FROM collection_entries ce
-                JOIN collection_scope cs ON cs.id = ce.collection_id
-                JOIN library_entries le2
-                  ON le2.id = ce.library_entry_id AND le2.deleted_at IS NULL
-                WHERE le2.document_id = matches.document_id
-                  AND le2.user_id = $1
-            )
-            ORDER BY matches.fts_rank DESC, COALESCE(le.saved_at, d.created_at) DESC
-            LIMIT $4
+                COALESCE(page.chunk_id, page.document_id) AS "chunk_id!",
+                (page.chunk_id IS NULL) AS "coarse_fallback!",
+                page.document_id AS "document_id!",
+                page.item_title AS "item_title!",
+                COALESCE(
+                    page.snippet,
+                    ts_headline(
+                        page.headline_config,
+                        concat_ws(
+                            E'\n',
+                            NULLIF(sd.title, ''),
+                            NULLIF(sd.section_title, ''),
+                            NULLIF(sd.highlight_text, ''),
+                            NULLIF(sd.metadata_text, ''),
+                            NULLIF(sd.body_text, '')
+                        ),
+                        fts_relaxed_query(page.headline_config, $2),
+                        'StartSel=<<,StopSel=>>,MaxFragments=1,MinWords=8,MaxWords=40'
+                    )
+                ) AS "snippet!",
+                page.fts_rank AS "fts_rank!",
+                page.item_type AS "item_type!",
+                page.url,
+                page.saved_at AS "saved_at!",
+                page.updated_at AS "updated_at!",
+                page.section_kind,
+                page.section_key,
+                page.section_title
+            FROM page
+            LEFT JOIN search_documents sd ON sd.id = page.search_document_id
+            ORDER BY page.fts_rank DESC, page.saved_at DESC
             "#,
             query.user_id.into_uuid(),
             &query.text_query,

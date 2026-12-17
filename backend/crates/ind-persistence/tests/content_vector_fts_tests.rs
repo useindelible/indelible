@@ -335,6 +335,11 @@ async fn mila_fts_targets_exact_chunks_and_falls_back_per_unembedded_document() 
         .unwrap();
     assert_eq!(fallback_hits.len(), 1);
     assert_eq!(fallback_hits[0].source_chunk_id, None);
+    assert!(
+        fallback_hits[0]
+            .snippet
+            .contains("Fallback evidence remains")
+    );
 
     let cross = vectors
         .fts_cross_document(&CrossDocumentFtsQuery {
