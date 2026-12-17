@@ -43,6 +43,11 @@ come through as Markdown, so their headings, links, lists and images survive. PD
 EPUBs come through as the plain text Indelible extracted from them. The title is left
 off the top, since the highlights note already shows it.
 
+Text from a web page can't act on your vault. Anything in it that Obsidian or a common
+plugin would act on, such as `[[links]]`, `%%comments%%`, Dataview queries or Templater
+tags, is changed just enough to stay ordinary text. This applies to full-text notes and
+to highlights. It looks the same, but a copy of it may hold an invisible character.
+
 Earlier versions of Indelible wrote every full-text note as plain text, articles
 included. Each of those notes becomes Markdown the next time its document syncs for
 another reason, such as a new highlight. A full-text note you have edited is never
