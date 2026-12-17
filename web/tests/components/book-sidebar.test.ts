@@ -22,7 +22,7 @@ function source(): BookSource {
 			}
 		],
 		async loadPage() {
-			return { type: 'html', html: '', id: 'chapter-1', title: 'Chapter 1', wordCount: 0 };
+			return { type: 'html', html: '', title: 'Chapter 1' };
 		},
 		destroy() {}
 	};
@@ -102,7 +102,7 @@ function unlistedChapterSource(): BookSource {
 			{ id: 'closing', title: 'Closing', depth: 1, index: 3, startPage: 1, wordCount: 2 }
 		],
 		async loadPage(index) {
-			return { type: 'html', html: text[index] ?? '', id: '', title: '', wordCount: 2 };
+			return { type: 'html', html: text[index] ?? '', title: '' };
 		},
 		destroy() {}
 	};

@@ -33,9 +33,7 @@ function source(): BookSource {
 		loadPage: vi.fn(async (index) => ({
 			type: 'html' as const,
 			html: index === 1 ? '<h2 id="section">Section</h2>' : '<p>Opening</p>',
-			id: `chapter-${index}`,
-			title: `Chapter ${index + 1}`,
-			wordCount: 1
+			title: `Chapter ${index + 1}`
 		})),
 		destroy: vi.fn()
 	};
@@ -169,9 +167,7 @@ function bookWithUnlistedChapter(): BookSource {
 		loadPage: vi.fn(async (index: number) => ({
 			type: 'html' as const,
 			html: html[index] ?? '',
-			id: index === 1 ? 'spine:1' : `ch-${index}`,
-			title: index === 1 ? '' : index === 0 ? 'Opening' : 'Closing',
-			wordCount: 3
+			title: index === 1 ? '' : index === 0 ? 'Opening' : 'Closing'
 		})),
 		destroy: vi.fn()
 	};
@@ -270,9 +266,7 @@ describe('EpubScrollView chapter text', () => {
 			loadPage: vi.fn(async () => ({
 				type: 'html' as const,
 				html: `${prose}<p>The seven gulls.</p>`,
-				id: 'fonts',
-				title: 'Fonts',
-				wordCount: 8
+				title: 'Fonts'
 			})),
 			destroy: vi.fn()
 		};

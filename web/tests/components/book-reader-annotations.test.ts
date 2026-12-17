@@ -69,9 +69,7 @@ function source(): BookSource {
 			return {
 				type: 'html',
 				html: '<p>Chapter body</p>',
-				id: 'chapter-1',
-				title: 'Chapter 1',
-				wordCount: 100
+				title: 'Chapter 1'
 			};
 		},
 		destroy() {}
