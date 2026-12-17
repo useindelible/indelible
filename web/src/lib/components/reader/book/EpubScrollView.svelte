@@ -363,6 +363,11 @@
 		}
 	}
 
+	/** The text of a loaded chapter, which reading offsets count through; empty until it loads. */
+	export function chapterText(index: number): string {
+		return chapterBodyEls.get(index)?.textContent ?? '';
+	}
+
 	export function scrollToChapter(index: number, charOffset = 0, fragment?: string) {
 		if (!containerEl) return;
 		const target = containerEl.querySelector<HTMLElement>(`[data-chapter-index="${index}"]`);

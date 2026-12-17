@@ -81,7 +81,6 @@
 
 	let aaButtonEl = $state<HTMLButtonElement | undefined>(undefined);
 	let showTypography = $state(false);
-	let chapterBodyEl = $state<HTMLDivElement | undefined>(undefined);
 	let pdfScrollContainerEl = $state<HTMLDivElement | undefined>(undefined);
 	let pdfScrollViewRef = $state<PdfScrollView | undefined>(undefined);
 	let epubScrollContainerEl = $state<HTMLDivElement | undefined>(undefined);
@@ -107,6 +106,7 @@
 
 	const chapters = $derived(isPdf ? [] : bookChapters(toc, metadata.chapters));
 	const currentChapter = $derived(chapters.find((c) => c.index === currentIndex));
+	const chapterText = $derived(epubScrollViewRef?.chapterText(currentIndex) ?? '');
 	const labels = $derived(
 		readingLabels(
 			{
@@ -114,7 +114,7 @@
 				index: currentIndex,
 				chapters,
 				charOffset: currentCharOffset,
-				chapterChars: chapterBodyEl?.textContent?.length ?? 1,
+				chapterChars: chapterText.length || 1,
 				totalPages
 			},
 			$t
@@ -315,8 +315,7 @@
 
 	async function handleBookmarkCreate() {
 		if (!source) return;
-		const visibleText =
-			chapterBodyEl?.textContent?.slice(currentCharOffset, currentCharOffset + 150) ?? '';
+		const visibleText = chapterText.slice(currentCharOffset, currentCharOffset + 150);
 		await annotations.create({
 			text_content: visibleText.trim() || 'Bookmark',
 			color: 'bookmark',
