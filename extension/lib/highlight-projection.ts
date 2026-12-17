@@ -83,13 +83,17 @@ function resolveHighlightSpan(
 ): { start: number; end: number } | undefined {
   const hint = hintFromLocation(highlight.source_locator, index, doc)
   const context = highlight.context ?? highlight.source_locator
-  const resolution = resolveTextAnchor(index.text, {
-    text: highlight.text_content,
-    hint,
-    context: context
-      ? { offset: context.offset, prefix: context.prefix, suffix: context.suffix }
-      : undefined,
-  })
+  const resolution = resolveTextAnchor(
+    index.text,
+    {
+      text: highlight.text_content,
+      hint,
+      context: context
+        ? { offset: context.offset, prefix: context.prefix, suffix: context.suffix }
+        : undefined,
+    },
+    index.breaks,
+  )
   report(highlight.id, resolution)
   return resolution.kind === 'placed' ? { start: resolution.start, end: resolution.end } : undefined
 }

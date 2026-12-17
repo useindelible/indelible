@@ -7,12 +7,14 @@
 			{
 				"quote": "Café & crème brûlée",
 				"start": 0,
-				"end": 19
+				"end": 19,
+				"stored": "Café & crème brûlée"
 			},
 			{
 				"quote": "tonight - it's <fine>.",
 				"start": 20,
-				"end": 42
+				"end": 42,
+				"stored": "tonight — it’s <fine>."
 			}
 		]
 	},
@@ -24,12 +26,14 @@
 			{
 				"quote": "day: go 👩‍🚀 team",
 				"start": 10,
-				"end": 28
+				"end": 28,
+				"stored": "day: go 👩‍🚀 team"
 			},
 			{
 				"quote": "🚀 again",
 				"start": 29,
-				"end": 37
+				"end": 37,
+				"stored": "🚀 again"
 			}
 		]
 	},
@@ -41,12 +45,14 @@
 			{
 				"quote": "Cell one Cell two",
 				"start": 3,
-				"end": 19
+				"end": 19,
+				"stored": "Cell one\tCell two"
 			},
 			{
 				"quote": "Head Value",
 				"start": 22,
-				"end": 31
+				"end": 31,
+				"stored": "Head\tValue"
 			}
 		]
 	},
@@ -58,7 +64,8 @@
 			{
 				"quote": "one line two",
 				"start": 5,
-				"end": 16
+				"end": 16,
+				"stored": "one\nline two"
 			}
 		]
 	},
@@ -70,7 +77,8 @@
 			{
 				"quote": "ends. Second para",
 				"start": 15,
-				"end": 34
+				"end": 34,
+				"stored": "ends.\n  Second para"
 			}
 		]
 	},
@@ -82,7 +90,8 @@
 			{
 				"quote": "beforeafter the",
 				"start": 0,
-				"end": 15
+				"end": 15,
+				"stored": "beforeafter the"
 			}
 		]
 	},
@@ -94,12 +103,14 @@
 			{
 				"quote": "words Each value",
 				"start": 8,
-				"end": 23
+				"end": 23,
+				"stored": "words\nEach value"
 			},
 			{
 				"quote": "has one owner. It is dropped",
 				"start": 24,
-				"end": 51
+				"end": 51,
+				"stored": "has one owner.\nIt is dropped"
 			}
 		]
 	},
@@ -111,7 +122,8 @@
 			{
 				"quote": "fn main() {} tail",
 				"start": 0,
-				"end": 17
+				"end": 17,
+				"stored": "fn main() {}\ntail"
 			}
 		]
 	},
@@ -123,7 +135,8 @@
 			{
 				"quote": "the docs for Vec<T> and 12 notes",
 				"start": 4,
-				"end": 36
+				"end": 36,
+				"stored": "the docs for Vec<T> and 12 notes"
 			}
 		]
 	},
@@ -135,12 +148,27 @@
 			{
 				"quote": "caf\u00e9 et",
 				"start": 3,
-				"end": 11
+				"end": 11,
+				"stored": "cafe\u0301 et"
 			},
 			{
 				"quote": "filet.",
 				"start": 15,
-				"end": 20
+				"end": 20,
+				"stored": "\ufb01let."
+			}
+		]
+	},
+	{
+		"name": "list items read as lines, inline markup runs on",
+		"html": "<ul><li>Nets are checked by hand.</li><li>Hulls are <b>scr</b>aped and painted.</li></ul>",
+		"text": "Nets are checked by hand.Hulls are scraped and painted.",
+		"passages": [
+			{
+				"quote": "hand. Hulls are scraped",
+				"start": 20,
+				"end": 42,
+				"stored": "hand.\nHulls are scraped"
 			}
 		]
 	}

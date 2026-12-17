@@ -21,6 +21,7 @@ export default defineConfig({
       'extension/public/**',
       'extension/scripts/**',
       'extension/tests/**',
+      'shared/block-elements.json',
       'shared/highlight-source.ts',
     ],
     excludeSources: ['**/*'],

@@ -1,3 +1,5 @@
+import blockElements from './block-elements.json';
+
 export interface SourceLocatorPayload {
 	type: 'web_page_dom_range';
 	url: string;
@@ -26,9 +28,15 @@ export interface TextBoundary {
 	offset: number;
 }
 
+/**
+ * `breaks` holds the offsets in `text` where a reader sees words part although no
+ * character says so: the edges of a block element and line breaks. A selection reads a
+ * line break there, so stored text may have whitespace where `text` has none.
+ */
 export interface TextIndex {
 	text: string;
 	runs: TextRun[];
+	breaks: number[];
 }
 
 export type TextNodePredicate = (node: Text) => boolean;
@@ -45,33 +53,61 @@ export function parseDomRangeLocation(location: string): DomRangeLocation | unde
 	};
 }
 
-export function buildTextIndex(root: Node, shouldIndexTextNode: TextNodePredicate): TextIndex {
-	const doc = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument;
-	if (!doc) return { text: '', runs: [] };
+/** Block elements by a fixed list rather than computed style, which a detached document lacks. */
+const BLOCK_ELEMENTS: ReadonlySet<string> = new Set(blockElements);
 
+export function buildTextIndex(root: Node, shouldIndexTextNode: TextNodePredicate): TextIndex {
 	let text = '';
 	const runs: TextRun[] = [];
-	const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-		acceptNode(node) {
-			return shouldIndexTextNode(node as Text)
-				? NodeFilter.FILTER_ACCEPT
-				: NodeFilter.FILTER_REJECT;
-		}
-	});
+	const breaks: number[] = [];
+	const markBreak = () => {
+		if (breaks.at(-1) !== text.length) breaks.push(text.length);
+	};
 
-	let node = walker.nextNode();
-	while (node) {
-		const textNode = node as Text;
-		const value = textNode.data;
-		if (value.length > 0) {
-			const start = text.length;
-			text += value;
-			runs.push({ node: textNode, start, end: text.length });
+	// `null` marks the end of a block. An explicit stack, because stored pages can nest
+	// deeper than a recursive walk can go.
+	const stack: (Node | null)[] = Array.from(root.childNodes).reverse();
+	for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+		if (node === null) {
+			markBreak();
+		} else if (node.nodeType === Node.TEXT_NODE) {
+			const textNode = node as Text;
+			if (textNode.data.length > 0 && shouldIndexTextNode(textNode)) {
+				const start = text.length;
+				text += textNode.data;
+				runs.push({ node: textNode, start, end: text.length });
+			}
+		} else if (node.nodeType === Node.ELEMENT_NODE) {
+			const name = (node as Element).localName;
+			if (name === 'br') {
+				markBreak();
+			} else if (BLOCK_ELEMENTS.has(name)) {
+				markBreak();
+				stack.push(null);
+			}
+			for (let child = node.lastChild; child; child = child.previousSibling) stack.push(child);
 		}
-		node = walker.nextNode();
 	}
 
-	return { text, runs };
+	return { text, runs, breaks };
+}
+
+/**
+ * `index.text` from `start` to `end` as a selection of it reads: with a line break at each
+ * break that no whitespace already shows.
+ */
+export function readText(index: TextIndex, start: number, end: number): string {
+	const { text } = index;
+	let out = '';
+	let copied = start;
+	for (const at of index.breaks) {
+		if (at <= start) continue;
+		if (at >= end) break;
+		if (/\s/.test(text[at - 1] ?? ' ') || /\s/.test(text[at] ?? ' ')) continue;
+		out += text.slice(copied, at) + '\n';
+		copied = at;
+	}
+	return out + text.slice(copied, end);
 }
 
 export function boundaryAt(
@@ -153,7 +189,8 @@ const ENDS_ANCHOR = 48;
 const MAX_HINT_DRIFT = 400;
 const MIN_SEPARATION = 64;
 
-export function normalizeForMatch(input: string): NormalizedText {
+/** `breaks` are offsets in `input` that part words as whitespace does, as in `TextIndex`. */
+export function normalizeForMatch(input: string, breaks: readonly number[] = []): NormalizedText {
 	const text: string[] = [];
 	const starts: number[] = [];
 	const ends: number[] = [];
@@ -166,11 +203,14 @@ export function normalizeForMatch(input: string): NormalizedText {
 		else if (leadingDropAt === -1) leadingDropAt = from;
 	};
 	let i = 0;
+	let nextBreak = 0;
 	const cutLeading = CUT_LEADING_CITATION.exec(input);
 	if (cutLeading) {
 		i = swallowCitationRun(input, 0, cutLeading[0].length, cutLeading[1]!, true, drop);
 	}
 	while (i < input.length) {
+		while (nextBreak < breaks.length && breaks[nextBreak]! < i) nextBreak += 1;
+		if (breaks[nextBreak] === i && pendingSpaceAt === -1) pendingSpaceAt = i;
 		const raw = input[i]!;
 		const ch = FOLD[raw] ?? raw;
 		if (/\s/.test(ch)) {
@@ -265,14 +305,17 @@ function rankCandidates(
 	length: number,
 	context: AnchorContext | undefined
 ): Candidate[] {
-	const prefix = normalizeForMatch(context?.prefix ?? '').text.slice(-40);
-	const suffix = normalizeForMatch(context?.suffix ?? '').text.slice(0, 40);
+	// Context stored before block edges were read runs words together where the page now
+	// parts them, so context is compared without its spaces.
+	const squash = (value: string) => value.replace(/ /g, '');
+	const prefix = squash(normalizeForMatch(context?.prefix ?? '').text.slice(-40));
+	const suffix = squash(normalizeForMatch(context?.suffix ?? '').text.slice(0, 40));
 	const expected = context?.offset;
 	return starts
 		.map((start) => {
 			const end = start + length;
-			const before = src.text.slice(Math.max(0, start - prefix.length - 1), start).trimEnd();
-			const after = src.text.slice(end, end + suffix.length + 1).trimStart();
+			const before = squash(src.text.slice(Math.max(0, start - 2 * prefix.length - 1), start));
+			const after = squash(src.text.slice(end, end + 2 * suffix.length + 1));
 			const contextHits =
 				(prefix && before.endsWith(prefix) ? 1 : 0) + (suffix && after.startsWith(suffix) ? 1 : 0);
 			const distance =
@@ -333,15 +376,30 @@ export function findBestTextMatch(
 	return found && found !== 'ambiguous' ? toSource(src, quote, found.start, found.end) : undefined;
 }
 
-export function resolveTextAnchor(sourceText: string, anchor: TextAnchor): AnchorResolution {
+/**
+ * Where `anchor` lies in `sourceText`, whose `breaks` part words as in `TextIndex`.
+ *
+ * A highlight stored before breaks were read has its words run together at a block edge,
+ * so where its text is not found with the words parted it is looked for without breaks.
+ */
+export function resolveTextAnchor(
+	sourceText: string,
+	anchor: TextAnchor,
+	breaks: readonly number[] = []
+): AnchorResolution {
 	const quote = normalizeForMatch(anchor.text);
 	if (!quote.text) return { kind: 'missing' };
 
 	const hint = anchor.hint;
 	if (hint && hint.end > hint.start) {
-		const found = normalizeForMatch(sourceText.slice(hint.start, hint.end));
-		if (found.text === quote.text && citationsCompatible(quote, found, 0, found.text.length)) {
-			return { kind: 'placed', start: hint.start, end: hint.end, via: 'hint' };
+		const slice = sourceText.slice(hint.start, hint.end);
+		const inside = breaks
+			.filter((at) => at > hint.start && at < hint.end)
+			.map((at) => at - hint.start);
+		for (const found of [normalizeForMatch(slice, inside), normalizeForMatch(slice)]) {
+			if (found.text === quote.text && citationsCompatible(quote, found, 0, found.text.length)) {
+				return { kind: 'placed', start: hint.start, end: hint.end, via: 'hint' };
+			}
 		}
 	}
 
@@ -349,14 +407,23 @@ export function resolveTextAnchor(sourceText: string, anchor: TextAnchor): Ancho
 		...anchor.context,
 		offset: anchor.context?.offset ?? hint?.start
 	};
-	const src = normalizeForMatch(sourceText);
-	const exact = searchExact(src, quote, context);
-	if (exact === 'ambiguous') return { kind: 'ambiguous' };
-	if (exact)
-		return { kind: 'placed', ...toSource(src, quote, exact.start, exact.end), via: 'search' };
-	const ends = matchByEnds(src, quote, context);
-	if (ends === 'ambiguous') return { kind: 'ambiguous' };
-	if (ends) return { kind: 'placed', ...toSource(src, quote, ends.start, ends.end), via: 'ends' };
+	const parted = normalizeForMatch(sourceText, breaks);
+	let joined: NormalizedText | undefined;
+	function* sources(): Generator<NormalizedText> {
+		yield parted;
+		if (breaks.length > 0) yield (joined ??= normalizeForMatch(sourceText));
+	}
+	for (const src of sources()) {
+		const exact = searchExact(src, quote, context);
+		if (exact === 'ambiguous') return { kind: 'ambiguous' };
+		if (exact)
+			return { kind: 'placed', ...toSource(src, quote, exact.start, exact.end), via: 'search' };
+	}
+	for (const src of sources()) {
+		const ends = matchByEnds(src, quote, context);
+		if (ends === 'ambiguous') return { kind: 'ambiguous' };
+		if (ends) return { kind: 'placed', ...toSource(src, quote, ends.start, ends.end), via: 'ends' };
+	}
 	return { kind: 'missing' };
 }
 

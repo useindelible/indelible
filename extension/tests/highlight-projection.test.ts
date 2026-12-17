@@ -172,4 +172,25 @@ describe('highlight projection', () => {
       Array.from(document.querySelectorAll('mark'), (mark) => mark.textContent).join('|'),
     ).toBe('are |checked| by')
   })
+
+  it('projects text read across blocks with a line break, or with the words run together', () => {
+    document.body.innerHTML =
+      '<ul><li>Nets are checked by hand.</li><li>Hulls are scraped.</li><li>Ropes are coiled.</li></ul>'
+
+    const result = projectHighlights(
+      [
+        { id: 'read', text_content: 'by hand.\nHulls are' },
+        { id: 'joined', text_content: 'scraped.Ropes' },
+      ],
+      document,
+    )
+
+    expect(result).toEqual({ placed: 2, unplaced: 0 })
+    const byId = (id: string) =>
+      Array.from(document.querySelectorAll(`mark[data-indelible-highlight-id="${id}"]`))
+        .map((mark) => mark.textContent)
+        .join('')
+    expect(byId('read')).toBe('by hand.Hulls are')
+    expect(byId('joined')).toBe('scraped.Ropes')
+  })
 })
