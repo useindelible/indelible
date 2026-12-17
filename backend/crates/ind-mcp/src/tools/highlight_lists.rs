@@ -82,6 +82,7 @@ impl McpServer {
         ReadAccess(user_id): ReadAccess,
         Parameters(input): Parameters<SearchHighlightsInput>,
     ) -> Result<Json<ListHighlightsOutput>, ToolError> {
+        self.spend_search_budget(user_id).await?;
         let filter = HighlightFilter {
             query: Some(input.query),
             ..HighlightFilter::default()

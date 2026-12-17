@@ -225,13 +225,7 @@ impl McpServer {
             )));
         }
 
-        let quota = self.ports.search.consume_search_limit(user_id).await?;
-        if !quota.allowed {
-            return Err(ToolError::new(format!(
-                "search rate limit reached; retry in {} seconds",
-                quota.retry_after_secs.unwrap_or(60)
-            )));
-        }
+        self.spend_search_budget(user_id).await?;
 
         let limit = page_size(input.limit, 20, 50);
         // A cursor continues a keyword listing; the hybrid ranking has no pages to continue.

@@ -1,3 +1,4 @@
+use chrono::Utc;
 use ind_mcp_types::tool;
 use ind_test_support::AuthedClient;
 use reqwest::StatusCode;
@@ -163,4 +164,71 @@ async fn highlights_are_listed_and_searched_across_the_library() {
         .await
         .is_empty()
     );
+}
+
+const SEARCH_QUOTA: &str = "search_requests_per_minute";
+
+/// Searches counted against the account, summed over every minute window so the count
+/// does not depend on when the minute turns.
+async fn searches_counted(fixture: &McpFixture) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COALESCE(SUM(current_value), 0)::bigint FROM usage_counters \
+         WHERE user_id = $1 AND quota_name = $2",
+    )
+    .bind(fixture.web.user.id.into_uuid())
+    .bind(SEARCH_QUOTA)
+    .fetch_one(fixture.app.pool())
+    .await
+    .unwrap()
+}
+
+/// Spends the account's search budget for this minute and the next few.
+async fn exhaust_search_budget(fixture: &McpFixture) {
+    sqlx::query(
+        "INSERT INTO usage_counters \
+            (user_id, quota_name, period_start, period_end, current_value, limit_value) \
+         SELECT $1, $2, date_trunc('minute', $3::timestamptz) + make_interval(mins => m), \
+                date_trunc('minute', $3::timestamptz) + make_interval(mins => m + 1), \
+                1000000, 60 \
+         FROM generate_series(-1, 3) AS m \
+         ON CONFLICT (user_id, quota_name, period_start) \
+         DO UPDATE SET current_value = EXCLUDED.current_value",
+    )
+    .bind(fixture.web.user.id.into_uuid())
+    .bind(SEARCH_QUOTA)
+    .bind(Utc::now())
+    .execute(fixture.app.pool())
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn searching_highlights_spends_the_search_budget_and_listing_them_does_not() {
+    let fixture = McpFixture::new().await;
+    let key = fixture.key(&["library:read"]).await;
+    let mcp = fixture.app.authed_client(&key);
+    let query = json!({"query": "ownership"});
+
+    mcp.mcp_call(tool::SEARCH_HIGHLIGHTS, query.clone())
+        .await
+        .unwrap();
+    mcp.mcp_call(tool::SEARCH_DOCUMENTS, query.clone())
+        .await
+        .unwrap();
+    mcp.mcp_call(tool::LIST_HIGHLIGHTS, json!({}))
+        .await
+        .unwrap();
+    assert_eq!(searches_counted(&fixture).await, 2);
+
+    exhaust_search_budget(&fixture).await;
+    for name in [tool::SEARCH_HIGHLIGHTS, tool::SEARCH_DOCUMENTS] {
+        let refused = mcp.mcp_call(name, query.clone()).await.unwrap_err();
+        assert!(
+            refused.starts_with("search rate limit reached; retry in "),
+            "{name}: {refused}"
+        );
+    }
+    mcp.mcp_call(tool::LIST_HIGHLIGHTS, json!({}))
+        .await
+        .unwrap();
 }
