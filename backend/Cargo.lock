@@ -3648,6 +3648,7 @@ dependencies = [
  "ind-html",
  "minijinja",
  "percent-encoding",
+ "pulldown-cmark",
  "reqwest 0.13.2",
  "scraper",
  "serde",

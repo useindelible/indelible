@@ -1,36 +1,9 @@
-#[tokio::test]
-async fn obsidian_export_emits_pdf_and_epub_companions_without_counting_unreadable_pdf_as_exported()
-{
-    let s = ReadwiseScenario::new().await;
-    let article = SavedDocumentFactory::new(s.user_id)
-        .with_title("Ready article")
-        .insert(s.db.pool())
-        .await;
-    seed_readable(
-        &s,
-        article.document_id,
-        "<article>Obsidian article companion</article>",
-    )
-    .await;
-    let epub = SavedDocumentFactory::new(s.user_id)
-        .with_title("Ready EPUB")
-        .with_document_type(DocumentType::Book)
-        .insert(s.db.pool())
-        .await;
-    seed_epub_text(&s, epub.document_id, "Obsidian EPUB companion").await;
-    let pdf = SavedDocumentFactory::new(s.user_id)
-        .with_title("Ready PDF")
-        .with_document_type(DocumentType::Pdf)
-        .insert(s.db.pool())
-        .await;
-    seed_pdf(&s, pdf.document_id, Some("Obsidian PDF companion")).await;
-    let unreadable_pdf = SavedDocumentFactory::new(s.user_id)
-        .with_title("Graphics-only PDF")
-        .with_document_type(DocumentType::Pdf)
-        .insert(s.db.pool())
-        .await;
-    seed_pdf(&s, unreadable_pdf.document_id, None).await;
-
+/// Runs one Obsidian export for the user and returns the run id with the artifact's entries.
+async fn run_obsidian_export(
+    s: &ReadwiseScenario,
+    config: serde_json::Value,
+    forced: Vec<uuid::Uuid>,
+) -> (uuid::Uuid, Vec<serde_json::Value>) {
     let connection_id = IntegrationConnectionId::new();
     sqlx::query(
         "INSERT INTO integration_connections \
@@ -39,14 +12,11 @@ async fn obsidian_export_emits_pdf_and_epub_companions_without_counting_unreadab
     )
     .bind(connection_id.into_uuid())
     .bind(s.user_id.into_uuid())
-    .bind(serde_json::json!({
-        "obsidian_export": { "export_all_reader_documents": true }
-    }))
+    .bind(config)
     .execute(s.db.pool())
     .await
     .unwrap();
     let run_id = uuid::Uuid::now_v7();
-    let forced: Vec<uuid::Uuid> = Vec::new();
     sqlx::query(
         "INSERT INTO obsidian_export_runs \
          (id, connection_id, user_id, status, requested_by_user, auto, parent_folder_deleted, force_item_ids, created_at, updated_at) \
@@ -75,6 +45,57 @@ async fn obsidian_export_emits_pdf_and_epub_companions_without_counting_unreadab
     )
     .await
     .unwrap();
+    let bytes: Vec<u8> = sqlx::query_scalar(
+        "SELECT bytes FROM obsidian_export_artifacts WHERE run_id = $1 ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(run_id)
+    .fetch_one(s.db.pool())
+    .await
+    .unwrap();
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let manifest: serde_json::Value =
+        serde_json::from_reader(zip.by_name("artifact.json").unwrap()).unwrap();
+    (run_id, manifest["entries"].as_array().unwrap().clone())
+}
+
+#[tokio::test]
+async fn obsidian_companions_keep_article_markdown_and_book_text_but_skip_unreadable_pdf() {
+    let s = ReadwiseScenario::new().await;
+    let article = SavedDocumentFactory::new(s.user_id)
+        .with_title("Ready article")
+        .insert(s.db.pool())
+        .await;
+    seed_readable(
+        &s,
+        article.document_id,
+        "<article><h1>Ready article</h1><h2>Why it matters</h2>\
+         <p>Read <a href=\"https://example.com/source\">the source</a> first.</p>\
+         <ul><li>First point</li><li>Second point</li></ul></article>",
+    )
+    .await;
+    let epub = SavedDocumentFactory::new(s.user_id)
+        .with_title("Ready EPUB")
+        .with_document_type(DocumentType::Book)
+        .insert(s.db.pool())
+        .await;
+    seed_epub_text(&s, epub.document_id, "Obsidian EPUB companion").await;
+    let pdf = SavedDocumentFactory::new(s.user_id)
+        .with_title("Ready PDF")
+        .with_document_type(DocumentType::Pdf)
+        .insert(s.db.pool())
+        .await;
+    seed_pdf(&s, pdf.document_id, Some("Ready PDF Obsidian PDF companion")).await;
+    let unreadable_pdf = SavedDocumentFactory::new(s.user_id)
+        .with_title("Graphics-only PDF")
+        .with_document_type(DocumentType::Pdf)
+        .insert(s.db.pool())
+        .await;
+    seed_pdf(&s, unreadable_pdf.document_id, None).await;
+
+    let config = serde_json::json!({
+        "obsidian_export": { "export_all_reader_documents": true }
+    });
+    let (run_id, entries) = run_obsidian_export(&s, config, Vec::new()).await;
 
     let (status, total_documents, documents_exported): (String, i32, i32) = sqlx::query_as(
         "SELECT status, total_documents, documents_exported \
@@ -89,18 +110,6 @@ async fn obsidian_export_emits_pdf_and_epub_companions_without_counting_unreadab
         ("artifact_ready", 4, 0),
         "all four candidates stay visible until the client reports delivery"
     );
-
-    let bytes: Vec<u8> = sqlx::query_scalar(
-        "SELECT bytes FROM obsidian_export_artifacts WHERE run_id = $1 ORDER BY created_at DESC LIMIT 1",
-    )
-    .bind(run_id)
-    .fetch_one(s.db.pool())
-    .await
-    .unwrap();
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
-    let manifest: serde_json::Value =
-        serde_json::from_reader(zip.by_name("artifact.json").unwrap()).unwrap();
-    let entries = manifest["entries"].as_array().unwrap();
     assert_eq!(
         entries.len(),
         3,
@@ -113,20 +122,23 @@ async fn obsidian_export_emits_pdf_and_epub_companions_without_counting_unreadab
             .find(|entry| entry["subject_id"] == id.to_string())
             .and_then(|entry| entry["full_document_text"].as_str())
     };
-    assert!(
-        companion(article.library_entry_id)
-            .unwrap()
-            .contains("Obsidian article companion")
+    assert_eq!(
+        companion(article.library_entry_id),
+        Some(
+            "Why it matters\n----------\n\n\
+             Read [the source](https://example.com/source) first.\n\n\
+             * First point\n* Second point"
+        ),
+        "an article keeps its heading, link and list, without the repeated title"
     );
-    assert!(
-        companion(epub.library_entry_id)
-            .unwrap()
-            .contains("Obsidian EPUB companion")
+    assert_eq!(
+        companion(epub.library_entry_id),
+        Some("Obsidian EPUB companion")
     );
-    assert!(
-        companion(pdf.library_entry_id)
-            .unwrap()
-            .contains("Obsidian PDF companion")
+    assert_eq!(
+        companion(pdf.library_entry_id),
+        Some("Obsidian PDF companion"),
+        "a PDF is still plain text with the title stripped from its start"
     );
     assert!(companion(unreadable_pdf.library_entry_id).is_none());
 }
@@ -160,60 +172,11 @@ async fn obsidian_worker_smoke_preserves_summary_precedence_and_disambiguates_pa
     .execute(s.db.pool())
     .await
     .unwrap();
-    let connection_id = IntegrationConnectionId::new();
-    sqlx::query(
-        "INSERT INTO integration_connections (id, user_id, provider, config, status, created_at, updated_at) \
-         VALUES ($1, $2, 'obsidian', '{}', 'active', now(), now())",
-    )
-    .bind(connection_id.into_uuid())
-    .bind(s.user_id.into_uuid())
-    .execute(s.db.pool())
-    .await
-    .unwrap();
-    let run_id = uuid::Uuid::now_v7();
     let forced = subjects
         .iter()
         .map(|item| item.library_entry_id.into_uuid())
         .collect::<Vec<_>>();
-    sqlx::query(
-        "INSERT INTO obsidian_export_runs \
-         (id, connection_id, user_id, status, requested_by_user, auto, parent_folder_deleted, force_item_ids, created_at, updated_at) \
-         VALUES ($1, $2, $3, 'pending', true, false, false, $4, now(), now())",
-    )
-    .bind(run_id)
-    .bind(connection_id.into_uuid())
-    .bind(s.user_id.into_uuid())
-    .bind(&forced)
-    .execute(s.db.pool())
-    .await
-    .unwrap();
-    integrations::dispatch_envelope(
-        &s.ctx,
-        GenericJobEnvelope {
-            outbox_id: JobOutboxId::new(),
-            job_type: "integration.obsidian.sync_connection".into(),
-            payload: serde_json::json!({
-                "connection_id": connection_id.to_string(),
-                "user_id": s.user_id.to_string(),
-                "requested_by_user": true,
-                "run_id": run_id,
-            }),
-            dedupe_key: None,
-        },
-    )
-    .await
-    .unwrap();
-    let bytes: Vec<u8> = sqlx::query_scalar(
-        "SELECT bytes FROM obsidian_export_artifacts WHERE run_id = $1 ORDER BY created_at DESC LIMIT 1",
-    )
-    .bind(run_id)
-    .fetch_one(s.db.pool())
-    .await
-    .unwrap();
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
-    let manifest: serde_json::Value =
-        serde_json::from_reader(zip.by_name("artifact.json").unwrap()).unwrap();
-    let entries = manifest["entries"].as_array().unwrap();
+    let (_, entries) = run_obsidian_export(&s, serde_json::json!({}), forced).await;
     assert_eq!(entries.len(), 3);
     let paths = entries
         .iter()
