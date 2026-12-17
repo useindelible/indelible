@@ -3,8 +3,11 @@ use std::ops::Range;
 use ind_application::ports::{DocumentContent, DocumentContentFormat};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
+use super::neutralize::{RawHtml, neutralize_markdown};
+
 /// The body of the companion file: the document's text without the title repeated at its
-/// top, since the note that links to it already carries the title.
+/// top, since the note that links to it already carries the title, and with nothing in it
+/// that Obsidian or its plugins would act on.
 pub fn format_full_document_text(title: &str, content: &DocumentContent) -> Option<String> {
     let title = title.trim();
     let body = content.text.trim();
@@ -12,15 +15,18 @@ pub fn format_full_document_text(title: &str, content: &DocumentContent) -> Opti
         return None;
     }
 
-    let body = match content.format {
-        DocumentContentFormat::PlainText => strip_leading_title_boilerplate(title, body).to_owned(),
-        DocumentContentFormat::Markdown => strip_markdown_title(title, body),
+    let (body, raw_html) = match content.format {
+        DocumentContentFormat::PlainText => (
+            strip_leading_title_boilerplate(title, body).to_owned(),
+            RawHtml::Escape,
+        ),
+        DocumentContentFormat::Markdown => (strip_markdown_title(title, body), RawHtml::Keep),
     };
     let body = body.trim();
     if body.is_empty() {
         None
     } else {
-        Some(body.to_string())
+        Some(neutralize_markdown(body, raw_html))
     }
 }
 
@@ -298,7 +304,7 @@ mod tests {
                 "I have been working on Flux language and wanted to explain it.",
                 Some("I have been working on Flux language and wanted to explain it."),
             ),
-            ("Title", "---\nBody.", Some("---\nBody.")),
+            ("Title", "---\nBody.", Some("\\---\nBody.")),
             ("Title", "Title\n=====\nBody.", Some("Title\n=====\nBody.")),
         ];
 

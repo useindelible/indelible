@@ -1,6 +1,7 @@
 mod category;
 mod document_text;
 mod hash;
+mod neutralize;
 mod paths;
 mod render;
 mod settings;
