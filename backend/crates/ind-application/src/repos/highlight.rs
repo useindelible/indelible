@@ -5,7 +5,9 @@ use chrono::{DateTime, Utc};
 use crate::error::AppError;
 use crate::repos::event::MutationSideEffects;
 use crate::repos::{Cursor, Page};
-use ind_domain::{DocumentId, Highlight, HighlightId, HighlightNote, NewHighlight, Tag, UserId};
+use ind_domain::{
+    DocumentId, Highlight, HighlightId, HighlightLocator, HighlightNote, NewHighlight, Tag, UserId,
+};
 
 /// Result of a create keyed on a caller-supplied id. `IdTaken` means the row already existed
 /// and no side effects were applied, so a replay never re-emits events or reindex work.
@@ -130,4 +132,23 @@ pub trait HighlightRepository: Send + Sync {
         after_id: Option<HighlightId>,
         limit: i64,
     ) -> Result<Vec<Highlight>, AppError>;
+
+    /// The highlights of passages on a document, whoever made them. Bookmarks mark a page
+    /// rather than a passage, so they are left out.
+    async fn list_passages_on_document(
+        &self,
+        document_id: DocumentId,
+    ) -> Result<Vec<Highlight>, AppError>;
+
+    /// Moves a highlight to `locator` and commits `effects` with it, provided its stored
+    /// position is still `expected`. `None` when it is not: someone changed it since it was
+    /// read, and their change stands.
+    async fn set_locator(
+        &self,
+        id: HighlightId,
+        user_id: UserId,
+        expected: Option<&HighlightLocator>,
+        locator: &HighlightLocator,
+        effects: MutationSideEffects,
+    ) -> Result<Option<Highlight>, AppError>;
 }

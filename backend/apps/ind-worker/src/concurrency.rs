@@ -31,6 +31,13 @@ impl ConcurrencyLimiter {
             Arc::new(Semaphore::new(2)),
         );
 
+        // Placing highlights reads the document's copy, and the reader reads two at once;
+        // more placements would hold shared permits while they wait their turn.
+        semaphores.insert(
+            ind_domain::job_types::HIGHLIGHT_PLACE_DOCUMENT.into(),
+            Arc::new(Semaphore::new(2)),
+        );
+
         // An export holds its whole ZIP in memory until it is uploaded.
         semaphores.insert(
             ind_domain::job_types::LIBRARY_EXPORT_MARKDOWN.into(),

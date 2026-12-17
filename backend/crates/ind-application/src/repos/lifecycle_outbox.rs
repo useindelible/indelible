@@ -2,8 +2,9 @@ use chrono::{DateTime, Utc};
 
 use ind_domain::{
     ArchiveAssetKind, AttachProvidedContentJob, DocumentId, EmbedDocumentJob,
-    ExtractEntitiesDocumentJob, LibraryExportJob, PrepareDocumentJob, SearchReindexDocumentJob,
-    SuggestTagsDocumentJob, SummarizeDocumentJob, UserId, YoutubeIngestDocumentJob, job_types,
+    ExtractEntitiesDocumentJob, LibraryExportJob, PlaceDocumentHighlightsJob, PrepareDocumentJob,
+    SearchReindexDocumentJob, SuggestTagsDocumentJob, SummarizeDocumentJob, UserId,
+    YoutubeIngestDocumentJob, job_types,
 };
 
 /// Payload for a single job-outbox entry committed atomically with a lifecycle mutation.
@@ -33,6 +34,29 @@ pub fn search_reindex_document_outbox(
         dedupe_key: Some(format!(
             "{}:{document_id}",
             job_types::SEARCH_REINDEX_DOCUMENT
+        )),
+        available_at,
+    }
+}
+
+/// Places a document's passage highlights in its reader. Requested with every write of the
+/// content a reader shows and with every passage highlight stored without a position.
+pub fn highlight_placement_outbox(
+    document_id: DocumentId,
+    available_at: DateTime<Utc>,
+) -> OutboxEntry {
+    #[expect(
+        clippy::expect_used,
+        reason = "serializing a plain owned struct with no map keys or non-string keys into serde_json::Value cannot fail"
+    )]
+    let payload = serde_json::to_value(PlaceDocumentHighlightsJob { document_id })
+        .expect("PlaceDocumentHighlightsJob serializes");
+    OutboxEntry {
+        job_type: job_types::HIGHLIGHT_PLACE_DOCUMENT.into(),
+        payload,
+        dedupe_key: Some(format!(
+            "{}:{document_id}",
+            job_types::HIGHLIGHT_PLACE_DOCUMENT
         )),
         available_at,
     }

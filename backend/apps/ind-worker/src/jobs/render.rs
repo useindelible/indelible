@@ -71,6 +71,13 @@ pub async fn dispatch_generic_job(
         return Ok(());
     }
 
+    if crate::jobs::highlight_placement::dispatch_generic_job(ctx, envelope.clone())
+        .await?
+        .is_some()
+    {
+        return Ok(());
+    }
+
     if crate::jobs::library_export::dispatch_generic_job(ctx, envelope.clone())
         .await?
         .is_some()
