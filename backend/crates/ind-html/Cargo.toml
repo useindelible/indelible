@@ -13,6 +13,7 @@ ammonia = { workspace = true }
 lol_html = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
+url = { workspace = true }
 
 [lints]
 workspace = true

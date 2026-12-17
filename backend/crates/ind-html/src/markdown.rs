@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 use html2md::{Handle, NodeData, StructuredPrinter, TagHandler, TagHandlerFactory};
 use scraper::{ElementRef, Html, Node, Selector};
+use url::Url;
 
 /// Stand-ins for characters `html2md` does not escape in prose, swapped for their Markdown
 /// escapes after conversion. Private-use characters never mean anything in a page, so any
@@ -17,15 +18,20 @@ use scraper::{ElementRef, Html, Node, Selector};
 const PROSE_BACKTICK: char = '\u{E000}';
 const PROSE_ENTITY_AMPERSAND: char = '\u{E001}';
 
-pub fn html_to_markdown(html: &str) -> String {
-    let fragment = prepared_body_fragment(html);
+/// `base_url` is the page the HTML came from; relative link and image addresses are
+/// resolved against it so they still lead somewhere outside the reader.
+pub fn html_to_markdown(html: &str, base_url: Option<&str>) -> String {
+    let base = base_url
+        .and_then(|url| Url::parse(url).ok())
+        .filter(|url| matches!(url.scheme(), "http" | "https"));
+    let fragment = prepared_body_fragment(html, base.as_ref());
     html2md::parse_html_custom(&fragment, &tag_handlers())
         .trim()
         .replace(PROSE_BACKTICK, "\\`")
         .replace(PROSE_ENTITY_AMPERSAND, "\\&")
 }
 
-fn prepared_body_fragment(html: &str) -> String {
+fn prepared_body_fragment(html: &str, base: Option<&Url>) -> String {
     let mut document = Html::parse_document(html);
     let node_ids = document
         .tree
@@ -60,7 +66,7 @@ fn prepared_body_fragment(html: &str) -> String {
                     .attrs
                     .iter()
                     .map(|(attr, value)| {
-                        let value = attribute_value(&name, &attr.local, value, has_geometry);
+                        let value = attribute_value(&name, &attr.local, value, has_geometry, base);
                         (attr.clone(), value.into())
                     })
                     .collect();
@@ -107,11 +113,17 @@ fn reads_as_entity(after_ampersand: &str) -> bool {
 
 /// `html2md` writes these values into the Markdown unescaped; an image with a size is
 /// copied as HTML instead, which escapes its attributes itself.
-fn attribute_value(element: &str, attr: &str, value: &str, has_geometry: bool) -> String {
+fn attribute_value(
+    element: &str,
+    attr: &str,
+    value: &str,
+    has_geometry: bool,
+    base: Option<&Url>,
+) -> String {
     let value = without_placeholders(value);
     match (element, attr) {
-        ("a", "href") => link_destination(&value),
-        ("img", "src") => link_destination(&value),
+        ("a", "href") => link_destination(&value, base),
+        ("img", "src") => link_destination(&value, base),
         ("img", "alt") if !has_geometry => escape_markdown_chars(&value, "\\[]<>`"),
         ("img", "title") if !has_geometry => escape_markdown_chars(&value, "\\\""),
         ("details" | "summary", _) => escape_html_attribute(&value),
@@ -119,13 +131,20 @@ fn attribute_value(element: &str, attr: &str, value: &str, has_geometry: bool) -
     }
 }
 
-/// Percent-encodes what would end a Markdown link destination early, so the rest of the
-/// address cannot be read as text or HTML. Parentheses are left alone when they pair up,
-/// as in many encyclopedia addresses.
-fn link_destination(address: &str) -> String {
-    let encode_parentheses = !parentheses_pair_up(address);
-    let mut out = String::with_capacity(address.len());
-    for ch in address.chars() {
+/// Resolves a relative address and percent-encodes what would end a Markdown link
+/// destination early, so the rest of the address cannot be read as text or HTML.
+/// Parentheses are left alone when they pair up, as in many encyclopedia addresses.
+fn link_destination(raw: &str, base: Option<&Url>) -> String {
+    let resolved = match base {
+        Some(base) if !raw.is_empty() && !raw.starts_with('#') && Url::parse(raw).is_err() => base
+            .join(raw)
+            .map(String::from)
+            .unwrap_or_else(|_| raw.to_owned()),
+        _ => raw.to_owned(),
+    };
+    let encode_parentheses = !parentheses_pair_up(&resolved);
+    let mut out = String::with_capacity(resolved.len());
+    for ch in resolved.chars() {
         let breaks_destination = ch.is_whitespace()
             || ch.is_control()
             || matches!(ch, '<' | '>' | '"' | '`' | '\\')

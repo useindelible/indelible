@@ -1,5 +1,7 @@
 use ind_html::html_to_markdown;
 
+const PAGE: Option<&str> = Some("https://example.com/posts/one");
+
 const ORDINARY_ARTICLE: &str = r#"<h1>Ownership</h1>
 <p>Each value has <em>one</em> owner, as <a href="https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html">the book</a> and
 <a href="https://en.wikipedia.org/wiki/Rust_(programming_language)">Wikipedia</a> explain.</p>
@@ -17,7 +19,7 @@ const ORDINARY_ARTICLE: &str = r#"<h1>Ownership</h1>
 #[test]
 fn an_ordinary_article_converts_as_it_always_has() {
     assert_eq!(
-        html_to_markdown(ORDINARY_ARTICLE),
+        html_to_markdown(ORDINARY_ARTICLE, PAGE),
         html2md::parse_html(ORDINARY_ARTICLE).trim()
     );
 }
@@ -63,6 +65,18 @@ fn article_text_never_turns_into_markdown_or_html_of_its_own() {
     ];
 
     for (html, expected) in cases {
-        assert_eq!(html_to_markdown(html), expected, "{html}");
+        assert_eq!(html_to_markdown(html, PAGE), expected, "{html}");
     }
+}
+
+#[test]
+fn relative_addresses_resolve_against_the_page() {
+    let html = r##"<p><img src="/rel.png" alt="r"> <a href="../about">about</a>
+        <a href="//cdn.example.org/x">cdn</a> <a href="#notes">notes</a>
+        <a href="mailto:a@example.com">mail</a></p>"##;
+    let expected = "![r](https://example.com/rel.png) [about](https://example.com/about) \
+        [cdn](https://cdn.example.org/x) [notes](#notes) [mail](mailto:a@example.com)";
+
+    assert_eq!(html_to_markdown(html, PAGE), expected);
+    assert!(html_to_markdown(html, None).starts_with("![r](/rel.png) [about](../about)"));
 }
