@@ -230,3 +230,9 @@ pub fn close(actual: &Value, expected: f64, what: &str) {
         "{what}: {actual} is not {expected}"
     );
 }
+
+pub fn close_box(actual: &Value, expected: [f64; 4], what: &str) {
+    for (field, value) in ["x", "y", "width", "height"].into_iter().zip(expected) {
+        close(&actual[field], value, &format!("{what}, {field}"));
+    }
+}
