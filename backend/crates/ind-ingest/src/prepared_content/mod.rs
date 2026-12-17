@@ -122,7 +122,7 @@ impl PreparedContentProvider for AssetBackedPreparedContentProvider {
         &self,
         document_id: DocumentId,
     ) -> Result<Option<String>, AppError> {
-        let Some(_document) = self.document_repo.find_by_id_global(document_id).await? else {
+        let Some(document) = self.document_repo.find_by_id_global(document_id).await? else {
             return Ok(None);
         };
 
@@ -138,7 +138,11 @@ impl PreparedContentProvider for AssetBackedPreparedContentProvider {
         }
 
         let html = load_text_asset(self.object_storage.as_ref(), &asset.s3_key).await?;
-        let markdown = html_to_markdown(&html);
+        let page_url = document
+            .original_url
+            .as_deref()
+            .or(document.canonical_url.as_deref());
+        let markdown = html_to_markdown(&html, page_url);
         if markdown.trim().is_empty() {
             Ok(None)
         } else {
