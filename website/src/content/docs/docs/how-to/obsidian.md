@@ -35,5 +35,20 @@ The plugin appends new highlights and documents into your chosen folder; with
 append-only mode your own edits to those notes are preserved. Customize the markdown
 template from **Settings → Integrations → Obsidian** in the Indelible web app.
 
+## Full document text
+
+Turn on **Export full Reader documents** in the same settings to also get each
+document's full text, in a separate note linked from its highlights note. Articles
+come through as Markdown, so their headings, links, lists and images survive. PDFs and
+EPUBs come through as the plain text Indelible extracted from them. The title is left
+off the top, since the highlights note already shows it.
+
+Earlier versions of Indelible wrote every full-text note as plain text, articles
+included. Each of those notes becomes Markdown the next time its document syncs for
+another reason, such as a new highlight. A full-text note you have edited is never
+overwritten. To convert them all at once, run a full resync: turn on **Resync deleted
+files** in the plugin, delete the base folder, and sync. That rewrites every note in
+the folder, so keep a copy of any note you have edited first.
+
 No operator configuration is needed. The plugin authenticates with your personal API
 token, so it works against any instance.
