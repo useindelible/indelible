@@ -6,7 +6,8 @@
 	import type { HighlightWithNoteResponse } from '$lib/api/generated/types.gen';
 	import { getReaderPreferences } from '$lib/stores/reader-preferences.svelte';
 	import { sanitizeChapterHtml } from '$lib/utils/sanitize-html';
-	import { applyHighlights, type HighlightRange } from '../highlight-utils';
+	import { applyHighlights, resolveHighlightRanges } from '../highlight-utils';
+	import { getVisibleHighlightAnchors } from '../highlight-toolbar-model';
 	import { hasScrollableOverflow, scrollProgressPercent } from '../progress-geometry';
 	import { textPositionAt } from './restore-position';
 	import EpubChapterSection from './EpubChapterSection.svelte';
@@ -288,23 +289,8 @@
 	function applyHighlightsForChapter(index: number, bodyEl: HTMLDivElement) {
 		const chapter = chapterEntries.find((e) => e.index === index);
 		if (!chapter) return;
-
-		const ranges: HighlightRange[] = highlights.flatMap((h) => {
-			const loc = h.locator;
-			if (h.color === 'bookmark' || loc?.type !== 'epub' || loc.chapter !== chapter.key) {
-				return [];
-			}
-			return [
-				{
-					id: h.id,
-					color: h.color,
-					startOffset: 'start_offset' in loc ? (loc.start_offset ?? 0) : 0,
-					endOffset: 'end_offset' in loc ? (loc.end_offset ?? 0) : 0
-				}
-			];
-		});
-
-		applyHighlights(bodyEl, ranges);
+		const anchors = getVisibleHighlightAnchors(highlights, 'epub', chapter.key);
+		applyHighlights(bodyEl, resolveHighlightRanges(bodyEl, anchors).ranges);
 	}
 
 	function handleScroll() {

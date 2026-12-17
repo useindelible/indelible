@@ -297,4 +297,24 @@ describe('EpubScrollView chapter text', () => {
 		);
 		expect(chapter.querySelector('.book-body p')?.getAttribute('style')).toBeNull();
 	});
+
+	it('places a highlight by its text when its stored offset is stale', async () => {
+		const rendered = render(EpubScrollView, {
+			props: {
+				source: bookWithUnlistedChapter(),
+				highlights: [
+					{ ...highlight('spine:1', 23, 36), id: 'hl_stale', text_content: 'harbour sleeps' },
+					{ ...highlight('spine:1', 0, 6), id: 'hl_bookmark', color: 'bookmark' },
+					{ ...highlight('spine:1', 0, 6), id: 'hl_unplaced', locator: null }
+				],
+				initialChapterIndex: 1
+			}
+		});
+
+		const chapter = rendered.container.querySelector<HTMLElement>('[data-chapter-index="1"]')!;
+		await waitFor(() => expect(chapter.querySelector('mark')).not.toBeNull());
+		expect([...chapter.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual([
+			'harbour sleeps'
+		]);
+	});
 });
