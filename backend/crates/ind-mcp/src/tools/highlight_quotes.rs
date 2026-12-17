@@ -208,7 +208,16 @@ impl McpServer {
             .iter()
             .find(|item| marks_same_passage(item, &placement))
         {
-            Some(item) => (item.highlight.id, false, item.note.is_some()),
+            Some(item) => {
+                // A highlight stored before positions were known is drawn from now on.
+                if item.highlight.locator.is_none() {
+                    self.ports
+                        .highlights
+                        .place_unplaced_highlight(user_id, item.highlight.id, placement.locator)
+                        .await?;
+                }
+                (item.highlight.id, false, item.note.is_some())
+            }
             None => {
                 self.highlight_passage(user_id, document_id, placement, draft.color)
                     .await?

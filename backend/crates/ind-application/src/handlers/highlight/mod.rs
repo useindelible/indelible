@@ -8,10 +8,13 @@ mod tests;
 
 use chrono::Utc;
 use futures::future::BoxFuture;
-use ind_domain::{DomainError, Highlight, HighlightId, HighlightNote, Tag, UserId};
+use ind_domain::{
+    DomainError, Highlight, HighlightId, HighlightLocator, HighlightNote, Tag, UserId,
+};
 
 use crate::AppError;
 use crate::event_intents::{highlight_deleted, highlight_noted, highlight_updated};
+use crate::handlers::highlight_placement::placement_effects;
 use crate::handlers::tag::{ensure_room_for, tag_ids_for_change};
 use crate::ports::HighlightOperations;
 use crate::repos::event::MutationSideEffects;
@@ -69,6 +72,23 @@ impl HighlightService {
         self.highlight_repo
             .update_color(id, user_id, &color, effects)
             .await
+    }
+
+    pub async fn place_unplaced_highlight(
+        &self,
+        user_id: UserId,
+        id: HighlightId,
+        locator: HighlightLocator,
+    ) -> Result<(), AppError> {
+        let highlight = self.require_highlight(user_id, id).await?;
+        if highlight.locator.is_some() {
+            return Ok(());
+        }
+        let effects = placement_effects(&highlight, &locator);
+        self.highlight_repo
+            .set_locator(id, user_id, None, &locator, effects)
+            .await?;
+        Ok(())
     }
 
     pub async fn delete_highlight(&self, user_id: UserId, id: HighlightId) -> Result<(), AppError> {
@@ -359,5 +379,14 @@ impl HighlightOperations for HighlightService {
         change: TagChange,
     ) -> BoxFuture<'_, Result<Vec<Tag>, AppError>> {
         Box::pin(self.change_highlight_tags(user_id, highlight_id, tag_names, change))
+    }
+
+    fn place_unplaced_highlight(
+        &self,
+        user_id: UserId,
+        highlight_id: HighlightId,
+        locator: HighlightLocator,
+    ) -> BoxFuture<'_, Result<(), AppError>> {
+        Box::pin(self.place_unplaced_highlight(user_id, highlight_id, locator))
     }
 }

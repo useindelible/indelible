@@ -1,8 +1,10 @@
 use ind_domain::job_types::HIGHLIGHT_PLACE_DOCUMENT;
+use ind_mcp_types::tool;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use super::common::{SaveScenario, assert_json_response, document_id_from_response};
+use super::mcp_support::McpFixture;
 use super::placement_support::{
     by_id, offsets, place_again, slice, synced_highlights, unplaced, updates,
 };
@@ -141,4 +143,45 @@ async fn words_found_more_than_once_are_placed_only_where_context_says() {
         assert_eq!(by_id(&after, &left["id"]), by_id(&before, &left["id"]));
         assert_eq!(updates(&scenario.app, left).await, 0);
     }
+}
+
+#[tokio::test]
+async fn a_quote_gives_its_position_to_the_unplaced_highlight_of_it() {
+    let fixture = McpFixture::new().await;
+    let saved = fixture.readable_document("Rules", PAGE).await;
+    let web = fixture.web_client();
+    let extension = fixture
+        .app
+        .create_extension_session(&fixture.web.user)
+        .await;
+    let stored = assert_json_response(
+        fixture
+            .app
+            .authed_client(&extension)
+            .post_json(
+                &format!("/api/v1/extension/entries/{}/highlights", saved.library_id),
+                &unplaced("Borrowing ends early.", Some("simple. "), None),
+            )
+            .await,
+        StatusCode::CREATED,
+    )
+    .await;
+    let key = fixture.key(&["library:read", "library:write"]).await;
+
+    let quoted = fixture
+        .app
+        .authed_client(&key)
+        .mcp_call(
+            tool::CREATE_HIGHLIGHT,
+            json!({"document": saved.document_id, "quote": "Borrowing ends early."}),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(quoted["created"], false);
+    assert_eq!(quoted["highlight_id"], stored["id"]);
+    let highlights = synced_highlights(&web, &saved.document_id).await;
+    assert_eq!(highlights.len(), 1);
+    assert_eq!(slice(PAGE, &highlights[0]), "Borrowing ends early.");
+    assert_eq!(updates(&fixture.app, &stored).await, 1);
 }
