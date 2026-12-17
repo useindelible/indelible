@@ -24,12 +24,14 @@
 	const hasNext = $derived(isPdf ? currentIndex < totalChapters - 1 : nextEntry != null);
 
 	function prevLabel(): string {
-		if (isPdf) return $t('reader_page_label', { values: { number: currentIndex } });
+		if (isPdf) return hasPrev ? $t('reader_page_label', { values: { number: currentIndex } }) : '';
 		return prevEntry ? chapterLabel(prevEntry, position, $t) : '';
 	}
 
 	function nextLabel(): string {
-		if (isPdf) return $t('reader_page_label', { values: { number: currentIndex + 2 } });
+		if (isPdf) {
+			return hasNext ? $t('reader_page_label', { values: { number: currentIndex + 2 } }) : '';
+		}
 		return nextEntry ? chapterLabel(nextEntry, position + 2, $t) : '';
 	}
 
