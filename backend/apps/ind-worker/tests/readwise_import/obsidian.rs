@@ -63,14 +63,18 @@ async fn obsidian_companions_keep_article_markdown_and_book_text_but_skip_unread
     let s = ReadwiseScenario::new().await;
     let article = SavedDocumentFactory::new(s.user_id)
         .with_title("Ready article")
+        .with_url("https://example.com/posts/ready")
         .insert(s.db.pool())
         .await;
     seed_readable(
         &s,
         article.document_id,
         "<article><h1>Ready article</h1><h2>Why it matters</h2>\
-         <p>Read <a href=\"https://example.com/source\">the source</a> first.</p>\
-         <ul><li>First point</li><li>Second point</li></ul></article>",
+         <p>Read <a href=\"/source\">the source</a> first.</p>\
+         <ul><li>First point</li><li>Second point</li></ul>\
+         <p>See [[secret]] and %%hidden%%.</p>\
+         <pre><code>```dataviewjs\ndv.paragraph(1)\n```</code></pre>\
+         <p><code>= this.file.name</code> &lt;% tp.date.now() %&gt;</p></article>",
     )
     .await;
     let epub = SavedDocumentFactory::new(s.user_id)
@@ -78,7 +82,7 @@ async fn obsidian_companions_keep_article_markdown_and_book_text_but_skip_unread
         .with_document_type(DocumentType::Book)
         .insert(s.db.pool())
         .await;
-    seed_epub_text(&s, epub.document_id, "Obsidian EPUB companion").await;
+    seed_epub_text(&s, epub.document_id, "---\nObsidian EPUB companion").await;
     let pdf = SavedDocumentFactory::new(s.user_id)
         .with_title("Ready PDF")
         .with_document_type(DocumentType::Pdf)
@@ -127,13 +131,18 @@ async fn obsidian_companions_keep_article_markdown_and_book_text_but_skip_unread
         Some(
             "Why it matters\n----------\n\n\
              Read [the source](https://example.com/source) first.\n\n\
-             * First point\n* Second point"
+             * First point\n* Second point\n\n\
+             See [ [secret] ] and % %hidden% %.\n\n\
+             ````\n```dataviewjs\ndv.paragraph(1)\n```\n````\n\n\
+             `\u{200B}= this.file.name` \\<\u{200B}% tp.date.now() %\\>"
         ),
-        "an article keeps its heading, link and list, without the repeated title"
+        "an article keeps its heading, link and list, without the repeated title, \
+         and nothing in it can act on the vault"
     );
     assert_eq!(
         companion(epub.library_entry_id),
-        Some("Obsidian EPUB companion")
+        Some("\\---\nObsidian EPUB companion"),
+        "plain text cannot open with front matter"
     );
     assert_eq!(
         companion(pdf.library_entry_id),
