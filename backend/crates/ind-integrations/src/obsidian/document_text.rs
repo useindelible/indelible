@@ -9,25 +9,27 @@ use super::neutralize::{RawHtml, neutralize_markdown};
 /// top, since the note that links to it already carries the title, and with nothing in it
 /// that Obsidian or its plugins would act on.
 pub fn format_full_document_text(title: &str, content: &DocumentContent) -> Option<String> {
-    let title = title.trim();
-    let body = content.text.trim();
-    if title.is_empty() || body.is_empty() {
+    if title.trim().is_empty() {
         return None;
     }
+    let raw_html = match content.format {
+        DocumentContentFormat::PlainText => RawHtml::Escape,
+        DocumentContentFormat::Markdown => RawHtml::Keep,
+    };
+    document_text_without_title(title, content).map(|body| neutralize_markdown(&body, raw_html))
+}
 
-    let (body, raw_html) = match content.format {
-        DocumentContentFormat::PlainText => (
-            strip_leading_title_boilerplate(title, body).to_owned(),
-            RawHtml::Escape,
-        ),
-        DocumentContentFormat::Markdown => (strip_markdown_title(title, body), RawHtml::Keep),
+/// The document's text as it is, without the title repeated at its top, for a file that
+/// already opens with the title; `None` when nothing else is left.
+pub fn document_text_without_title(title: &str, content: &DocumentContent) -> Option<String> {
+    let title = title.trim();
+    let body = content.text.trim();
+    let body = match content.format {
+        DocumentContentFormat::PlainText => strip_leading_title_boilerplate(title, body).to_owned(),
+        DocumentContentFormat::Markdown => strip_markdown_title(title, body),
     };
     let body = body.trim();
-    if body.is_empty() {
-        None
-    } else {
-        Some(neutralize_markdown(body, raw_html))
-    }
+    (!body.is_empty()).then(|| body.to_owned())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
