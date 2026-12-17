@@ -1,7 +1,6 @@
 import * as apiSdk from '$lib/api';
 import type { EpubTocResponse } from '$lib/api';
 import type { PDFPageProxy, TextItem } from 'pdfjs-dist/types/src/display/api';
-import { spineKey } from './book-chapters';
 
 export type { PDFPageProxy, TextItem };
 
@@ -45,7 +44,7 @@ export interface BookMetadata {
 }
 
 export type BookPageContent =
-	| { type: 'html'; html: string; id: string; title: string; wordCount: number }
+	| { type: 'html'; html: string; title: string }
 	| {
 			type: 'pdf';
 			page: PDFPageProxy;
@@ -131,9 +130,7 @@ export async function createEpubSource(itemId: string): Promise<BookSource> {
 			const content: BookPageContent = {
 				type: 'html',
 				html: (chapterHtml as unknown as string) ?? '',
-				id: tocEntry?.id ?? spineKey(index),
-				title: tocEntry?.title ?? '',
-				wordCount: tocEntry?.wordCount ?? 0
+				title: tocEntry?.title ?? ''
 			};
 
 			chapterCache.set(index, content);
