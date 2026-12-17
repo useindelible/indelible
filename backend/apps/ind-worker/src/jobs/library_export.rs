@@ -18,6 +18,7 @@ use ind_domain::{
     LibraryExport, LibraryExportJob, UserId, job_types,
 };
 use ind_ingest::AssetBackedPreparedContentProvider;
+use ind_integrations::obsidian::document_text_without_title;
 use tokio::time::MissedTickBehavior;
 use zip::write::SimpleFileOptions;
 
@@ -280,7 +281,9 @@ async fn document_text(
 ) -> Option<String> {
     let document_id = item.document.id;
     match load_document_content(content, document_id).await {
-        Ok(content) => content.map(|content| content.text),
+        Ok(content) => {
+            content.and_then(|content| document_text_without_title(&item.document.title, &content))
+        }
         Err(error) => {
             tracing::warn!(
                 %document_id,
