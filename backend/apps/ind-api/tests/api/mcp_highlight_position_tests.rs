@@ -1,5 +1,7 @@
+use ind_mcp_types::tool;
 use ind_test_support::{PdfLine, PdfPage, build_epub, build_pdf};
 use reqwest::StatusCode;
+use serde_json::json;
 
 use super::common::assert_json_response;
 use super::mcp_support::{McpFixture, close, quote, reader_slice, upload};
@@ -190,4 +192,47 @@ async fn a_quote_in_a_pdf_is_placed_on_its_page() {
     .await;
     let none = quote((&mcp, &web), &scan, &[("anything", "no readable text")]).await;
     assert!(none.is_empty());
+}
+
+#[tokio::test]
+async fn a_quote_over_blocks_is_stored_with_their_breaks() {
+    const CHORES: &str = "<html><body><ul><li>Nets are checked by hand.</li>\
+        <li>Hulls are scraped and painted.</li></ul><p>Ropes are coiled<br>and stowed.</p>\
+        </body></html>";
+    let fixture = McpFixture::new().await;
+    let saved = fixture.readable_document("Chores", CHORES).await;
+    let key = fixture.key(&["library:read", "library:write"]).await;
+    let mcp = fixture.app.authed_client(&key);
+    let mut ids = Vec::new();
+    for quote in ["by hand. Hulls are", "coiled and", "by hand.\nHulls are"] {
+        let created = mcp
+            .mcp_call(
+                tool::CREATE_HIGHLIGHT,
+                json!({"document": saved.document_id, "quote": quote}),
+            )
+            .await
+            .unwrap();
+        ids.push((created["highlight_id"].clone(), created["created"].clone()));
+    }
+    assert_eq!(ids[2], (ids[0].0.clone(), json!(false)));
+
+    let stored = assert_json_response(
+        fixture
+            .web_client()
+            .get(&format!(
+                "/api/v1/documents/{}/highlights",
+                saved.document_id
+            ))
+            .await,
+        StatusCode::OK,
+    )
+    .await;
+    let mut texts: Vec<_> = stored["highlights"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|highlight| highlight["text_content"].as_str().unwrap().to_owned())
+        .collect();
+    texts.sort();
+    assert_eq!(texts, ["by hand.\nHulls are", "coiled\nand"]);
 }

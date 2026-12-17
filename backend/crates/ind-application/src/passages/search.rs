@@ -214,6 +214,7 @@ pub fn comparable(text: &str) -> String {
     fold(&[ReaderText {
         text: text.to_owned(),
         breaks: Vec::new(),
+        cells: Vec::new(),
     }])
     .text
 }
