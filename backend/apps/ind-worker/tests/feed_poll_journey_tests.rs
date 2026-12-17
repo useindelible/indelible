@@ -1,5 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use std::sync::Arc;
+
 use chrono::Utc;
 use ind_application::repos::document::DocumentRepository;
 use ind_application::repos::feed::FeedRepository;
@@ -8,7 +10,10 @@ use ind_domain::{
     CanonicalizationConfig, DocumentId, DocumentType, FeedDeliveryState, FeedPollJob, FeedSource,
     FeedSourceId, FeedType, FeedVisibility, NewUrlDocument, canonicalize_url,
 };
-use ind_persistence::repos::{PgDocumentRepository, PgFeedDeliveryRepository, PgFeedRepository};
+use ind_persistence::repos::{
+    PgDocumentRepository, PgFeedDeliveryRepository, PgFeedRepository, PgSearchRepository,
+};
+use ind_search::{SearchEngine, SearchRateLimitDefaults};
 use ind_test_support::{FeedSubscriptionFactory, TestDb, TestWorkerHarness, UserFactory};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -254,6 +259,63 @@ async fn poll_records_conditional_success_failure_and_orphan_cleanup() {
     .await
     .unwrap();
     assert!(feeds.find_source_by_id(orphan.id).await.unwrap().is_none());
+}
+
+/// A feed whose middle entry carries a 1.5 MB image inline, as random base64 text.
+fn feed_with_oversized_entry() -> String {
+    const BASE64: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let next = |state: &u64| Some(state.wrapping_mul(6_364_136_223_846_793_005) + 1);
+    let image: String = std::iter::successors(Some(1_u64), next)
+        .take(1_500_000)
+        .map(|state| char::from(BASE64[(state >> 58) as usize]))
+        .collect();
+    format!(
+        "<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">\
+         <channel><title>Inline images</title>\
+         <item><guid>first</guid><title>Ordinary first</title></item>\
+         <item><guid>inline</guid><title>Pasted picture</title><content:encoded>\
+         <![CDATA[<p>data:image/png;base64,{image}</p>]]></content:encoded></item>\
+         <item><guid>last</guid><title>Ordinary last</title></item></channel></rss>"
+    )
+}
+
+#[tokio::test]
+async fn an_oversized_entry_is_kept_and_found_and_the_rest_of_its_poll_too() {
+    let server = MockServer::start().await;
+    let feed = ResponseTemplate::new(200).set_body_string(feed_with_oversized_entry());
+    Mock::given(path("/inline.xml"))
+        .respond_with(feed)
+        .mount(&server)
+        .await;
+    let db = TestDb::new().await;
+    let ctx = build_worker_ctx(&db).await;
+    let feeds = PgFeedRepository::new(db.pool().clone());
+    let user = UserFactory::new().insert(db.pool()).await;
+    let source = source(format!("{}/inline.xml", server.uri()));
+    feeds.create_source(source.clone()).await.unwrap();
+    let subscription = FeedSubscriptionFactory::new(user.id).with_source(source.clone());
+    subscription.insert(db.pool()).await;
+    let job = FeedPollJob {
+        source_id: source.id,
+    };
+    let polled = ind_worker::jobs::feed::handle_feed_poll(&ctx.feed_jobs(), job).await;
+    let mut stored = Vec::new();
+    for guid in ["first", "inline", "last"] {
+        let entry = feeds
+            .find_source_entry_by_source_guid(source.id, guid)
+            .await;
+        stored.extend(entry.unwrap().map(|_| guid));
+    }
+    assert_eq!(stored, ["first", "inline", "last"]);
+    polled.unwrap();
+    let source = feeds.find_source_by_id(source.id).await.unwrap().unwrap();
+    assert!(source.last_polled_at.is_some());
+    let repo = Arc::new(PgSearchRepository::new(db.pool().clone()));
+    let engine = SearchEngine::new(repo.clone(), repo, SearchRateLimitDefaults::default());
+    let page = engine.search(user.id, "pasted picture", None, 10).await;
+    let hits = page.unwrap().results;
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].title, "Pasted picture");
 }
 
 fn source(poll_url: String) -> FeedSource {

@@ -9,7 +9,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use super::common::{assert_json_response, dispatch_pending_jobs};
-use super::mcp_support::issue_key;
+use super::mcp_support::{issue_key, save_document};
 
 async fn search(client: &AuthedClient<'_>, text: &str) -> Value {
     assert_json_response(
@@ -200,4 +200,19 @@ async fn marking_a_feed_delivery_seen_does_not_materialize_reader_state() {
             .await
             .unwrap();
     assert_eq!((documents, states), (0, 0));
+}
+
+#[tokio::test]
+async fn an_oversized_document_is_indexed_and_found_by_its_opening_words() {
+    let app = spawn_app().await;
+    let web = app.create_web_session().await;
+    // The parser reads each address as three words (address, host and path), so half a
+    // megabyte of them is far more than a text-search vector can hold.
+    let addresses: Vec<String> = (0..40_000).map(|n| format!("{n:x}.bc/{n:x}")).collect();
+    let body = format!("lighthouse keepers {}", addresses.join(" "));
+    let saved = save_document(&app, web.user.id, "Logbook", &body).await;
+
+    let found = search(&app.authed_client(&web), "lighthouse").await;
+    assert_eq!(found["results"][0]["document_id"], saved.document_id);
+    assert_eq!(found["results"].as_array().unwrap().len(), 1);
 }
