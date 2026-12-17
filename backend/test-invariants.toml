@@ -218,7 +218,7 @@ rationale = "Provider timestamp aliases and character offsets must map correctly
 id = "search-cursor-stability"
 risk = "search-correctness"
 owner_layer = "persistence"
-path = "crates/ind-persistence/tests/search_document_fts_tests.rs"
+path = "crates/ind-persistence/tests/search_document_fts_tests/cursor_pagination.rs"
 test = "cursor_pagination_does_not_repeat_boundary_when_scores_decay"
 rationale = "Durable search pagination must not repeat results as recency scores change."
 
