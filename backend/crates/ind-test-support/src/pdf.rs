@@ -1,9 +1,27 @@
 /// A line of 12 pt Helvetica whose baseline starts at `(x, baseline)` in page space,
-/// origin bottom left.
+/// origin bottom left, and runs `angle` degrees anticlockwise from the page's x axis.
 pub struct PdfLine {
-    pub text: &'static str,
+    pub text: String,
     pub x: f64,
     pub baseline: f64,
+    pub angle: i32,
+}
+
+impl PdfLine {
+    /// A line drawn along the page's x axis.
+    pub fn new(text: impl Into<String>, x: f64, baseline: f64) -> Self {
+        Self {
+            text: text.into(),
+            x,
+            baseline,
+            angle: 0,
+        }
+    }
+
+    /// The same line drawn `angle` degrees anticlockwise about its start.
+    pub fn turned(self, angle: i32) -> Self {
+        Self { angle, ..self }
+    }
 }
 
 /// A page of `width` by `height` points. `crop_box` is `[left, bottom, right, top]`.
@@ -46,9 +64,12 @@ pub fn build_pdf(pages: &[PdfPage]) -> Vec<u8> {
                 .replace('\\', "\\\\")
                 .replace('(', "\\(")
                 .replace(')', "\\)");
+            // Rounded so that a quarter turn writes exact zeros, not the error in its cosine.
+            let (sin, cos) = f64::from(line.angle).to_radians().sin_cos();
+            let (sin, cos) = ((sin * 1e6).round() / 1e6, (cos * 1e6).round() / 1e6);
             content.push_str(&format!(
-                "BT /F1 12 Tf {} {} Td ({text}) Tj ET\n",
-                line.x, line.baseline
+                "BT /F1 12 Tf {cos} {sin} {} {cos} {} {} Tm ({text}) Tj ET\n",
+                -sin, line.x, line.baseline
             ));
         }
         if page.lines.is_empty() {

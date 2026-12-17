@@ -125,7 +125,7 @@ async fn a_quote_in_a_pdf_is_placed_on_its_page() {
     let web = fixture.web_client();
     let key = fixture.key(&["library:read", "library:write"]).await;
     let mcp = fixture.app.authed_client(&key);
-    let line = |text, x, baseline| PdfLine { text, x, baseline };
+    let line = PdfLine::new;
     let left = [
         "The first column begins",
         "with a sentence that ques-",
