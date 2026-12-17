@@ -21,6 +21,7 @@ zip = { workspace = true }
 infer = { workspace = true }
 image = { workspace = true }
 pdf_oxide = { workspace = true }
+unicode-normalization = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }

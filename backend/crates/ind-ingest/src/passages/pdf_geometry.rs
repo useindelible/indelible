@@ -12,15 +12,14 @@
 //!
 //! Glyphs are grouped here into the lines they were drawn on, while the page text a quote
 //! is found in follows reading order across columns. The two are tied together by their
-//! letters and digits, which both hold in full: spaces, hyphens at line ends and
-//! punctuation are where they differ.
-
-use std::collections::BTreeMap;
+//! letters and digits: spaces, hyphens at line ends and punctuation are where they differ.
 
 use ind_application::passages::Found;
 use ind_domain::PdfRect;
 use pdf_oxide::document::PdfDocument;
 use pdf_oxide::layout::TextChar;
+
+use super::pdf_letters::{LineLetter, compared, tie};
 
 /// How far a clipped side stays inside the far edges of the page: a coordinate parsed
 /// back from JSON can land one unit in the last place above the sum it was made from,
@@ -192,6 +191,15 @@ fn split_line(band: &mut [Drawn], line: usize, runs: &mut Vec<Run>) {
         .collect();
     steps.sort_by(f64::total_cmp);
     let usual = steps.get(steps.len() / 2).copied();
+    // The library spaces a ligature's letters by a width of its own, which can carry them
+    // past the glyphs drawn after the ligature, though not past the space ending the word.
+    let mut next_space = vec![f64::INFINITY; band.len()];
+    for at in (0..band.len().saturating_sub(1)).rev() {
+        next_space[at] = match &band[at + 1] {
+            next if next.ch.is_whitespace() => next.along,
+            _ => next_space[at + 1],
+        };
+    }
     let mut glyphs = Vec::new();
     for (at, glyph) in band.iter().enumerate() {
         let step = band.get(at + 1).map(|next| next.along - glyph.along);
@@ -202,6 +210,7 @@ fn split_line(band: &mut [Drawn], line: usize, runs: &mut Vec<Run>) {
             (None, Some(step)) if !ends => step,
             _ => reach,
         };
+        let width = width.min(next_space[at] - glyph.along).max(0.0);
         glyphs.push((glyph.ch, glyph.square.then(|| glyph.area(width))));
         if ends {
             runs.push(Run {
@@ -254,38 +263,40 @@ impl PageGeometry {
             .filter_map(Drawn::of)
             .collect();
 
-        let letters = Letters::of(text);
-        let mut glyphs = vec![None; letters.starts.len()];
-        let mut claimed = BTreeMap::new();
-        let mut drawn: Vec<Run> = runs(visible)
-            .into_iter()
-            .map(|run| Run {
-                line: run.line,
-                glyphs: run
-                    .glyphs
-                    .into_iter()
-                    .filter(|(ch, _)| ch.is_alphanumeric())
-                    .collect(),
-            })
-            .collect();
-        // Longer lines claim their place in the text first, so a short line such as a
-        // page number cannot take letters that belong to a line of prose.
-        drawn.sort_by_key(|run| std::cmp::Reverse(run.glyphs.len()));
-        for run in drawn {
-            let wanted: String = run.glyphs.iter().map(|(ch, _)| *ch).collect();
-            let Some(at) = letters.free_occurrence(&wanted, run.glyphs.len(), &claimed) else {
-                continue;
-            };
-            claimed.insert(at, at + run.glyphs.len());
-            for (offset, (_, area)) in run.glyphs.into_iter().enumerate() {
-                if let Some(slot) = glyphs.get_mut(at + offset) {
-                    *slot = Some(Glyph {
-                        line: run.line,
-                        area,
-                    });
+        let runs = runs(visible);
+        let mut lines = Vec::with_capacity(runs.len());
+        let mut areas = Vec::with_capacity(runs.len());
+        for run in &runs {
+            let mut letters = Vec::new();
+            let mut boxes = Vec::new();
+            let mut word = 0;
+            for &(ch, area) in &run.glyphs {
+                word += usize::from(ch.is_whitespace());
+                for letter in compared(ch) {
+                    letters.push(LineLetter { letter, word });
+                    boxes.push(area);
                 }
             }
+            lines.push(letters);
+            areas.push(boxes);
         }
+        let glyphs = tie(text, &lines)
+            .into_iter()
+            .map(|tied| {
+                let tied = tied?;
+                let run = runs.get(tied.line)?;
+                let area = areas
+                    .get(tied.line)?
+                    .get(tied.letters)?
+                    .iter()
+                    .copied()
+                    .reduce(|a, b| Some(a?.union(b?)))?;
+                Some(Glyph {
+                    line: run.line,
+                    area,
+                })
+            })
+            .collect();
         Some(Self {
             view,
             rotation,
@@ -296,7 +307,7 @@ impl PageGeometry {
     /// The boxes of the passage at `found` in the page's `text`; `None` unless every
     /// letter and digit of it was matched to a glyph with a box.
     pub(super) fn boxes(&self, text: &str, found: &Found) -> Option<PassageBoxes> {
-        let letters = |part: &str| part.chars().filter(|ch| ch.is_alphanumeric()).count();
+        let letters = |part: &str| part.chars().flat_map(compared).count();
         let first = letters(&text[..found.start]);
         let count = letters(&text[found.start..found.end]);
         if count == 0 {
@@ -357,46 +368,6 @@ impl PageGeometry {
             180 => (1.0 - across, 1.0 - down),
             270 => (down, 1.0 - across),
             _ => (across, down),
-        }
-    }
-}
-
-/// The letters and digits of a page's text, run together.
-struct Letters {
-    text: String,
-    /// The byte offset in `text` of each letter.
-    starts: Vec<usize>,
-}
-
-impl Letters {
-    fn of(text: &str) -> Self {
-        let text: String = text.chars().filter(|ch| ch.is_alphanumeric()).collect();
-        let starts = text.char_indices().map(|(at, _)| at).collect();
-        Self { text, starts }
-    }
-
-    /// The index of the first letter where `wanted`, `count` letters long, occurs over
-    /// letters no other line has claimed. `claimed` maps each claimed run's first letter
-    /// to the letter after its last.
-    fn free_occurrence(
-        &self,
-        wanted: &str,
-        count: usize,
-        claimed: &BTreeMap<usize, usize>,
-    ) -> Option<usize> {
-        if count == 0 {
-            return None;
-        }
-        let mut from = 0;
-        loop {
-            let byte = *self.starts.get(from)?;
-            let found = byte + self.text.get(byte..)?.find(wanted)?;
-            let at = self.starts.binary_search(&found).ok()?;
-            match claimed.range(..at + count).next_back() {
-                // Any occurrence starting before a claimed run ends overlaps it.
-                Some((_, &end)) if end > at => from = end,
-                _ => return Some(at),
-            }
         }
     }
 }
