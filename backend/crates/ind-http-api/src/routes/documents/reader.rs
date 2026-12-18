@@ -14,6 +14,7 @@ use ind_domain::ArchiveAssetKind;
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Documents",
+    summary = "Get a document's reader view",
 )]
 pub async fn get_document_reader(
     RequireLibraryRead {
@@ -65,6 +66,7 @@ pub async fn get_document_reader(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Documents",
+    summary = "Get a document asset's metadata and download URL",
 )]
 pub async fn get_document_asset(
     RequireDocumentAssetRead {
@@ -103,6 +105,7 @@ pub async fn get_document_asset(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Documents",
+    summary = "Request reprocessing of a document",
 )]
 pub async fn reprocess_document(
     RequireLibraryWrite {

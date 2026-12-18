@@ -118,6 +118,7 @@ pub async fn stream_avatar(
     security(("bearer" = []), ("api_token" = []), ("asset_cookie" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Asset Proxy",
+    summary = "Download a document asset",
 )]
 pub async fn stream_document_asset(
     asset_access: DocumentAssetAccess,

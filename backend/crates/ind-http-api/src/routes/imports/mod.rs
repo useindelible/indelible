@@ -74,6 +74,7 @@ async fn read_multipart_field(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Imports",
+    summary = "Upload files to start an import job",
 )]
 pub async fn upload_import(
     RequireLibraryWrite {
@@ -153,6 +154,7 @@ pub async fn upload_import(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Imports",
+    summary = "Get the status of an import job",
 )]
 pub async fn get_import(
     RequireLibraryRead {
@@ -192,6 +194,7 @@ pub async fn get_import(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Imports",
+    summary = "Roll back an import job",
 )]
 pub async fn rollback_import(
     RequireLibraryWrite {
@@ -241,6 +244,7 @@ fn default_limit() -> i64 {
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Imports",
+    summary = "List recent import jobs",
 )]
 pub async fn list_imports(
     RequireLibraryRead {

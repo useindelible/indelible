@@ -21,6 +21,7 @@ use super::dto::{
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:read"]))),
     tag = "Integrations",
+    summary = "Get Notion export settings",
 )]
 pub async fn get_notion_settings(
     RequireIntegrationsRead {
@@ -59,6 +60,7 @@ pub async fn get_notion_settings(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:write"]))),
     tag = "Integrations",
+    summary = "Update Notion export settings",
 )]
 pub async fn update_notion_settings(
     RequireIntegrationsWrite {
@@ -111,6 +113,7 @@ pub async fn update_notion_settings(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:read"]))),
     tag = "Integrations",
+    summary = "List library entries and their Notion export selection",
 )]
 pub async fn list_notion_export_items(
     RequireIntegrationsRead {
@@ -155,6 +158,7 @@ pub async fn list_notion_export_items(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:write"]))),
     tag = "Integrations",
+    summary = "Select or deselect library entries for Notion export",
 )]
 pub async fn update_notion_export_items(
     RequireIntegrationsWrite {
@@ -232,6 +236,7 @@ fn validate_notion_export_item_selections(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:write"]))),
     tag = "Integrations",
+    summary = "Archive a Notion page and queue its re-export",
 )]
 pub async fn refresh_notion_export_item(
     RequireIntegrationsWrite {

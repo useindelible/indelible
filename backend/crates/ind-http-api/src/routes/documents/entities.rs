@@ -24,6 +24,7 @@ fn require_entity_ops(state: &AppState) -> Result<&dyn EntityOperations, ApiErro
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Documents",
+    summary = "List entities mentioned in a document",
 )]
 pub async fn list_document_entities(
     RequireLibraryRead {

@@ -8,8 +8,7 @@ use ind_application::AppError;
 use ind_application::repos::event::MutationSideEffects;
 use ind_application::repos::highlight::{HighlightRepository, HighlightWrite};
 use ind_domain::{
-    DocumentId, DomainError, Highlight, HighlightId, HighlightNote, NewHighlight, Tag, TagId,
-    UserId,
+    DocumentId, DomainError, Highlight, HighlightId, HighlightNote, NewHighlight, Tag, UserId,
 };
 
 use super::write_helpers::apply_mutation_side_effects_tx;
@@ -287,62 +286,6 @@ impl HighlightRepository for PgHighlightRepository {
         .map_err(map_sqlx_error)?;
 
         Ok(row.map(HighlightNote::from))
-    }
-
-    async fn add_tag(
-        &self,
-        highlight_id: HighlightId,
-        user_id: UserId,
-        tag_id: TagId,
-        effects: MutationSideEffects,
-    ) -> Result<(), AppError> {
-        let now = Utc::now();
-        let mut tx = self.pool.begin().await.map_err(map_sqlx_error)?;
-        // Verify highlight ownership and that the tag belongs to the same user
-        // before associating. ON CONFLICT DO NOTHING makes the call idempotent.
-        sqlx::query!(
-            "INSERT INTO highlight_tags (highlight_id, tag_id, added_at) \
-             SELECT $1, $2, $3 \
-             WHERE EXISTS (SELECT 1 FROM highlights WHERE id = $1 AND user_id = $4) \
-             AND EXISTS (SELECT 1 FROM tags WHERE id = $2 AND user_id = $4) \
-             ON CONFLICT DO NOTHING",
-            highlight_id.into_uuid(),
-            tag_id.into_uuid(),
-            now,
-            user_id.into_uuid(),
-        )
-        .execute(&mut *tx)
-        .await
-        .map_err(map_sqlx_error)?;
-
-        apply_mutation_side_effects_tx(&mut tx, effects).await?;
-        tx.commit().await.map_err(map_sqlx_error)?;
-        Ok(())
-    }
-
-    async fn remove_tag(
-        &self,
-        highlight_id: HighlightId,
-        user_id: UserId,
-        tag_id: TagId,
-        effects: MutationSideEffects,
-    ) -> Result<(), AppError> {
-        let mut tx = self.pool.begin().await.map_err(map_sqlx_error)?;
-        sqlx::query!(
-            "DELETE FROM highlight_tags \
-             WHERE highlight_id = $1 AND tag_id = $2 \
-             AND EXISTS (SELECT 1 FROM highlights WHERE id = $1 AND user_id = $3)",
-            highlight_id.into_uuid(),
-            tag_id.into_uuid(),
-            user_id.into_uuid(),
-        )
-        .execute(&mut *tx)
-        .await
-        .map_err(map_sqlx_error)?;
-
-        apply_mutation_side_effects_tx(&mut tx, effects).await?;
-        tx.commit().await.map_err(map_sqlx_error)?;
-        Ok(())
     }
 
     async fn list_tags(

@@ -3,6 +3,7 @@
 //! to have its completed format-specific canonical asset; progress writes
 //! `user_document_state` without requiring a Library entry.
 
+mod metadata;
 mod port;
 
 use std::sync::Arc;
@@ -27,7 +28,7 @@ use crate::ports::{
     CreateHighlightRequest, DocumentReaderOperations, DocumentReaderView, DocumentReprocessOutput,
     EpubTocAsset, HighlightCreation,
 };
-use crate::repos::document::DocumentRepository;
+use crate::repos::document::{DocumentMetadataEdit, DocumentRepository};
 use crate::repos::document_asset::DocumentAssetRepository;
 use crate::repos::document_note::{DocumentNoteRepository, NoteWrite};
 use crate::repos::document_reprocess::DocumentReprocessRepository;

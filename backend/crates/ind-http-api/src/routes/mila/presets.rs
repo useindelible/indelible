@@ -18,6 +18,7 @@ use super::{parse_prompt_preset_id, require_mila_prompt_preset_ops, validation_e
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:read"]))),
     tag = "Mila",
+    summary = "List Mila prompt presets",
 )]
 pub async fn list_prompt_presets(
     RequireAiRead {
@@ -45,6 +46,7 @@ pub async fn list_prompt_presets(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:write"]))),
     tag = "Mila",
+    summary = "Create a Mila prompt preset",
 )]
 pub async fn create_prompt_preset(
     RequireAiWrite {
@@ -79,6 +81,7 @@ pub async fn create_prompt_preset(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:write"]))),
     tag = "Mila",
+    summary = "Update a Mila prompt preset",
 )]
 pub async fn update_prompt_preset(
     RequireAiWrite {
@@ -109,6 +112,7 @@ pub async fn update_prompt_preset(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:write"]))),
     tag = "Mila",
+    summary = "Delete a Mila prompt preset",
 )]
 pub async fn delete_prompt_preset(
     RequireAiWrite {

@@ -22,6 +22,7 @@ use super::dto::{
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:write"]))),
     tag = "Integrations",
+    summary = "Get or create the Obsidian connection",
 )]
 pub async fn setup_obsidian_connection(
     RequireIntegrationsWrite {
@@ -53,6 +54,7 @@ pub async fn setup_obsidian_connection(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:read"]))),
     tag = "Integrations",
+    summary = "Get Obsidian export settings",
 )]
 pub async fn get_obsidian_settings(
     RequireIntegrationsRead {
@@ -90,6 +92,7 @@ pub async fn get_obsidian_settings(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:write"]))),
     tag = "Integrations",
+    summary = "Update Obsidian export settings",
 )]
 pub async fn update_obsidian_settings(
     RequireIntegrationsWrite {
@@ -129,6 +132,7 @@ pub async fn update_obsidian_settings(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:read"]))),
     tag = "Integrations",
+    summary = "Render a preview of an Obsidian export",
 )]
 pub async fn preview_obsidian_export(
     RequireIntegrationsRead {

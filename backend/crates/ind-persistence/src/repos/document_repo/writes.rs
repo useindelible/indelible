@@ -1,4 +1,7 @@
-use ind_application::repos::document::{DocumentRenderedMetadata, DocumentYoutubeEnrichment};
+use ind_application::repos::document::{
+    DocumentMetadataEdit, DocumentRenderedMetadata, DocumentYoutubeEnrichment,
+};
+use ind_application::repos::event::MutationSideEffects;
 use ind_application::{AppError, normalize_language_tag, text::strip_nul};
 use ind_domain::{
     Document, DocumentId, DocumentOriginType, DomainError, NewOriginDocument, NewUrlDocument,
@@ -7,8 +10,9 @@ use ind_domain::{
 use uuid::Uuid;
 
 use super::PgDocumentRepository;
-use super::rows::map_document_error;
+use super::rows::{DocumentRow, map_document_error};
 use super::tx_writes::{materialize_origin_backed_tx, materialize_url_backed_tx, record_origin_tx};
+use crate::repos::write_helpers::apply_mutation_side_effects_tx;
 
 impl PgDocumentRepository {
     pub(super) async fn set_language_if_missing_impl(
@@ -47,12 +51,16 @@ impl PgDocumentRepository {
         sqlx::query!(
             r#"UPDATE documents
                SET title = CASE
-                       WHEN $3::text IS NOT NULL
+                       WHEN NOT title_user_set
+                            AND $3::text IS NOT NULL
                             AND (btrim(title) = '' OR title = canonical_url OR title = original_url)
                            THEN $3
                        ELSE title
                    END,
-                   author = COALESCE(NULLIF(author, ''), $4),
+                   author = CASE
+                       WHEN author_user_set THEN author
+                       ELSE COALESCE(NULLIF(author, ''), $4)
+                   END,
                    excerpt = COALESCE(NULLIF(excerpt, ''), $5),
                    updated_at = now()
                WHERE id = $1 AND user_id = $2"#,
@@ -184,7 +192,7 @@ impl PgDocumentRepository {
         let result = sqlx::query!(
             r#"UPDATE documents
                SET document_type = 'video',
-                   title = COALESCE($3, title),
+                   title = CASE WHEN title_user_set THEN title ELSE COALESCE($3, title) END,
                    excerpt = COALESCE($4, excerpt),
                    lead_image_url = COALESCE($5, lead_image_url),
                    updated_at = now()
@@ -233,5 +241,50 @@ impl PgDocumentRepository {
 
         tx.commit().await.map_err(map_document_error)?;
         Ok(())
+    }
+
+    pub(super) async fn edit_metadata_impl(
+        &self,
+        user_id: UserId,
+        document_id: DocumentId,
+        edit: DocumentMetadataEdit,
+        effects: MutationSideEffects,
+    ) -> Result<Document, AppError> {
+        let title = edit.title.as_deref().map(strip_nul);
+        let author_edited = edit.author.is_some();
+        let author = edit.author.flatten().as_deref().map(strip_nul);
+        let mut tx = self.pool.begin().await.map_err(map_document_error)?;
+
+        let row = sqlx::query_as!(
+            DocumentRow,
+            "UPDATE documents \
+             SET title = COALESCE($3, title), \
+                 title_user_set = title_user_set OR $3::text IS NOT NULL, \
+                 author = CASE WHEN $4 THEN $5 ELSE author END, \
+                 author_user_set = author_user_set OR $4, \
+                 updated_at = now() \
+             WHERE id = $1 AND user_id = $2 \
+             RETURNING id, user_id, document_type, canonical_url, original_url, content_hash, \
+                       title, author, excerpt, published_at, language, domain, lead_image_url, \
+                       thumbnail_url, word_count, reading_time_minutes, created_at, updated_at",
+            document_id.into_uuid(),
+            user_id.into_uuid(),
+            title,
+            author_edited,
+            author,
+        )
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(map_document_error)?
+        .ok_or_else(|| {
+            AppError::Domain(DomainError::NotFound {
+                entity: "Document",
+                id: document_id.to_string(),
+            })
+        })?;
+
+        apply_mutation_side_effects_tx(&mut tx, effects).await?;
+        tx.commit().await.map_err(map_document_error)?;
+        row.into_document()
     }
 }

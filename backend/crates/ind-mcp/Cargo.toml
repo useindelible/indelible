@@ -1,0 +1,17 @@
+[package]
+name = "ind-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+http = { workspace = true }
+ind-application = { workspace = true }
+ind-domain = { workspace = true }
+ind-mcp-types = { workspace = true }
+rmcp = { workspace = true, features = ["server", "macros", "schemars", "transport-streamable-http-server"] }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

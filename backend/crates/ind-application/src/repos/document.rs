@@ -1,6 +1,7 @@
 use uuid::Uuid;
 
 use crate::error::AppError;
+use crate::repos::event::MutationSideEffects;
 use ind_domain::{
     Document, DocumentId, DocumentOriginType, DocumentProvenance, NewOriginDocument,
     NewUrlDocument, UserId,
@@ -23,6 +24,14 @@ pub struct DocumentRenderedMetadata {
     pub title: Option<String>,
     pub author: Option<String>,
     pub excerpt: Option<String>,
+}
+
+/// A reader's own change to a document's title or author. A field left `None` is untouched;
+/// `author: Some(None)` clears the author.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DocumentMetadataEdit {
+    pub title: Option<String>,
+    pub author: Option<Option<String>>,
 }
 
 /// Repository for the document identity layer of the document/feed/library model.
@@ -121,6 +130,16 @@ pub trait DocumentRepository: Send + Sync {
         document_id: DocumentId,
         language: &str,
     ) -> Result<bool, AppError>;
+
+    /// Applies a reader's edit and marks each edited field as theirs, so the enrichment writes
+    /// below leave it alone from then on. Targeted column update.
+    async fn edit_metadata(
+        &self,
+        user_id: UserId,
+        document_id: DocumentId,
+        edit: DocumentMetadataEdit,
+        effects: MutationSideEffects,
+    ) -> Result<Document, AppError>;
 
     /// Fill metadata resolved from rendered content without replacing values supplied by the
     /// caller or an upstream feed. URL-placeholder titles and absent author/excerpt fields are

@@ -34,6 +34,15 @@ impl DocumentReaderOperations for DocumentReaderService {
         Box::pin(self.reprocess_document(user_id, document_id))
     }
 
+    fn edit_metadata(
+        &self,
+        user_id: UserId,
+        document_id: DocumentId,
+        edit: DocumentMetadataEdit,
+    ) -> BoxFuture<'_, Result<Document, AppError>> {
+        Box::pin(self.edit_metadata(user_id, document_id, edit))
+    }
+
     fn create_highlight(
         &self,
         user_id: UserId,

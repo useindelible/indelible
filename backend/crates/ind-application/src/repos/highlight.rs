@@ -4,9 +4,7 @@ use chrono::{DateTime, Utc};
 
 use crate::error::AppError;
 use crate::repos::event::MutationSideEffects;
-use ind_domain::{
-    DocumentId, Highlight, HighlightId, HighlightNote, NewHighlight, Tag, TagId, UserId,
-};
+use ind_domain::{DocumentId, Highlight, HighlightId, HighlightNote, NewHighlight, Tag, UserId};
 
 /// Result of a create keyed on a caller-supplied id. `IdTaken` means the row already existed
 /// and no side effects were applied, so a replay never re-emits events or reindex work.
@@ -84,20 +82,6 @@ pub trait HighlightRepository: Send + Sync {
         highlight_id: HighlightId,
         user_id: UserId,
     ) -> Result<Option<HighlightNote>, AppError>;
-    async fn add_tag(
-        &self,
-        highlight_id: HighlightId,
-        user_id: UserId,
-        tag_id: TagId,
-        effects: MutationSideEffects,
-    ) -> Result<(), AppError>;
-    async fn remove_tag(
-        &self,
-        highlight_id: HighlightId,
-        user_id: UserId,
-        tag_id: TagId,
-        effects: MutationSideEffects,
-    ) -> Result<(), AppError>;
     async fn list_tags(
         &self,
         highlight_id: HighlightId,

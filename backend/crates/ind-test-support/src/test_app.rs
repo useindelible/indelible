@@ -29,6 +29,7 @@ pub struct TestAppOptions {
     /// streaming 50 MiB.
     pub max_upload_bytes: usize,
     pub api_docs_enabled: bool,
+    pub mcp_enabled: bool,
 }
 
 impl Default for TestAppOptions {
@@ -44,6 +45,7 @@ impl Default for TestAppOptions {
             credential_key_configured: true,
             max_upload_bytes: ind_ingest::MAX_UPLOAD_BYTES,
             api_docs_enabled: true,
+            mcp_enabled: true,
         }
     }
 }
@@ -75,7 +77,7 @@ pub fn test_mila_defaults() -> ind_domain::MilaPlatformDefaults {
 fn test_config(base_url: &str, options: &TestAppOptions) -> ind_api::config::ServerConfig {
     let frontend_url = options.frontend_url.as_deref().unwrap_or(base_url);
     let mut config = serde_json::json!({
-        "server": {"host": "127.0.0.1", "port": 0, "environment": "development", "base_url": base_url, "api_docs_enabled": options.api_docs_enabled},
+        "server": {"host": "127.0.0.1", "port": 0, "environment": "development", "base_url": base_url, "api_docs_enabled": options.api_docs_enabled, "mcp_enabled": options.mcp_enabled},
         "database_url": "postgres://unused",
         "auth": {
             "csrf_secret": "test-csrf-secret",
@@ -341,7 +343,11 @@ impl Drop for TestApp {
 }
 
 impl AuthedClient<'_> {
-    fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+    pub(crate) async fn send(&self, request: reqwest::RequestBuilder) -> reqwest::Response {
+        self.app.send(request).await
+    }
+
+    pub(crate) fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
         self.app
             .client
             .request(method, self.app.url(path))

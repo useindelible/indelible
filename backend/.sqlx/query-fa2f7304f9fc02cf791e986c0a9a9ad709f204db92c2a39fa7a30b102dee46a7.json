@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE documents\n               SET document_type = 'video',\n                   title = CASE WHEN title_user_set THEN title ELSE COALESCE($3, title) END,\n                   excerpt = COALESCE($4, excerpt),\n                   lead_image_url = COALESCE($5, lead_image_url),\n                   updated_at = now()\n               WHERE id = $1 AND user_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fa2f7304f9fc02cf791e986c0a9a9ad709f204db92c2a39fa7a30b102dee46a7"
+}

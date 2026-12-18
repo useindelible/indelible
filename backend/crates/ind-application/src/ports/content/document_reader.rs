@@ -5,6 +5,7 @@ use ind_domain::{
     ReadingPosition, UserDocumentState,
 };
 
+use crate::repos::document::DocumentMetadataEdit;
 use crate::repos::document_note::NoteWrite;
 use crate::repos::epub_format::EpubChapterListState;
 use crate::repos::user_document_state::AppendOutcome;
@@ -78,6 +79,14 @@ pub trait DocumentReaderOperations: Send + Sync {
         user_id: UserId,
         document_id: DocumentId,
     ) -> BoxFuture<'_, Result<DocumentReprocessOutput, AppError>>;
+
+    /// Changes the title or author as the reader's own edit, which later enrichment keeps.
+    fn edit_metadata(
+        &self,
+        user_id: UserId,
+        document_id: DocumentId,
+        edit: DocumentMetadataEdit,
+    ) -> BoxFuture<'_, Result<Document, AppError>>;
 
     fn create_highlight(
         &self,

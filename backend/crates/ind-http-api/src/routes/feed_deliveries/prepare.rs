@@ -25,6 +25,7 @@ fn require_feed_preparation_ops(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Feed",
+    summary = "Prepare upcoming feed deliveries for reading",
 )]
 pub async fn prepare_feed_read_ahead(
     RequireFeedsWrite {
@@ -64,6 +65,7 @@ pub async fn prepare_feed_read_ahead(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Feed",
+    summary = "Prepare a feed delivery for reading and mark it seen",
 )]
 pub async fn prepare_feed_delivery(
     RequireFeedsWrite {

@@ -113,6 +113,13 @@ pub trait LibraryOperations: Send + Sync {
         id: LibraryEntryId,
     ) -> BoxFuture<'_, Result<Option<LibraryEntryWithDocument>, AppError>>;
 
+    /// The caller's library entry for a document named by either of its ids.
+    fn resolve(
+        &self,
+        user_id: UserId,
+        document: DocumentRef,
+    ) -> BoxFuture<'_, Result<Option<LibraryEntryWithDocument>, AppError>>;
+
     fn check_url(
         &self,
         user_id: UserId,

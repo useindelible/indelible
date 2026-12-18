@@ -1,0 +1,24 @@
+mod content;
+mod documents;
+mod highlights;
+mod tags;
+
+use ind_mcp_types::MAX_BULK_ITEMS;
+
+use crate::errors::ToolError;
+
+/// A bulk call is refused whole only when the request itself is malformed.
+/// Anything wrong with one item is reported against that item.
+fn check_bulk_size(count: usize) -> Result<(), ToolError> {
+    match count {
+        0 => Err(ToolError::new("name at least one item")),
+        count if count > MAX_BULK_ITEMS => Err(ToolError::new(format!(
+            "at most {MAX_BULK_ITEMS} items per call, got {count}"
+        ))),
+        _ => Ok(()),
+    }
+}
+
+fn page_size(requested: Option<u32>, default: u32, max: u32) -> u32 {
+    requested.unwrap_or(default).clamp(1, max)
+}
