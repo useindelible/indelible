@@ -1,6 +1,7 @@
 mod category;
 mod document_text;
 mod hash;
+mod neutralize;
 mod paths;
 mod render;
 mod settings;
@@ -11,7 +12,7 @@ mod types;
 mod tests;
 
 pub use category::category_for_item_type;
-pub use document_text::format_full_document_text;
+pub use document_text::{document_text_without_title, format_full_document_text};
 pub use hash::obsidian_content_hash;
 pub use ind_domain::{
     ObsidianExportSettings, default_highlight_header_template, default_highlight_template,

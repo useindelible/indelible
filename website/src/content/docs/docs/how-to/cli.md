@@ -10,14 +10,74 @@ and can do only what that token allows.
 
 ## Install
 
-Build it from source with Rust 1.94.1 or newer:
+`ind` is a single binary with nothing else to install. It needs an instance that serves
+MCP, which is the default.
+
+### Download a binary
+
+Each [release](https://github.com/useindelible/indelible/releases/latest) has one
+archive per system, each with a `.sha256` checksum file beside it:
+
+| System                                       | File                                    |
+| -------------------------------------------- | --------------------------------------- |
+| Linux, x86-64 (Intel or AMD)                 | `ind-x86_64-unknown-linux-musl.tar.gz`  |
+| Linux, ARM64 (Raspberry Pi 4 or 5, Graviton) | `ind-aarch64-unknown-linux-musl.tar.gz` |
+| macOS, Apple silicon                         | `ind-aarch64-apple-darwin.tar.gz`       |
+| macOS, Intel                                 | `ind-x86_64-apple-darwin.tar.gz`        |
+| Windows, x86-64                              | `ind-x86_64-pc-windows-msvc.zip`        |
+
+`uname -m` prints `x86_64` or `aarch64` (`arm64` on a Mac) if you are unsure which one
+you need. The Linux binaries are statically linked, so the same file runs on any
+distribution, old or new, glibc or musl (Alpine). They need only the system's CA
+certificates to check the instance's HTTPS certificate; a minimal container image may
+lack them until you install its `ca-certificates` package.
+
+On Linux or macOS, download the archive and its checksum, check it, and put `ind` on
+your `PATH`:
+
+```bash
+file=ind-x86_64-unknown-linux-musl.tar.gz   # the file for your system
+base=https://github.com/useindelible/indelible/releases/latest/download
+curl -fL --remote-name-all "$base/$file" "$base/$file.sha256"
+sha256sum -c "$file.sha256"                 # on macOS: shasum -a 256 -c "$file.sha256"
+tar -xzf "$file"
+sudo install -m 755 "${file%.tar.gz}/ind" /usr/local/bin/ind
+ind --version
+```
+
+Without `sudo`, copy `ind` to `~/.local/bin` instead and make sure that folder is on your
+`PATH`.
+
+On Windows, download the `.zip` and its `.sha256` from the release, then in PowerShell
+check the archive and unpack it:
+
+```powershell
+$file = "ind-x86_64-pc-windows-msvc.zip"
+(Get-FileHash $file -Algorithm SHA256).Hash -eq (Get-Content "$file.sha256").Split(" ")[0]
+Expand-Archive $file -DestinationPath .
+```
+
+The check must print `True`. Then move `ind-x86_64-pc-windows-msvc\ind.exe` to a folder
+on your `PATH`.
+
+#### macOS: "Apple could not verify ind"
+
+The macOS binaries are not signed with an Apple Developer ID. A file downloaded with a
+browser is marked as quarantined, and macOS refuses to run an unsigned binary that
+carries the mark. `curl`, as above, does not add it. If macOS stops `ind`, clear the
+mark once:
+
+```bash
+xattr -d com.apple.quarantine /usr/local/bin/ind
+```
+
+### Build from source
+
+With a current stable Rust (Cargo says so if yours is too old):
 
 ```bash
 cargo install --locked --git https://github.com/useindelible/indelible ind-cli
 ```
-
-This installs a single `ind` binary. It needs an instance that serves MCP, which is the
-default.
 
 ## Sign in
 
@@ -32,8 +92,8 @@ address in a small config file, the token in your system keychain. `ind status` 
 which instance is in use and whether the token can read or also change the library.
 `ind logout` forgets both.
 
-In a script or a CI job, set the two environment variables instead. They take
-precedence over what `ind login` stored:
+In a script, a CI job, or on a server with no keychain service, set the two environment
+variables instead. They take precedence over what `ind login` stored:
 
 ```bash
 export IND_URL=https://read.example.com

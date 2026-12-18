@@ -72,22 +72,28 @@ impl DocumentContentService {
         document_id: DocumentId,
     ) -> Result<Option<DocumentContent>, AppError> {
         self.require_owned(user_id, document_id).await?;
-
-        if let Some(text) = self.content.load_markdown_for_document(document_id).await? {
-            return Ok(Some(DocumentContent {
-                format: DocumentContentFormat::Markdown,
-                text,
-            }));
-        }
-        let text = self
-            .content
-            .load_stored_text_for_document(document_id)
-            .await?;
-        Ok(text.map(|text| DocumentContent {
-            format: DocumentContentFormat::PlainText,
-            text,
-        }))
+        load_document_content(self.content.as_ref(), document_id).await
     }
+}
+
+/// The document's text as a reader or an export should see it: Markdown where the document
+/// has rendered HTML, and the stored plain text otherwise, which is all a PDF or an EPUB has
+/// to offer. Never checks ownership; callers that serve a user settle that first.
+pub async fn load_document_content(
+    content: &dyn PreparedContentProvider,
+    document_id: DocumentId,
+) -> Result<Option<DocumentContent>, AppError> {
+    if let Some(text) = content.load_markdown_for_document(document_id).await? {
+        return Ok(Some(DocumentContent {
+            format: DocumentContentFormat::Markdown,
+            text,
+        }));
+    }
+    let text = content.load_stored_text_for_document(document_id).await?;
+    Ok(text.map(|text| DocumentContent {
+        format: DocumentContentFormat::PlainText,
+        text,
+    }))
 }
 
 impl DocumentContentOperations for DocumentContentService {

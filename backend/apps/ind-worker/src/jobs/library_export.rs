@@ -6,18 +6,19 @@ use std::time::Duration;
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use ind_application::AppError;
+use ind_application::handlers::document_content::load_document_content;
 use ind_application::handlers::library_export::markdown::{
     ExportedDocument, ExportedHighlight, file_stem, render,
 };
 use ind_application::repos::highlight::HighlightRepository;
 use ind_application::repos::library_export::LibraryExportRepository;
-use ind_application::repos::prepared_content::PreparedContentProvider;
 use ind_application::storage::ObjectStorage;
 use ind_domain::{
     GenericJobEnvelope, HighlightId, LIBRARY_EXPORT_MAX_BYTES, LibraryEntryWithDocument,
     LibraryExport, LibraryExportJob, UserId, job_types,
 };
 use ind_ingest::AssetBackedPreparedContentProvider;
+use ind_integrations::obsidian::document_text_without_title;
 use tokio::time::MissedTickBehavior;
 use zip::write::SimpleFileOptions;
 
@@ -272,9 +273,6 @@ async fn document_markdown(
     }))
 }
 
-/// Markdown where the document has readable HTML, and the extracted plain text otherwise,
-/// which is all a PDF or an EPUB has to offer.
-///
 /// A document whose stored text cannot be read is still worth exporting for its metadata
 /// and highlights; refusing the whole library over one bad asset is not.
 async fn document_text(
@@ -282,21 +280,18 @@ async fn document_text(
     item: &LibraryEntryWithDocument,
 ) -> Option<String> {
     let document_id = item.document.id;
-    let unavailable = |error: AppError| {
-        tracing::warn!(
-            %document_id,
-            %error,
-            "library export: document text unavailable, exporting without it"
-        );
-        None
-    };
-    match content.load_markdown_for_document(document_id).await {
-        Ok(Some(markdown)) => Some(markdown),
-        Ok(None) => content
-            .load_stored_text_for_document(document_id)
-            .await
-            .unwrap_or_else(unavailable),
-        Err(error) => unavailable(error),
+    match load_document_content(content, document_id).await {
+        Ok(content) => {
+            content.and_then(|content| document_text_without_title(&item.document.title, &content))
+        }
+        Err(error) => {
+            tracing::warn!(
+                %document_id,
+                %error,
+                "library export: document text unavailable, exporting without it"
+            );
+            None
+        }
     }
 }
 

@@ -3563,6 +3563,7 @@ dependencies = [
  "scraper",
  "serde",
  "thiserror 2.0.18",
+ "url",
 ]
 
 [[package]]
@@ -3648,6 +3649,7 @@ dependencies = [
  "ind-html",
  "minijinja",
  "percent-encoding",
+ "pulldown-cmark",
  "reqwest 0.13.2",
  "scraper",
  "serde",

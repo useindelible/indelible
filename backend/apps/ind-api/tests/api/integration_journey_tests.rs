@@ -74,6 +74,37 @@ async fn obsidian_journey_provisions_permissioned_access_and_previews_settings()
             .unwrap()
             .contains("source: indelible")
     );
+    let extension = app.create_extension_session(&session.user).await;
+    let article = response(
+        app.authed_client(&extension)
+            .post_json(
+                "/api/v1/extension/reader-save",
+                &json!({
+                    "url": "https://example.com/obsidian-preview",
+                    "title": "Preview article",
+                    "reader_html": "<article><h1>Preview article</h1><h2>Part</h2>\
+                        <p>See <a href=\"https://example.com/a\">this</a>.</p></article>",
+                }),
+            )
+            .await,
+        StatusCode::ACCEPTED,
+    )
+    .await;
+    let article_preview = response(
+        client
+            .post_json(
+                &format!("/api/v1/integrations/{connection_id}/obsidian/preview"),
+                &json!({"library_entry_id": article["library_entry_id"]}),
+            )
+            .await,
+        StatusCode::OK,
+    )
+    .await;
+    assert_eq!(
+        article_preview["full_document_text"],
+        "Part\n----------\n\nSee [this](https://example.com/a).",
+        "the preview shows the companion the export writes"
+    );
 
     let saved = response(
         client

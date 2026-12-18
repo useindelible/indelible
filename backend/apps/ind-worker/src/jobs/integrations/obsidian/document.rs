@@ -1,6 +1,6 @@
 use ind_application::AppError;
+use ind_application::handlers::document_content::load_document_content;
 use ind_application::repos::highlight::HighlightRepository;
-use ind_application::repos::prepared_content::PreparedContentProvider;
 use ind_domain::{
     Document, DocumentType, Highlight, HighlightLocator, HighlightSourceLocator, ItemType,
     LibraryEntry, UserId,
@@ -14,8 +14,8 @@ use tracing::warn;
 
 use crate::context::IntegrationJobDeps;
 
-/// `DocumentType` and `ItemType` are identical 1:1 enums; the Obsidian render model still speaks
-/// `ItemType` (renamed in a later phase), so map across at the boundary.
+/// `DocumentType` and `ItemType` are identical 1:1 enums; the Obsidian render model speaks
+/// `ItemType`, so map across at the boundary.
 fn item_type_from_document_type(document_type: DocumentType) -> ItemType {
     match document_type {
         DocumentType::Article => ItemType::Article,
@@ -69,9 +69,9 @@ pub(super) async fn build_render_document(
 
     let full_document_text = if settings.export_all_reader_documents {
         match full_content_provider {
-            Some(provider) => match provider.load_stored_text_for_document(document.id).await {
-                Ok(Some(markdown)) if !markdown.trim().is_empty() => {
-                    format_full_document_text(&document.title, &markdown)
+            Some(provider) => match load_document_content(provider, document.id).await {
+                Ok(Some(content)) if !content.text.trim().is_empty() => {
+                    format_full_document_text(&document.title, &content)
                 }
                 Ok(_) => {
                     warn!(

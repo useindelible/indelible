@@ -239,7 +239,8 @@ async fn several_passages_are_highlighted_and_a_highlight_is_updated() {
 async fn words_apart_and_run_together_are_different_passages() {
     const PLACES: &str = "<html><body><p>It is nowhere; now here we are.</p>\
         <p>Set in <b>bold</b>face type.</p>\
-        <p>Read <a href=\"https://example.com/docs\">the docs</a> first.</p></body></html>";
+        <p>Read <a href=\"https://example.com/docs\">the docs</a> first.</p>\
+        <p>Type &lt;br&gt;, &amp;amp; and `ticks`.</p></body></html>";
     let fixture = McpFixture::new().await;
     let saved = fixture.readable_document("Places", PLACES).await;
     let key = fixture.key(&["library:read", "library:write"]).await;
@@ -298,4 +299,32 @@ async fn words_apart_and_run_together_are_different_passages() {
         (&json!(true), &json!(false))
     );
     assert_eq!(linked["highlight_id"], plain["highlight_id"]);
+
+    // Characters the page shows as text stay text in that Markdown, so a quote copied
+    // from it is still found.
+    let read = mcp
+        .mcp_call(tool::GET_DOCUMENT, json!({"document": saved.library_id}))
+        .await
+        .unwrap();
+    let copied = read["content"]["text"]
+        .as_str()
+        .unwrap()
+        .lines()
+        .find(|line| line.starts_with("Type"))
+        .unwrap()
+        .to_owned();
+    let escaped = mcp
+        .mcp_call(
+            tool::CREATE_HIGHLIGHT,
+            json!({"document": saved.document_id, "quote": copied}),
+        )
+        .await
+        .unwrap();
+    let as_shown = highlight_quote("Type <br>, &amp; and `ticks`.")
+        .await
+        .unwrap();
+    assert_eq!(
+        escaped["highlight_id"], as_shown["highlight_id"],
+        "{copied}"
+    );
 }
