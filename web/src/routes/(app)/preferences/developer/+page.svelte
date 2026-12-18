@@ -430,7 +430,9 @@
 		margin: 0 auto;
 	}
 
-	@media (max-width: 720px) {
+	/* The settings pane is a size container: its width, not the window's, decides,
+	   since the app sidebar and settings nav take room on wide windows too. */
+	@container (max-width: 720px) {
 		.settings-body {
 			padding: 24px 20px 16px;
 		}
