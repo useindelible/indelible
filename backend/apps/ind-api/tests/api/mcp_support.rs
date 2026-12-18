@@ -122,14 +122,6 @@ pub async fn issue_key(
     TestPersonalAccessToken::new(created["raw_token"].as_str().expect("raw token"))
 }
 
-/// What the search index holds for one part of a document: the whole of it, or one
-/// chapter of a book, given as its key and title.
-pub struct Indexed<'a> {
-    pub chapter: Option<(&'a str, &'a str)>,
-    pub highlights: &'a str,
-    pub body: &'a str,
-}
-
 /// A readable, searchable article in the user's library.
 pub async fn save_document(
     app: &TestApp,
@@ -137,20 +129,16 @@ pub async fn save_document(
     title: &str,
     body: &str,
 ) -> SavedDocument {
-    let whole = Indexed {
-        chapter: None,
-        highlights: "",
-        body,
-    };
-    save_indexed(app, user_id, title, &[whole]).await
+    save_indexed(app, user_id, title, "", body).await
 }
 
-/// A readable article in the user's library whose search index holds `parts`.
+/// A readable article in the user's library whose search index holds `highlights` and `body`.
 pub async fn save_indexed(
     app: &TestApp,
     user_id: UserId,
     title: &str,
-    parts: &[Indexed<'_>],
+    highlights: &str,
+    body: &str,
 ) -> SavedDocument {
     let document = DocumentFactory::new(user_id)
         .with_document_type(DocumentType::Article)
@@ -174,32 +162,26 @@ pub async fn save_indexed(
         .insert(app.pool())
         .await;
     let now = Utc::now();
-    for part in parts {
-        let (document_kind, section_key, section_title) = match part.chapter {
-            Some((key, title)) => (SearchDocumentKind::EpubChapter, key, Some(title.into())),
-            None => (SearchDocumentKind::Item, "", None),
-        };
-        PgSearchRepository::new(app.pool().clone())
-            .upsert_search_document(&SearchDocument {
-                id: SearchDocumentId::new(),
-                source: SearchDocumentSource::Document {
-                    document_id: document.id,
-                },
-                user_id,
-                document_kind,
-                section_key: section_key.into(),
-                section_title,
-                title: title.into(),
-                body_text: part.body.into(),
-                highlight_text: part.highlights.into(),
-                metadata_text: String::new(),
-                search_config: "simple".into(),
-                saved_at: now,
-                updated_at: now,
-            })
-            .await
-            .unwrap();
-    }
+    PgSearchRepository::new(app.pool().clone())
+        .upsert_search_document(&SearchDocument {
+            id: SearchDocumentId::new(),
+            source: SearchDocumentSource::Document {
+                document_id: document.id,
+            },
+            user_id,
+            document_kind: SearchDocumentKind::Item,
+            section_key: String::new(),
+            section_title: None,
+            title: title.into(),
+            body_text: body.into(),
+            highlight_text: highlights.into(),
+            metadata_text: String::new(),
+            search_config: "simple".into(),
+            saved_at: now,
+            updated_at: now,
+        })
+        .await
+        .unwrap();
 
     SavedDocument {
         document_id: document.id.to_string(),

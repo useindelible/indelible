@@ -18,21 +18,6 @@ pub(crate) fn build_document_metadata_text(document: &Document, note: Option<&st
     .join("\n")
 }
 
-/// Metadata text for a durable document section (EPUB chapter) row.
-pub(crate) fn build_document_section_metadata_text(document: &Document) -> String {
-    [
-        document.author.as_deref().unwrap_or_default(),
-        document.domain.as_deref().unwrap_or_default(),
-        document.original_url.as_deref().unwrap_or_default(),
-        document.canonical_url.as_deref().unwrap_or_default(),
-    ]
-    .iter()
-    .filter(|segment| !segment.trim().is_empty())
-    .map(|segment| segment.trim())
-    .collect::<Vec<_>>()
-    .join("\n")
-}
-
 pub(crate) fn join_highlights(highlights: &[SearchIndexedHighlight]) -> String {
     highlights
         .iter()

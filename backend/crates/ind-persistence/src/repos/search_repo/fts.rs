@@ -94,6 +94,14 @@ impl PgSearchRepository {
                         OR sd.document_tsv @@ (websearch_to_tsquery('english'::regconfig, $2) || websearch_to_tsquery('simple'::regconfig, $2))
                   )
                   AND (
+                        $2::text IS NULL
+                        OR public.search_row_is_narrowest_match(
+                            sd.document_id,
+                            sd.section_key,
+                            websearch_to_tsquery('english'::regconfig, $2) || websearch_to_tsquery('simple'::regconfig, $2)
+                        )
+                  )
+                  AND (
                         cardinality($3::text[]) = 0
                         OR EXISTS (
                             SELECT 1

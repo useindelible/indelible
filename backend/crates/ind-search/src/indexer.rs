@@ -10,9 +10,7 @@ use ind_domain::{
     SearchIndexedHighlight,
 };
 
-use crate::metadata::{
-    build_document_metadata_text, build_document_section_metadata_text, join_highlights,
-};
+use crate::metadata::{build_document_metadata_text, join_highlights};
 
 pub(crate) const MAX_INDEXED_TEXT_BYTES: usize = 512 * 1024;
 const MAX_TITLE_BYTES: usize = 16 * 1024;
@@ -94,6 +92,9 @@ impl SearchIndexer {
                 let chapter_highlights = chapter_highlights_by_section
                     .remove(&parent.key)
                     .unwrap_or_default();
+                // A chapter matches on its own words only. The book's title and author live on
+                // the whole-book row, so a search for them finds the book once, not once per
+                // chapter; results take their title from the document itself.
                 documents.push(cap_search_document(SearchDocument {
                     id: SearchDocumentId::new(),
                     source: SearchDocumentSource::Document { document_id },
@@ -101,10 +102,10 @@ impl SearchIndexer {
                     document_kind: SearchDocumentKind::EpubChapter,
                     section_key: parent.key.clone(),
                     section_title: parent.title.clone(),
-                    title: document.title.clone(),
+                    title: String::new(),
                     body_text: parent.text.clone(),
                     highlight_text: join_highlights(&chapter_highlights),
-                    metadata_text: build_document_section_metadata_text(&document),
+                    metadata_text: String::new(),
                     search_config: search_config.clone(),
                     saved_at: document.created_at,
                     updated_at: now,
