@@ -70,12 +70,18 @@
 	}: Props = $props();
 
 	let issueOpener: HTMLButtonElement | null = null;
+	let issueButton = $state<HTMLButtonElement | undefined>(undefined);
 	let revoking = $state<ApiTokenResponse | null>(null);
 
 	function confirmRevoke() {
 		if (!revoking) return;
 		onRevokeToken(revoking.id);
 		revoking = null;
+	}
+
+	function dismissToken() {
+		onDismissToken();
+		issueButton?.focus();
 	}
 
 	function closeIssue() {
@@ -101,6 +107,7 @@
 			<button
 				type="button"
 				class="btn primary"
+				bind:this={issueButton}
 				onclick={(event) => {
 					issueOpener = event.currentTarget;
 					onOpenIssue();
@@ -220,7 +227,7 @@
 			onSubmit={onSubmitIssueToken}
 		/>
 
-		<TokenRevealCard token={revealToken} {copied} onCopy={onCopyToken} onDismiss={onDismissToken} />
+		<TokenRevealCard token={revealToken} {copied} onCopy={onCopyToken} onDismiss={dismissToken} />
 
 		{#if revoking}
 			<ConfirmDialog
