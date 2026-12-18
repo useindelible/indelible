@@ -40,7 +40,9 @@ pub use middleware::{
     clear_asset_cookie, clear_refresh_cookie, csrf_middleware, extract_refresh_cookie,
     set_asset_cookie, set_refresh_cookie,
 };
-pub use openapi::{ApiDoc, scalar_ui, swagger_ui};
+pub use openapi::{
+    API_DOCS_SPEC_PATH, API_DOCS_UI_PATH, ApiDoc, openapi_document, public_api_document, swagger_ui,
+};
 pub use response::{ApiResponse, EmptyResponse, PaginatedResponse};
 pub use routes::{
     account_routes, archive_routes, asset_proxy_routes, auth_routes, collection_routes,

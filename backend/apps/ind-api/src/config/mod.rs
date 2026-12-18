@@ -2,30 +2,19 @@ use std::time::Duration;
 
 use config::{Config, File, FileFormat};
 use secrecy::{ExposeSecret, SecretString};
-use std::collections::HashSet;
-use url::Url;
 
 use ind_application::asset_serving::AssetServingMode;
 use ind_domain::ai::MILA_EMBEDDING_DIM;
 use ind_http_api::middleware::rate_limit::{RateLimitConfig, RateLimitRule};
 
+mod env;
 mod settings;
 
+use env::{EnvSource, ProcessEnv, parse_bool, parse_csv, parse_i64};
+use settings::validate_extension_redirect_uris;
 pub use settings::*;
 
 pub(super) const DEFAULT_DEV_PORT: u16 = 38473;
-
-trait EnvSource {
-    fn get(&self, key: &str) -> Option<String>;
-}
-
-struct ProcessEnv;
-
-impl EnvSource for ProcessEnv {
-    fn get(&self, key: &str) -> Option<String> {
-        std::env::var(key).ok()
-    }
-}
 
 impl ServerConfig {
     /// Loads configuration from `configurations/base.toml` and
@@ -44,7 +33,7 @@ impl ServerConfig {
     /// validation in `validate()` rejects any startup that still uses those placeholder values.
     ///
     /// The following environment variables are recognised:
-    ///   IND_ENV, IND_HOST, IND_PORT, IND_BASE_URL, DATABASE_URL, CSRF_SECRET,
+    ///   IND_ENV, IND_HOST, IND_PORT, IND_BASE_URL, API_DOCS_ENABLED, DATABASE_URL, CSRF_SECRET,
     ///   COOKIE_DOMAIN, CORS_ORIGINS (comma-separated), JWT_SECRET, FRONTEND_URL,
     ///   EXTENSION_REDIRECT_URIS (comma-separated),
     ///   RUST_LOG, GOOGLE_CLIENT_ID/SECRET, APPLE_CLIENT_ID/TEAM_ID/KEY_ID,
@@ -100,6 +89,7 @@ impl ServerConfig {
                 format!("http://localhost:{DEFAULT_DEV_PORT}"),
             )?
             .set_default("server.web_root", "./web")?
+            .set_default("server.api_docs_enabled", true)?
             .set_default("log_level", "info")?
             .set_default("rate_limit.login.requests", 5_i64)?
             .set_default("rate_limit.login.window_secs", 30_i64)?
@@ -186,6 +176,10 @@ impl ServerConfig {
             .set_override_option("server.environment", env.get("IND_ENV"))?
             .set_override_option("server.base_url", env.get("IND_BASE_URL"))?
             .set_override_option("server.web_root", env.get("WEB_ROOT"))?
+            .set_override_option(
+                "server.api_docs_enabled",
+                parse_bool(env, "API_DOCS_ENABLED"),
+            )?
             .set_override_option("database_url", env.get("DATABASE_URL"))?
             .set_override_option("auth.csrf_secret", env.get("CSRF_SECRET"))?
             .set_override_option("auth.jwt_secret", env.get("JWT_SECRET"))?
@@ -569,65 +563,6 @@ impl ServerConfig {
             ),
         }
     }
-}
-
-fn validate_extension_redirect_uris(values: &[String]) -> anyhow::Result<Vec<String>> {
-    if values.is_empty() {
-        anyhow::bail!("EXTENSION_REDIRECT_URIS must contain at least one callback URL");
-    }
-
-    let mut seen = HashSet::with_capacity(values.len());
-    let mut normalized = Vec::with_capacity(values.len());
-    for value in values {
-        if value.contains('*') {
-            anyhow::bail!("EXTENSION_REDIRECT_URIS must not contain wildcards: {value}");
-        }
-
-        let url = Url::parse(value).map_err(|error| {
-            anyhow::anyhow!("invalid EXTENSION_REDIRECT_URIS value {value}: {error}")
-        })?;
-        if url.scheme() != "https" {
-            anyhow::bail!("EXTENSION_REDIRECT_URIS must use https: {value}");
-        }
-        if url.host_str().is_none() {
-            anyhow::bail!("EXTENSION_REDIRECT_URIS must include a host: {value}");
-        }
-        if !url.username().is_empty() || url.password().is_some() {
-            anyhow::bail!("EXTENSION_REDIRECT_URIS must not include credentials: {value}");
-        }
-        if url.query().is_some() || url.fragment().is_some() {
-            anyhow::bail!("EXTENSION_REDIRECT_URIS must not include a query or fragment: {value}");
-        }
-
-        let canonical = url.to_string();
-        if !seen.insert(canonical.clone()) {
-            anyhow::bail!("EXTENSION_REDIRECT_URIS contains a duplicate callback: {canonical}");
-        }
-        normalized.push(canonical);
-    }
-
-    Ok(normalized)
-}
-
-fn parse_i64(env: &impl EnvSource, key: &str) -> Option<i64> {
-    env.get(key).and_then(|value| ind_config::parse_i64(&value))
-}
-
-fn parse_bool(env: &impl EnvSource, key: &str) -> Option<bool> {
-    env.get(key)
-        .and_then(|value| ind_config::parse_bool(&value))
-}
-
-fn parse_csv(env: &impl EnvSource, key: &str) -> Option<Vec<String>> {
-    env.get(key).map(|value| {
-        value
-            .split(',')
-            .flat_map(|part| part.split_whitespace())
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(ToOwned::to_owned)
-            .collect()
-    })
 }
 
 #[cfg(test)]

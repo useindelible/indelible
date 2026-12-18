@@ -215,6 +215,13 @@ impl IntoResponse for ApiError {
             );
         }
 
+        if status == StatusCode::UNAUTHORIZED {
+            response.headers_mut().insert(
+                http::header::WWW_AUTHENTICATE,
+                http::HeaderValue::from_static("Bearer"),
+            );
+        }
+
         if let Self::InsufficientPermissions { required } = &self {
             let scope = required
                 .iter()

@@ -28,6 +28,7 @@ pub struct TestAppOptions {
     /// `storage.max_upload_bytes`; lower it so a test can cross the cap without
     /// streaming 50 MiB.
     pub max_upload_bytes: usize,
+    pub api_docs_enabled: bool,
 }
 
 impl Default for TestAppOptions {
@@ -42,6 +43,7 @@ impl Default for TestAppOptions {
             notion_oauth_configured: false,
             credential_key_configured: true,
             max_upload_bytes: ind_ingest::MAX_UPLOAD_BYTES,
+            api_docs_enabled: true,
         }
     }
 }
@@ -73,7 +75,7 @@ pub fn test_mila_defaults() -> ind_domain::MilaPlatformDefaults {
 fn test_config(base_url: &str, options: &TestAppOptions) -> ind_api::config::ServerConfig {
     let frontend_url = options.frontend_url.as_deref().unwrap_or(base_url);
     let mut config = serde_json::json!({
-        "server": {"host": "127.0.0.1", "port": 0, "environment": "development", "base_url": base_url},
+        "server": {"host": "127.0.0.1", "port": 0, "environment": "development", "base_url": base_url, "api_docs_enabled": options.api_docs_enabled},
         "database_url": "postgres://unused",
         "auth": {
             "csrf_secret": "test-csrf-secret",

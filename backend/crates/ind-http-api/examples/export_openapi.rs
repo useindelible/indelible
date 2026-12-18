@@ -2,66 +2,30 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-use ind_http_api::ApiDoc;
-use utoipa::OpenApi;
+use ind_http_api::{openapi_document, public_api_document};
 
-/// Replace inline `data` array items in `PaginatedResponse_*` schemas with `$ref` to the
-/// standalone component type. utoipa inlines generic type parameters, producing duplicate
-/// inline schemas that code generators (Fabrikt, openapi-ts) emit as separate `*Data` classes.
-fn dedup_paginated_data_items(spec: &mut serde_json::Value) {
-    let schemas = match spec
-        .pointer_mut("/components/schemas")
-        .and_then(|v| v.as_object_mut())
-    {
-        Some(s) => s,
-        None => return,
-    };
-
-    // Collect the standalone schema names so we know what $refs are available.
-    let standalone_names: Vec<String> = schemas.keys().cloned().collect();
-
-    // For each PaginatedResponse_Foo, check if Foo exists as a standalone schema.
-    // If so, replace the inline data.items with a $ref.
-    let paginated_keys: Vec<String> = schemas
-        .keys()
-        .filter(|k| k.starts_with("PaginatedResponse_"))
-        .cloned()
-        .collect();
-
-    for key in paginated_keys {
-        let Some(item_type) = key.strip_prefix("PaginatedResponse_") else {
-            continue;
-        };
-        if !standalone_names.contains(&item_type.to_string()) {
-            continue;
-        }
-
-        if let Some(items) = schemas
-            .get_mut(&key)
-            .and_then(|s| s.pointer_mut("/properties/data/items"))
-        {
-            // Only replace if it's currently an inline object (not already a $ref)
-            if items.get("$ref").is_some() {
-                continue;
-            }
-            *items = serde_json::json!({
-                "$ref": format!("#/components/schemas/{item_type}")
-            });
-        }
-    }
-}
+const USAGE: &str = "usage: export_openapi [--public] <output-path>";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let output_path = env::args()
-        .nth(1)
-        .map(PathBuf::from)
-        .ok_or("expected output path argument")?;
+    let mut public = false;
+    let mut output_path = None;
+    for argument in env::args().skip(1) {
+        if argument == "--public" {
+            public = true;
+        } else if output_path.is_none() {
+            output_path = Some(PathBuf::from(argument));
+        } else {
+            return Err(USAGE.into());
+        }
+    }
+    let output_path = output_path.ok_or(USAGE)?;
 
-    let openapi = ApiDoc::openapi();
-    let mut json = serde_json::to_value(&openapi)?;
-    dedup_paginated_data_items(&mut json);
-    let pretty = serde_json::to_vec_pretty(&json)?;
-    fs::write(output_path, pretty)?;
+    let spec = if public {
+        public_api_document()?
+    } else {
+        openapi_document()?
+    };
+    fs::write(output_path, serde_json::to_vec_pretty(&spec)?)?;
 
     Ok(())
 }

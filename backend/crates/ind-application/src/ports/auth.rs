@@ -69,16 +69,22 @@ pub enum AuthError {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{message}")]
-pub struct AuthPortError {
-    message: String,
+pub enum AuthPortError {
+    /// The credential itself was refused: unknown, expired or malformed.
+    #[error("{0}")]
+    Rejected(String),
+    /// The credential could not be checked, so nothing is known about it.
+    #[error("{0}")]
+    Unavailable(String),
 }
 
 impl AuthPortError {
     pub fn rejected(error: impl ToString) -> Self {
-        Self {
-            message: error.to_string(),
-        }
+        Self::Rejected(error.to_string())
+    }
+
+    pub fn unavailable(error: impl ToString) -> Self {
+        Self::Unavailable(error.to_string())
     }
 }
 
@@ -114,6 +120,12 @@ pub trait ApiTokenOperations: Send + Sync {
         user_id: UserId,
         token_id: ApiTokenId,
     ) -> BoxFuture<'_, Result<(), AuthError>>;
+
+    fn get_token(
+        &self,
+        user_id: UserId,
+        token_id: ApiTokenId,
+    ) -> BoxFuture<'_, Result<ApiToken, AuthError>>;
 }
 
 #[derive(Debug, Clone)]

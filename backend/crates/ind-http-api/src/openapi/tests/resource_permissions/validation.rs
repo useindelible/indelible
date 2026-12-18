@@ -31,6 +31,10 @@ const ADDITIONAL_PUBLIC_LIFECYCLE_OPERATIONS: &[(&str, &str)] = &[
     ("get", "/api/v1/integrations/{provider}/callback"),
 ];
 
+/// Operations about the calling token itself. Any API token may call them, so
+/// they publish no permission requirement.
+const ANY_TOKEN_OPERATIONS: &[(&str, &str)] = &[("get", "/api/v1/tokens/current")];
+
 fn has_security_scheme(security: Option<&Value>, scheme: &str) -> bool {
     security
         .and_then(Value::as_array)
@@ -94,6 +98,15 @@ pub(super) fn validate_permission_contracts(spec: &Value) -> Result<(), String> 
                 if metadata.is_some() {
                     return Err(format!(
                         "{method} {path} publishes x-indelible-permissions without api_token security"
+                    ));
+                }
+                continue;
+            }
+
+            if ANY_TOKEN_OPERATIONS.contains(&(*method, path.as_str())) {
+                if metadata.is_some() {
+                    return Err(format!(
+                        "{method} {path} is open to any API token and must not publish x-indelible-permissions"
                     ));
                 }
                 continue;

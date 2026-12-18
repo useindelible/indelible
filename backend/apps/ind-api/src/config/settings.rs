@@ -1,6 +1,9 @@
+use std::collections::HashSet;
+
 use ind_persistence::storage::{S3Config, S3ConfigError};
 use secrecy::SecretString;
 use serde::Deserialize;
+use url::Url;
 
 use ind_application::asset_serving::AssetServingMode;
 use ind_domain::MilaPlatformDefaults;
@@ -55,6 +58,44 @@ pub(super) fn default_extension_redirect_uris() -> Vec<String> {
     ]
 }
 
+pub(super) fn validate_extension_redirect_uris(values: &[String]) -> anyhow::Result<Vec<String>> {
+    if values.is_empty() {
+        anyhow::bail!("EXTENSION_REDIRECT_URIS must contain at least one callback URL");
+    }
+
+    let mut seen = HashSet::with_capacity(values.len());
+    let mut normalized = Vec::with_capacity(values.len());
+    for value in values {
+        if value.contains('*') {
+            anyhow::bail!("EXTENSION_REDIRECT_URIS must not contain wildcards: {value}");
+        }
+
+        let url = Url::parse(value).map_err(|error| {
+            anyhow::anyhow!("invalid EXTENSION_REDIRECT_URIS value {value}: {error}")
+        })?;
+        if url.scheme() != "https" {
+            anyhow::bail!("EXTENSION_REDIRECT_URIS must use https: {value}");
+        }
+        if url.host_str().is_none() {
+            anyhow::bail!("EXTENSION_REDIRECT_URIS must include a host: {value}");
+        }
+        if !url.username().is_empty() || url.password().is_some() {
+            anyhow::bail!("EXTENSION_REDIRECT_URIS must not include credentials: {value}");
+        }
+        if url.query().is_some() || url.fragment().is_some() {
+            anyhow::bail!("EXTENSION_REDIRECT_URIS must not include a query or fragment: {value}");
+        }
+
+        let canonical = url.to_string();
+        if !seen.insert(canonical.clone()) {
+            anyhow::bail!("EXTENSION_REDIRECT_URIS contains a duplicate callback: {canonical}");
+        }
+        normalized.push(canonical);
+    }
+
+    Ok(normalized)
+}
+
 impl ServerConfig {
     /// Egress policy for general outbound fetches (article ingest, feeds, AI
     /// providers, renderer pre-flight).
@@ -88,6 +129,9 @@ pub struct ServerSettings {
     /// run API-only.
     #[serde(default = "default_web_root")]
     pub web_root: String,
+    /// Serves the public API reference and its OpenAPI document.
+    #[serde(default = "default_api_docs_enabled")]
+    pub api_docs_enabled: bool,
 }
 
 #[derive(Deserialize)]
@@ -109,6 +153,10 @@ fn default_allow_signups() -> bool {
 
 fn default_web_root() -> String {
     "./web".to_string()
+}
+
+fn default_api_docs_enabled() -> bool {
+    true
 }
 
 #[derive(Deserialize)]
