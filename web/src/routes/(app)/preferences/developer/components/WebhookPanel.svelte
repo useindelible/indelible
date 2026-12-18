@@ -274,7 +274,7 @@
 		color: var(--text-on-color);
 	}
 
-	@media (max-width: 720px) {
+	@container (max-width: 560px) {
 		.zone-head {
 			flex-direction: column;
 			align-items: flex-start;

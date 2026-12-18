@@ -470,7 +470,7 @@
 		left: 19px;
 	}
 
-	@media (max-width: 720px) {
+	@container (max-width: 720px) {
 		.form-row,
 		.group-body {
 			grid-template-columns: 1fr;

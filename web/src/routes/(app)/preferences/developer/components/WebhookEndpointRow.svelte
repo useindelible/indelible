@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { WebhookDelivery, WebhookEndpoint } from '$lib/api/webhooks';
-	import { formatTime, lastStatusClass, lastStatusLabel, statusClassFor } from '../developer-model';
-	import { number, t } from '$lib/i18n';
+	import { lastStatusClass, lastStatusLabel } from '../developer-model';
+	import { t } from '$lib/i18n';
+	import WebhookDeliveryList from './WebhookDeliveryList.svelte';
 
 	interface Props {
 		endpoint: WebhookEndpoint;
@@ -84,42 +85,7 @@
 			</div>
 			<div class="detail-block">
 				<div class="detail-label">{$t('prefs_developer_recent_deliveries')}</div>
-				{#if deliveries.length === 0}
-					<div class="deliveries-empty">{$t('prefs_developer_no_deliveries')}</div>
-				{:else}
-					<div class="deliveries-mini">
-						{#each deliveries as delivery (delivery.id)}
-							{@const latencyMs = delivery.latency_ms}
-							<div class="delivery">
-								<span class="ts">{formatTime(delivery.attempted_at)}</span>
-								<span class="ev">{delivery.event}</span>
-								<span class="target">{delivery.target}</span>
-								<span class="status {statusClassFor(delivery.status_code)}">
-									<span
-										>{$t(
-											delivery.outcome === 'delivered'
-												? 'prefs_developer_delivered'
-												: 'prefs_developer_failed'
-										)}</span
-									>
-									{#if typeof delivery.status_code === 'number'}
-										<span class="status-code">HTTP {delivery.status_code}</span>
-									{/if}
-								</span>
-								<span class="latency">
-									{latencyMs != null
-										? $t('prefs_developer_latency_ms', {
-												values: { value: $number(latencyMs) }
-											})
-										: '-'}
-								</span>
-								{#if delivery.error}
-									<span class="delivery-error">{delivery.error}</span>
-								{/if}
-							</div>
-						{/each}
-					</div>
-				{/if}
+				<WebhookDeliveryList {deliveries} />
 			</div>
 			<div class="endpoint-actions-row">
 				<select
@@ -161,6 +127,7 @@
 	.endpoint {
 		border-top: 0.5px solid var(--border-hairline);
 		transition: background 120ms ease;
+		container: webhook-endpoint / inline-size;
 	}
 
 	.endpoint:first-child {
@@ -413,84 +380,6 @@
 		font-size: 12px;
 	}
 
-	.deliveries-empty {
-		font-size: 12px;
-		color: var(--text-tertiary);
-		font-style: italic;
-	}
-
-	.deliveries-mini {
-		display: flex;
-		flex-direction: column;
-	}
-
-	.delivery {
-		display: grid;
-		grid-template-columns: 56px 60px minmax(0, 1fr) 80px 60px;
-		gap: 10px;
-		align-items: center;
-		padding: 8px 0;
-		border-top: 0.5px dashed var(--border-hairline);
-		font-family: 'SF Mono', 'Fira Code', Menlo, ui-monospace, monospace;
-		font-size: 11.5px;
-	}
-
-	.delivery:first-child {
-		border-top: none;
-	}
-
-	.ts,
-	.latency {
-		color: var(--text-tertiary);
-	}
-
-	.ev {
-		color: var(--text-primary);
-		font-weight: 600;
-	}
-
-	.target {
-		color: var(--text-secondary);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.status,
-	.latency {
-		text-align: right;
-	}
-
-	.status {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: 1px;
-	}
-
-	.status-code {
-		font-size: 10px;
-		color: var(--text-tertiary);
-	}
-
-	.status.s2xx {
-		color: var(--dev-term-status-2xx);
-	}
-
-	.status.s4xx {
-		color: var(--dev-term-status-4xx);
-	}
-
-	.status.s5xx {
-		color: var(--dev-term-status-5xx);
-	}
-
-	.delivery-error {
-		grid-column: 2 / -1;
-		color: var(--destructive);
-		overflow-wrap: anywhere;
-	}
-
 	.endpoint-actions-row {
 		display: flex;
 		gap: 8px;
@@ -502,7 +391,8 @@
 
 	.test-select {
 		width: auto;
-		min-width: 200px;
+		min-width: min(200px, 100%);
+		max-width: 100%;
 	}
 
 	.spacer {
@@ -599,19 +489,46 @@
 		left: 19px;
 	}
 
-	@media (max-width: 720px) {
+	/* Too narrow for one line: the event count, status and delivery rail move under
+	   the address instead of squeezing it to nothing. */
+	@container webhook-endpoint (max-width: 560px) {
 		.endpoint-row {
-			grid-template-columns: 24px minmax(0, 1fr);
+			grid-template-columns: 24px auto auto minmax(0, 1fr);
+			row-gap: 8px;
+			padding: 14px;
+		}
+
+		.endpoint-url {
+			grid-column: 2 / -1;
 		}
 
 		.endpoint-events-count,
 		.status-pill,
 		.delivery-rail {
-			display: none;
+			grid-row: 2;
+		}
+
+		.endpoint-events-count {
+			grid-column: 2;
+		}
+
+		.status-pill {
+			grid-column: 3;
+		}
+
+		.delivery-rail {
+			grid-column: 4;
+			justify-self: start;
 		}
 
 		.endpoint-detail-inner {
-			padding-left: 20px;
+			padding: 4px 14px 18px;
+		}
+	}
+
+	@container webhook-endpoint (max-width: 340px) {
+		.delivery-rail {
+			display: none;
 		}
 	}
 </style>
