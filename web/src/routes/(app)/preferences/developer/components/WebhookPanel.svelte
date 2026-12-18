@@ -81,6 +81,7 @@
 	}: Props = $props();
 
 	let addOpener: HTMLButtonElement | null = null;
+	let addButton = $state<HTMLButtonElement | undefined>(undefined);
 
 	function closeAdd() {
 		onCloseAdd();
@@ -99,6 +100,7 @@
 			<button
 				type="button"
 				class="btn primary"
+				bind:this={addButton}
 				onclick={(event) => {
 					addOpener = event.currentTarget;
 					onOpenAdd();
@@ -111,7 +113,10 @@
 		secret={revealWebhookSecret}
 		copied={webhookSecretCopied}
 		onCopy={onCopyWebhookSecret}
-		onDismiss={onDismissWebhookSecret}
+		onDismiss={() => {
+			onDismissWebhookSecret();
+			addButton?.focus();
+		}}
 	/>
 
 	<div class="group">

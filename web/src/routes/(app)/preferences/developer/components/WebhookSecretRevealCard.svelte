@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n';
+	import { revealIntoView } from '../reveal-into-view';
 	interface WebhookSecret {
 		name: string;
 		raw_secret: string;
@@ -13,38 +14,51 @@
 	}
 
 	let { secret, copied, onCopy, onDismiss }: Props = $props();
+
+	const id = $props.id();
 </script>
 
 {#if secret}
-	<div class="reveal">
-		<div class="reveal-head">
-			<div class="reveal-title">
-				{$t('prefs_developer_signing_secret_ready')}
-				<span class="badge-warn">{$t('prefs_developer_shown_once')}</span>
+	<!-- A rotated secret replaces the shown one; the card takes focus again for it. -->
+	{#key secret.raw_secret}
+		<div
+			class="reveal"
+			role="region"
+			tabindex="-1"
+			aria-labelledby="{id}-title"
+			aria-describedby="{id}-desc"
+			{@attach (node) => void revealIntoView(node)}
+		>
+			<div class="reveal-head">
+				<div class="reveal-title" id="{id}-title">
+					{$t('prefs_developer_signing_secret_ready')}
+					<span class="badge-warn">{$t('prefs_developer_shown_once')}</span>
+				</div>
+				<button type="button" class="btn ghost compact" onclick={onDismiss}
+					>{$t('common_dismiss')}</button
+				>
 			</div>
-			<button type="button" class="btn ghost compact" onclick={onDismiss}
-				>{$t('common_dismiss')}</button
-			>
+			<div class="reveal-desc" id="{id}-desc">
+				{$t('prefs_developer_signing_secret_hint', { values: { name: secret.name } })}
+			</div>
+			<div class="reveal-token">
+				<code>{secret.raw_secret}</code>
+				<button type="button" class="btn ghost compact" onclick={onCopy}>
+					{$t(copied ? 'common_copied' : 'common_copy')}
+				</button>
+			</div>
+			<div class="reveal-foot">
+				<button type="button" class="btn primary" onclick={onDismiss}
+					>{$t('prefs_developer_saved_secret')}</button
+				>
+			</div>
 		</div>
-		<div class="reveal-desc">
-			{$t('prefs_developer_signing_secret_hint', { values: { name: secret.name } })}
-		</div>
-		<div class="reveal-token">
-			<code>{secret.raw_secret}</code>
-			<button type="button" class="btn ghost compact" onclick={onCopy}>
-				{$t(copied ? 'common_copied' : 'common_copy')}
-			</button>
-		</div>
-		<div class="reveal-foot">
-			<button type="button" class="btn primary" onclick={onDismiss}
-				>{$t('prefs_developer_saved_secret')}</button
-			>
-		</div>
-	</div>
+	{/key}
 {/if}
 
 <style>
 	.reveal {
+		scroll-margin: 24px;
 		margin: 0 0 18px;
 		background: var(--dev-card-strong);
 		border-radius: 14px;
@@ -53,6 +67,15 @@
 			0 12px 40px -16px var(--dev-accent-glow),
 			inset 0 0 0 1.5px var(--dev-accent),
 			0 0 0 4px var(--dev-accent-soft);
+	}
+
+	.reveal:focus {
+		outline: none;
+	}
+
+	.reveal:focus-visible {
+		outline: 2px solid var(--dev-accent);
+		outline-offset: 6px;
 	}
 
 	.reveal-head,
