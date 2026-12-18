@@ -8,6 +8,7 @@ import {
   type SourceLocatorPayload,
   type TextIndex,
 } from '../../shared/highlight-source'
+import { DEFAULT_LAYOUT, isCollapsedWhitespace, type LayoutRules } from '../../shared/block-gaps'
 import { isPageTextNode, rangeToOffsets } from './page-text'
 
 export type { SourceLocatorPayload } from '../../shared/highlight-source'
@@ -27,6 +28,21 @@ export interface ProjectionResult {
 
 const MARK_ATTR = 'data-indelible-highlight-id'
 const STYLE_ID = 'indelible-highlight-projection-style'
+
+// A site may lay out any element as a block, so on a live page the decision reads the
+// computed style; the markup defaults apply only where there is no window to ask.
+const PAGE_LAYOUT: LayoutRules = {
+  isBlock: (element) => {
+    const display = element.ownerDocument.defaultView?.getComputedStyle(element).display
+    if (!display) return DEFAULT_LAYOUT.isBlock(element)
+    return !display.startsWith('inline') && display !== 'contents' && display !== 'none'
+  },
+  keepsWhitespace: (element) => {
+    const whiteSpace = element.ownerDocument.defaultView?.getComputedStyle(element).whiteSpace
+    if (!whiteSpace) return DEFAULT_LAYOUT.keepsWhitespace(element)
+    return whiteSpace.startsWith('pre') || whiteSpace === 'break-spaces'
+  },
+}
 
 export function projectHighlights(
   highlights: ProjectedHighlight[],
@@ -201,7 +217,7 @@ function wrapTextRange(
   for (const textNode of textNodes.reverse()) {
     const start = textNode === startContainer ? startOffset : 0
     const end = textNode === endContainer ? endOffset : textNode.length
-    if (start >= end) continue
+    if (start >= end || isCollapsedWhitespace(textNode, PAGE_LAYOUT)) continue
 
     wrapTextNodeSlice(textNode, start, end, highlight, index, doc)
     wrapped += 1

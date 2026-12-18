@@ -6,7 +6,11 @@ import {
 	type AnchorContext,
 	type TextRun
 } from '../../../../../shared/highlight-source';
-import blockElements from '../../../../../shared/block-elements.json';
+import {
+	DEFAULT_LAYOUT,
+	isCollapsedWhitespace,
+	type LayoutRules
+} from '../../../../../shared/block-gaps';
 
 const CONTEXT_CHARS = 80;
 
@@ -155,7 +159,7 @@ function wrapRange(containerEl: HTMLElement, hl: HighlightRange): void {
 	const nodesToWrap = runsInRange(index.runs, hl.startOffset, hl.endOffset);
 
 	for (const { node, start, end } of nodesToWrap) {
-		if (isCollapsedWhitespace(node)) continue;
+		if (isCollapsedWhitespace(node, READER_LAYOUT)) continue;
 		const mark = document.createElement('mark');
 		mark.className = `highlight-${hl.color}`;
 		mark.dataset.highlightId = hl.id;
@@ -176,8 +180,7 @@ function wrapRange(containerEl: HTMLElement, hl: HighlightRange): void {
 
 // Tailwind's preflight lays out media and embeds as blocks too, so whitespace beside
 // them collapses as it does beside a paragraph.
-const BLOCK_ELEMENTS: ReadonlySet<string> = new Set([
-	...blockElements,
+const PREFLIGHT_BLOCKS: ReadonlySet<string> = new Set([
 	'audio',
 	'canvas',
 	'embed',
@@ -188,39 +191,10 @@ const BLOCK_ELEMENTS: ReadonlySet<string> = new Set([
 	'video'
 ]);
 
-const COLLAPSIBLE_WHITESPACE = /^[ \t\n\r\f]*$/;
-
-/**
- * Whitespace-only text the browser does not draw: it sits at the start or end of a
- * block, or between a block and anything else. A mark around it would paint an empty
- * line. Decided from the markup alone, so the answer does not depend on layout.
- */
-function isCollapsedWhitespace(node: Text): boolean {
-	if (!COLLAPSIBLE_WHITESPACE.test(node.data)) return false;
-	if (node.parentElement?.closest('pre, textarea')) return false;
-	return touchesBlockEdge(node, 'previousSibling') || touchesBlockEdge(node, 'nextSibling');
-}
-
-function touchesBlockEdge(node: Node, direction: 'previousSibling' | 'nextSibling'): boolean {
-	let current: Node = node;
-	for (;;) {
-		let sibling = current[direction];
-		while (sibling && isTransparent(sibling)) sibling = sibling[direction];
-		if (sibling) {
-			if (!(sibling instanceof Element)) return false;
-			return sibling.localName === 'br' || BLOCK_ELEMENTS.has(sibling.localName);
-		}
-		const parent: Node | null = current.parentNode;
-		if (!(parent instanceof Element)) return true;
-		if (BLOCK_ELEMENTS.has(parent.localName)) return true;
-		current = parent;
-	}
-}
-
-function isTransparent(node: Node): boolean {
-	if (node.nodeType === Node.COMMENT_NODE) return true;
-	return node.nodeType === Node.TEXT_NODE && COLLAPSIBLE_WHITESPACE.test((node as Text).data);
-}
+const READER_LAYOUT: LayoutRules = {
+	...DEFAULT_LAYOUT,
+	isBlock: (element) => DEFAULT_LAYOUT.isBlock(element) || PREFLIGHT_BLOCKS.has(element.localName)
+};
 
 function runsInRange(
 	runs: TextRun[],
