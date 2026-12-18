@@ -45,6 +45,16 @@ pub(super) fn apply_diversity_cap(
     selected
 }
 
+/// The best hit of each section of each document, in rank order: a book can answer once
+/// per chapter, as a keyword search does.
+pub(super) fn one_per_section(hits: Vec<SearchHit>, limit: usize) -> Vec<SearchHit> {
+    let mut seen = std::collections::HashSet::new();
+    hits.into_iter()
+        .filter(|hit| seen.insert((hit.result_id_uuid(), normalized_section_key(hit))))
+        .take(limit)
+        .collect()
+}
+
 pub(super) const RRF_K: f64 = 60.0;
 pub(super) const MAX_PER_SECTION: usize = 2;
 

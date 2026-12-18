@@ -93,8 +93,12 @@ pub fn search(found: &SearchDocumentsOutput) -> String {
         .results
         .iter()
         .map(|result| {
+            let chapter = match result.section.as_ref() {
+                Some(section) => format!(" - {}", section.title.as_deref().unwrap_or(&section.key)),
+                None => String::new(),
+            };
             format!(
-                "{}  {}\n    {}",
+                "{}  {}{chapter}\n    {}",
                 result.id,
                 result.title,
                 one_line(&result.snippet, 160)
@@ -198,6 +202,28 @@ mod tests {
         assert_eq!(one_line("a  b\n c", 20), "a b c");
         assert_eq!(one_line("one two three four", 9), "one two t...");
         assert_eq!(one_line("éééé", 2), "éé...");
+    }
+
+    #[test]
+    fn a_matching_chapter_is_named_after_its_book() {
+        use ind_mcp_types::{SearchMode, SearchResult, SearchSection};
+        let found = SearchDocumentsOutput {
+            mode: SearchMode::Keyword,
+            results: vec![SearchResult {
+                id: "doc_1".into(),
+                title: "Sea stories".into(),
+                snippet: "The keeper climbed".into(),
+                url: None,
+                score: 1.0,
+                saved_at: "2026-12-17T09:00:00Z".into(),
+                section: Some(SearchSection {
+                    key: "ch01".into(),
+                    title: Some("The keeper".into()),
+                }),
+            }],
+            next_cursor: None,
+        };
+        assert!(search(&found).starts_with("doc_1  Sea stories - The keeper\n"));
     }
 
     #[test]

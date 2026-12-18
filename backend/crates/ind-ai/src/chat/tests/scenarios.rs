@@ -267,3 +267,24 @@ fn reciprocal_rank_fusion_merges_only_the_same_chunk() {
     assert_eq!(distinct.len(), 3);
     assert!(distinct.iter().any(|candidate| candidate.source_chunk_id.is_none()));
 }
+
+#[test]
+fn library_search_keeps_the_best_hit_of_each_chapter() {
+    let (book, article) = (DocumentId::new(), DocumentId::new());
+    let ranked = vec![
+        hit(book, "ch01", "best of chapter one"),
+        hit(book, "ch01", "second of chapter one"),
+        hit(article, "", "the article"),
+        hit(book, "ch02", "best of chapter two"),
+        hit(article, "", "the article again"),
+    ];
+    let snippets: Vec<String> = one_per_section(ranked.clone(), 10)
+        .into_iter()
+        .map(|hit| hit.snippet)
+        .collect();
+    assert_eq!(
+        snippets,
+        ["best of chapter one", "the article", "best of chapter two"]
+    );
+    assert_eq!(one_per_section(ranked, 2).len(), 2);
+}

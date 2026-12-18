@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT h.id, h.document_id AS \"document_id!\", h.user_id, h.color, h.text_content,\n                      h.locator, h.source_locator, h.created_at,\n                      GREATEST(h.updated_at, COALESCE(n.updated_at, h.updated_at))\n                          AS \"updated_at!\",\n                      d.title AS document_title\n               FROM highlights h\n               JOIN documents d ON d.id = h.document_id AND d.user_id = h.user_id\n               LEFT JOIN highlight_notes n ON n.highlight_id = h.id\n               WHERE h.user_id = $1\n                 AND h.search_tsv @@ websearch_to_tsquery('simple', $8)\n                 AND h.color <> 'bookmark'\n                 AND EXISTS (\n                     SELECT 1 FROM library_entries le\n                     WHERE le.document_id = h.document_id\n                       AND le.user_id = h.user_id\n                       AND le.deleted_at IS NULL\n                 )\n                 AND ($2::uuid IS NULL OR h.document_id = $2)\n                 AND ($3::text IS NULL OR EXISTS (\n                     SELECT 1 FROM highlight_tags ht\n                     JOIN tags t ON t.id = ht.tag_id\n                     WHERE ht.highlight_id = h.id AND lower(t.name) = lower($3)\n                 ))\n                 AND ($4::timestamptz IS NULL\n                      OR GREATEST(h.updated_at, COALESCE(n.updated_at, h.updated_at)) >= $4)\n                 AND ($5::timestamptz IS NULL OR (h.created_at, h.id) < ($5, $6))\n               ORDER BY h.created_at DESC, h.id DESC\n               LIMIT $7",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "document_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "color",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "text_content",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "locator",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "source_locator",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "document_title",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Uuid",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "c500be9a71df60e9009f24eafc397d6a34fafa1f722b8d3adf57a24d0ceb9e54"
+}

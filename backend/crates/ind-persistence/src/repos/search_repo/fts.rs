@@ -40,37 +40,7 @@ impl PgSearchRepository {
                     NULL::uuid AS source_entry_id,
                     'document'::text AS result_kind,
                     d.title AS item_title,
-                    CASE
-                        WHEN $2::text IS NULL THEN
-                            substr(
-                                trim(
-                                    COALESCE(
-                                        NULLIF(sd.highlight_text, ''),
-                                        NULLIF(sd.body_text, ''),
-                                        NULLIF(sd.metadata_text, ''),
-                                        NULLIF(sd.section_title, ''),
-                                        NULLIF(sd.title, ''),
-                                        d.title
-                                    )
-                                ),
-                                1,
-                                240
-                            )
-                        ELSE
-                            ts_headline(
-                                sd.search_config,
-                                COALESCE(
-                                    NULLIF(sd.highlight_text, ''),
-                                    NULLIF(sd.body_text, ''),
-                                    NULLIF(sd.metadata_text, ''),
-                                    NULLIF(sd.section_title, ''),
-                                    NULLIF(sd.title, ''),
-                                    d.title
-                                ),
-                                websearch_to_tsquery('english'::regconfig, $2) || websearch_to_tsquery('simple'::regconfig, $2),
-                                'StartSel=<mark>,StopSel=</mark>,MaxFragments=2,MinWords=4,MaxWords=18'
-                            )
-                    END AS snippet,
+                    sd.id AS search_document_id,
                     (
                         (
                             CASE
@@ -414,31 +384,7 @@ impl PgSearchRepository {
                     fse.id AS source_entry_id,
                     'feed_preview'::text AS result_kind,
                     fse.title AS item_title,
-                    CASE
-                        WHEN $2::text IS NULL THEN
-                            substr(
-                                trim(
-                                    COALESCE(
-                                        NULLIF(fse.excerpt, ''),
-                                        NULLIF(fse.content_html, ''),
-                                        fse.title
-                                    )
-                                ),
-                                1,
-                                240
-                            )
-                        ELSE
-                            ts_headline(
-                                public.fts_config_for_language(fse.language),
-                                COALESCE(
-                                    NULLIF(fse.excerpt, ''),
-                                    NULLIF(fse.content_html, ''),
-                                    fse.title
-                                ),
-                                websearch_to_tsquery('english'::regconfig, $2) || websearch_to_tsquery('simple'::regconfig, $2),
-                                'StartSel=<mark>,StopSel=</mark>,MaxFragments=2,MinWords=4,MaxWords=18'
-                            )
-                    END AS snippet,
+                    NULL::uuid AS search_document_id,
                     (
                         (
                             CASE
@@ -589,26 +535,104 @@ impl PgSearchRepository {
                         AND COALESCE(section_key, '') < COALESCE($34, '')
                     )
                 )
+            ),
+            page AS (
+                SELECT *
+                FROM ranked
+                ORDER BY final_score DESC, saved_at DESC, result_id DESC, COALESCE(section_key, '') DESC
+                LIMIT $35
             )
+            -- Excerpts are made for the returned rows only, as ts_headline reads the whole of
+            -- the text it is given. A match is shown in the first part that holds the whole
+            -- query, highlights first; the stored vector says which, by the weight of each part.
             SELECT
-                document_id AS "document_id?",
-                delivery_id AS "delivery_id?",
-                source_entry_id AS "source_entry_id?",
-                result_kind AS "result_kind!",
-                item_title AS "item_title!",
-                snippet AS "snippet!",
-                final_score AS "final_score!",
-                item_type AS "item_type!",
-                url AS "url?",
-                saved_at AS "saved_at!",
-                updated_at AS "updated_at!",
-                section_kind AS "section_kind?",
-                section_key AS "section_key?",
-                section_title AS "section_title?",
-                sender_id AS "sender_id?"
-            FROM ranked
-            ORDER BY final_score DESC, saved_at DESC, result_id DESC, COALESCE(section_key, '') DESC
-            LIMIT $35
+                page.document_id AS "document_id?",
+                page.delivery_id AS "delivery_id?",
+                page.source_entry_id AS "source_entry_id?",
+                page.result_kind AS "result_kind!",
+                page.item_title AS "item_title!",
+                CASE
+                    WHEN $2::text IS NULL THEN substr(
+                        trim(COALESCE(
+                            NULLIF(sd.highlight_text, ''),
+                            NULLIF(sd.body_text, ''),
+                            NULLIF(sd.metadata_text, ''),
+                            NULLIF(sd.section_title, ''),
+                            NULLIF(sd.title, ''),
+                            NULLIF(fse.excerpt, ''),
+                            NULLIF(fse.content_html, ''),
+                            page.item_title
+                        )),
+                        1,
+                        240
+                    )
+                    ELSE COALESCE(
+                        ts_headline(
+                            COALESCE(sd.search_config, public.fts_config_for_language(fse.language)),
+                            part.text,
+                            matching.query,
+                            'StartSel=<mark>,StopSel=</mark>,MaxFragments=2,MinWords=4,MaxWords=18'
+                        ),
+                        -- No part holds the whole query, as when only the title matched: the
+                        -- opening says what the result is about.
+                        substr(
+                            trim(COALESCE(
+                                NULLIF(sd.body_text, ''),
+                                NULLIF(d.excerpt, ''),
+                                NULLIF(sd.highlight_text, ''),
+                                NULLIF(fse.excerpt, ''),
+                                NULLIF(fse.content_html, ''),
+                                page.item_title
+                            )),
+                            1,
+                            240
+                        )
+                    )
+                END AS "snippet!",
+                page.final_score AS "final_score!",
+                page.item_type AS "item_type!",
+                page.url AS "url?",
+                page.saved_at AS "saved_at!",
+                page.updated_at AS "updated_at!",
+                page.section_kind AS "section_kind?",
+                page.section_key AS "section_key?",
+                page.section_title AS "section_title?",
+                page.sender_id AS "sender_id?"
+            FROM page
+            LEFT JOIN search_documents sd ON sd.id = page.search_document_id
+            LEFT JOIN documents d ON d.id = page.document_id
+            LEFT JOIN feed_source_entries fse ON fse.id = page.source_entry_id
+            CROSS JOIN LATERAL (
+                SELECT websearch_to_tsquery('english'::regconfig, $2)
+                    || websearch_to_tsquery('simple'::regconfig, $2) AS query
+            ) matching
+            CROSS JOIN LATERAL (
+                SELECT CASE
+                    WHEN $2::text IS NULL THEN NULL
+                    -- Section titles share weight B with highlights, so a B match is
+                    -- confirmed on the highlights themselves.
+                    WHEN sd.highlight_text <> ''
+                        AND ts_filter(sd.document_tsv, '{b}') @@ matching.query
+                        AND to_tsvector(sd.search_config, sd.highlight_text) @@ matching.query
+                        THEN sd.highlight_text
+                    WHEN sd.body_text <> '' AND ts_filter(sd.document_tsv, '{d}') @@ matching.query
+                        THEN sd.body_text
+                    WHEN sd.metadata_text <> ''
+                        AND ts_filter(sd.document_tsv, '{c}') @@ matching.query
+                        THEN sd.metadata_text
+                    -- Feed entries index only the start of each part; the excerpt reads the same.
+                    WHEN fse.excerpt <> '' AND ts_filter(fse.search_tsv, '{c}') @@ matching.query
+                        THEN left(fse.excerpt, 10000)
+                    WHEN fse.content_html <> ''
+                        AND ts_filter(fse.search_tsv, '{d}') @@ matching.query
+                        THEN left(fse.content_html, 100000)
+                END AS text
+            ) part
+            ORDER BY
+                page.final_score DESC,
+                page.saved_at DESC,
+                page.result_id DESC,
+                COALESCE(page.section_key, '') DESC
             "#,
             query.user_id.into_uuid(),
             query.text_query.as_deref(),

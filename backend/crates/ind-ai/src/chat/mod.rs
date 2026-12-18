@@ -459,7 +459,7 @@ impl MilaChatService {
 }
 
 #[cfg(test)]
-use fusion::reciprocal_rank_fusion;
+use fusion::{one_per_section, reciprocal_rank_fusion};
 
 #[cfg(test)]
 mod tests;

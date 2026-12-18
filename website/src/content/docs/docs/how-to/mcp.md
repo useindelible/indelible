@@ -76,6 +76,7 @@ Some details worth knowing:
 - **Search by meaning.** `search_documents` matches on meaning as well as keywords when
   the token also has `ai:use` and you have Mila switched on. Otherwise it searches by
   keyword, and the query never leaves your server. The result says which was used.
+  A book can be listed once for each chapter that matches, with the chapter named.
 - **Highlights by quote.** The assistant highlights a passage by quoting it. The quote
   has to occur exactly once in the document, and within one chapter of a book or one
   page of a PDF. The highlight is placed where the passage is in the reader, so it

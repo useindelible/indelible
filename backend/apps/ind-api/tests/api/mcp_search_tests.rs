@@ -5,7 +5,7 @@ use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::common::assert_json_response;
-use super::mcp_support::McpFixture;
+use super::mcp_support::{Indexed, McpFixture, save_indexed};
 
 const DIMENSIONS: usize = 768;
 
@@ -145,4 +145,103 @@ async fn search_uses_meaning_only_for_a_key_that_may_use_ai() {
         "an unreachable provider is not hybrid"
     );
     assert_eq!(ids(&degraded), only_the_document);
+}
+
+async fn keyword_search(fixture: &McpFixture, query: &str) -> Vec<Value> {
+    let key = fixture.key(&["library:read"]).await;
+    let found = fixture
+        .app
+        .authed_client(&key)
+        .mcp_call(tool::SEARCH_DOCUMENTS, json!({"query": query}))
+        .await
+        .unwrap();
+    assert_eq!(found["mode"], "keyword");
+    found["results"].as_array().unwrap().clone()
+}
+
+fn whole(highlights: &'static str, body: &'static str) -> Indexed<'static> {
+    Indexed {
+        chapter: None,
+        highlights,
+        body,
+    }
+}
+
+#[tokio::test]
+async fn the_excerpt_comes_from_the_part_that_matched() {
+    let fixture = McpFixture::new().await;
+    let harbour = whole(
+        "The boats rest on the mud until the tide returns",
+        "My grandfather fished these waters for fifty years and never minded the tide.",
+    );
+    save_indexed(&fixture.app, fixture.web.user.id, "Harbour", &[harbour]).await;
+    let opening = "The keepers kept a log of every ship that passed the point, \
+        noting its flag, its cargo and the hour, and the log runs without a gap from the \
+        first winter to the night the light was switched off for good, two hundred and \
+        twelve years later, when the last keeper rowed ashore.";
+    let lighthouses = whole("", opening);
+    let user = fixture.web.user.id;
+    save_indexed(&fixture.app, user, "Notes on lighthouses", &[lighthouses]).await;
+    let snippet = |results: Vec<Value>| results[0]["snippet"].as_str().unwrap().to_owned();
+
+    let in_body = snippet(keyword_search(&fixture, "fifty years").await);
+    assert!(in_body.contains("<mark>fifty</mark>"), "{in_body}");
+    assert!(in_body.contains("fished these waters"), "{in_body}");
+    let in_both = snippet(keyword_search(&fixture, "tide").await);
+    assert!(
+        in_both.contains("boats rest"),
+        "highlights come first: {in_both}"
+    );
+    let title_only = snippet(keyword_search(&fixture, "lighthouses").await);
+    assert_eq!(title_only, opening.chars().take(240).collect::<String>());
+}
+
+#[tokio::test]
+async fn a_book_is_found_once_per_matching_chapter_and_says_which() {
+    let fixture = McpFixture::new().await;
+    let chapter = |key, title, body| Indexed {
+        chapter: Some((key, title)),
+        highlights: "",
+        body,
+    };
+    let parts = [
+        whole("", "Stories of the coast."),
+        chapter(
+            "ch01",
+            "The keeper",
+            "The keeper climbed the lighthouse stairs.",
+        ),
+        chapter(
+            "ch02",
+            "The storm",
+            "Waves broke over the lighthouse all night.",
+        ),
+        chapter("ch03", "The harbour", "Boats waited in the harbour."),
+    ];
+    let book = save_indexed(&fixture.app, fixture.web.user.id, "Sea stories", &parts).await;
+
+    let found = keyword_search(&fixture, "lighthouse").await;
+    let mut chapters: Vec<(String, Value)> = found
+        .iter()
+        .map(|hit| {
+            (
+                hit["id"].as_str().unwrap().to_owned(),
+                hit["section"].clone(),
+            )
+        })
+        .collect();
+    chapters.sort_by_key(|(_, section)| section.to_string());
+    assert_eq!(
+        chapters,
+        [
+            (
+                book.document_id.clone(),
+                json!({"key": "ch01", "title": "The keeper"})
+            ),
+            (
+                book.document_id.clone(),
+                json!({"key": "ch02", "title": "The storm"})
+            ),
+        ]
+    );
 }

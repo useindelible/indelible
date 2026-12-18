@@ -5,10 +5,10 @@ use ind_domain::UserId;
 use tracing::warn;
 
 use super::MilaChatService;
-use super::fusion::{MAX_PER_SECTION, apply_diversity_cap, reciprocal_rank_fusion};
+use super::fusion::{MAX_PER_SECTION, one_per_section, reciprocal_rank_fusion};
 
-/// Candidates fetched per result wanted, so that keeping one passage per document still
-/// leaves enough documents to fill the page.
+/// Candidates fetched per result wanted, so that keeping one passage per section still
+/// leaves enough results to fill the page.
 const CANDIDATES_PER_RESULT: i64 = 4;
 
 impl MilaChatService {
@@ -73,7 +73,7 @@ impl MilaChatService {
             MAX_PER_SECTION,
         );
         Ok(Some(LibrarySearch {
-            hits: apply_diversity_cap(fused, 1, limit.max(1) as usize),
+            hits: one_per_section(fused, limit.max(1) as usize),
             semantic,
         }))
     }

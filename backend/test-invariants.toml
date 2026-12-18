@@ -218,7 +218,7 @@ rationale = "Provider timestamp aliases and character offsets must map correctly
 id = "search-cursor-stability"
 risk = "search-correctness"
 owner_layer = "persistence"
-path = "crates/ind-persistence/tests/search_document_fts_tests.rs"
+path = "crates/ind-persistence/tests/search_document_fts_tests/cursor_pagination.rs"
 test = "cursor_pagination_does_not_repeat_boundary_when_scores_decay"
 rationale = "Durable search pagination must not repeat results as recency scores change."
 
@@ -834,7 +834,7 @@ rationale = "Replay and terminalization require an unexpired matching lease; a s
 id = "account-purge-leaves-no-residue"
 risk = "data-retention"
 owner_layer = "persistence"
-path = "crates/ind-persistence/tests/account_purge_tests.rs"
+path = "crates/ind-persistence/tests/account_purge_tests/cascade.rs"
 test = "every_user_owned_column_cascades_from_users"
 rationale = "Delete-forever must remove every row a user owns; a new user-owned table must join the cascade before it ships."
 
