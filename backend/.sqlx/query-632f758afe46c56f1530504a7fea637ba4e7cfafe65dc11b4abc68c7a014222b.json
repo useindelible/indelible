@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, user_id, status, updated_since, document_count, size_bytes,                     object_key, error, created_at, started_at, finished_at, expires_at              FROM library_exports WHERE expires_at < $1 ORDER BY expires_at LIMIT $2",
+  "query": "UPDATE library_entries SET triage_state = $2, updated_at = now() WHERE id = $1 RETURNING id, user_id, document_id, saved_at, triage_state, is_favorite, is_shortlisted, deleted_at, source, source_delivery_id, created_at, updated_at",
   "describe": {
     "columns": [
       {
@@ -15,75 +15,75 @@
       },
       {
         "ordinal": 2,
-        "name": "status",
-        "type_info": "Text"
+        "name": "document_id",
+        "type_info": "Uuid"
       },
       {
         "ordinal": 3,
-        "name": "updated_since",
+        "name": "saved_at",
         "type_info": "Timestamptz"
       },
       {
         "ordinal": 4,
-        "name": "document_count",
-        "type_info": "Int4"
+        "name": "triage_state",
+        "type_info": "Text"
       },
       {
         "ordinal": 5,
-        "name": "size_bytes",
-        "type_info": "Int8"
+        "name": "is_favorite",
+        "type_info": "Bool"
       },
       {
         "ordinal": 6,
-        "name": "object_key",
-        "type_info": "Text"
+        "name": "is_shortlisted",
+        "type_info": "Bool"
       },
       {
         "ordinal": 7,
-        "name": "error",
-        "type_info": "Text"
+        "name": "deleted_at",
+        "type_info": "Timestamptz"
       },
       {
         "ordinal": 8,
+        "name": "source",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "source_delivery_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 10,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 9,
-        "name": "started_at",
-        "type_info": "Timestamptz"
-      },
-      {
-        "ordinal": 10,
-        "name": "finished_at",
-        "type_info": "Timestamptz"
-      },
-      {
         "ordinal": 11,
-        "name": "expires_at",
+        "name": "updated_at",
         "type_info": "Timestamptz"
       }
     ],
     "parameters": {
       "Left": [
-        "Timestamptz",
-        "Int8"
+        "Uuid",
+        "Text"
       ]
     },
     "nullable": [
       false,
       false,
       false,
+      false,
+      false,
+      false,
+      false,
       true,
       false,
       true,
-      true,
-      true,
       false,
-      true,
-      true,
       false
     ]
   },
-  "hash": "520d34853e5d1ef937de36da84e94e05656846d9cfa10629104a8bda2ac324bd"
+  "hash": "632f758afe46c56f1530504a7fea637ba4e7cfafe65dc11b4abc68c7a014222b"
 }

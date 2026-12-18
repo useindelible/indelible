@@ -1,86 +1,86 @@
 use std::io::Cursor;
 
 use base64::Engine;
-use quick_xml::events::Event;
+use quick_xml::events::{BytesStart, Event};
 use quick_xml::reader::Reader;
 use zip::ZipArchive;
 
 use super::io::read_zip_bytes;
 use super::paths::resolve_path_from_chapter;
-use super::xml::local_name;
+use super::xml::{attr_value, local_name, push_reference};
 use crate::archive_limits::ArchiveReadBudget;
 
-const ALLOWED_TAGS: &[&[u8]] = &[
-    b"p",
-    b"br",
-    b"hr",
-    b"div",
-    b"span",
-    b"section",
-    b"article",
-    b"aside",
-    b"header",
-    b"footer",
-    b"nav",
-    b"main",
-    b"figure",
-    b"figcaption",
-    b"details",
-    b"summary",
-    b"h1",
-    b"h2",
-    b"h3",
-    b"h4",
-    b"h5",
-    b"h6",
-    b"a",
-    b"em",
-    b"strong",
-    b"b",
-    b"i",
-    b"u",
-    b"s",
-    b"sub",
-    b"sup",
-    b"small",
-    b"mark",
-    b"abbr",
-    b"cite",
-    b"code",
-    b"kbd",
-    b"samp",
-    b"var",
-    b"time",
-    b"dfn",
-    b"q",
-    b"blockquote",
-    b"pre",
-    b"ul",
-    b"ol",
-    b"li",
-    b"dl",
-    b"dt",
-    b"dd",
-    b"table",
-    b"thead",
-    b"tbody",
-    b"tfoot",
-    b"tr",
-    b"th",
-    b"td",
-    b"caption",
-    b"colgroup",
-    b"col",
-    b"img",
-    b"picture",
-    b"source",
-    b"math",
-    b"ruby",
-    b"rt",
-    b"rp",
+const ALLOWED_TAGS: &[&str] = &[
+    "p",
+    "br",
+    "hr",
+    "div",
+    "span",
+    "section",
+    "article",
+    "aside",
+    "header",
+    "footer",
+    "nav",
+    "main",
+    "figure",
+    "figcaption",
+    "details",
+    "summary",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "a",
+    "em",
+    "strong",
+    "b",
+    "i",
+    "u",
+    "s",
+    "sub",
+    "sup",
+    "small",
+    "mark",
+    "abbr",
+    "cite",
+    "code",
+    "kbd",
+    "samp",
+    "var",
+    "time",
+    "dfn",
+    "q",
+    "blockquote",
+    "pre",
+    "ul",
+    "ol",
+    "li",
+    "dl",
+    "dt",
+    "dd",
+    "table",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "th",
+    "td",
+    "caption",
+    "colgroup",
+    "col",
+    "img",
+    "picture",
+    "source",
+    "math",
+    "ruby",
+    "rt",
+    "rp",
 ];
 
-fn is_allowed_tag(local: &[u8]) -> bool {
+fn is_allowed_tag(local: &str) -> bool {
     ALLOWED_TAGS.iter().any(|t| t.eq_ignore_ascii_case(local))
 }
 
@@ -135,81 +135,45 @@ pub(super) fn sanitize_chapter_html(
             Ok(Event::Start(ref e)) => {
                 let name = e.name();
                 let local = local_name(name.as_ref());
-                if local == b"body" {
+                if local == "body" {
                     in_body = true;
                 } else if skip_depth > 0 {
                     skip_depth += 1;
-                } else if local == b"script"
-                    || local == b"style"
-                    || local == b"iframe"
-                    || local == b"object"
-                    || local == b"embed"
-                    || local == b"form"
-                    || local == b"input"
-                    || local == b"textarea"
-                    || local == b"button"
-                    || local == b"select"
-                    || local == b"link"
-                    || local == b"svg"
+                } else if local == "script"
+                    || local == "style"
+                    || local == "iframe"
+                    || local == "object"
+                    || local == "embed"
+                    || local == "form"
+                    || local == "input"
+                    || local == "textarea"
+                    || local == "button"
+                    || local == "select"
+                    || local == "link"
+                    || local == "svg"
                 {
                     // svg can carry active content (scripts, foreignObject, event
                     // handlers, use/animate); drop the whole subtree.
                     skip_depth = 1;
                 } else if in_body && is_allowed_tag(local) {
-                    let tag_name = String::from_utf8_lossy(local).into_owned();
                     result.push('<');
-                    result.push_str(&tag_name);
-
-                    for attr in e.attributes().flatten() {
-                        let raw_key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
-                        // Normalize xml:id to id so fragment anchors work
-                        let key = if raw_key == "xml:id" {
-                            "id".to_string()
-                        } else {
-                            raw_key
-                        };
-                        let val = String::from_utf8_lossy(&attr.value).into_owned();
-
-                        if (key == "src" || key == "xlink:href")
-                            && let Some(data_uri) = resolve_image_as_data_uri(
-                                archive,
-                                opf_dir,
-                                chapter_dir,
-                                &val,
-                                budget,
-                            )
-                        {
-                            result.push(' ');
-                            result.push_str(&key);
-                            result.push_str("=\"");
-                            result.push_str(&data_uri);
-                            result.push('"');
-                            continue;
-                        }
-
-                        let is_url_attr = key == "href" || key == "src";
-                        if is_allowed_attr(&key) && (!is_url_attr || is_safe_uri(&val, &key)) {
-                            result.push(' ');
-                            result.push_str(&key);
-                            result.push_str("=\"");
-                            result.push_str(&escape_attr(&val));
-                            result.push('"');
-                        }
-                    }
+                    result.push_str(local);
+                    push_attributes(&mut result, e, |href| {
+                        resolve_image_as_data_uri(archive, opf_dir, chapter_dir, href, budget)
+                    });
                     result.push('>');
                 }
             }
             Ok(Event::End(ref e)) => {
                 let name = e.name();
                 let local = local_name(name.as_ref());
-                if local == b"body" {
+                if local == "body" {
                     in_body = false;
                 } else if skip_depth > 0 {
                     skip_depth -= 1;
                 } else if in_body && is_allowed_tag(local) {
-                    let tag_name = String::from_utf8_lossy(local).into_owned();
                     result.push_str("</");
-                    result.push_str(&tag_name);
+                    result.push_str(local);
                     result.push('>');
                 }
             }
@@ -222,57 +186,25 @@ pub(super) fn sanitize_chapter_html(
                     if !is_allowed_tag(local) {
                         // skip disallowed self-closing tags
                     } else {
-                        let tag_name = String::from_utf8_lossy(local).into_owned();
                         result.push('<');
-                        result.push_str(&tag_name);
-
-                        for attr in e.attributes().flatten() {
-                            let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
-                            let val = String::from_utf8_lossy(&attr.value).into_owned();
-
-                            if (key == "src" || key == "xlink:href")
-                                && let Some(data_uri) = resolve_image_as_data_uri(
-                                    archive,
-                                    opf_dir,
-                                    chapter_dir,
-                                    &val,
-                                    budget,
-                                )
-                            {
-                                result.push(' ');
-                                result.push_str(&key);
-                                result.push_str("=\"");
-                                result.push_str(&data_uri);
-                                result.push('"');
-                                continue;
-                            }
-
-                            let is_url_attr = key == "href" || key == "src";
-                            if is_allowed_attr(&key) && (!is_url_attr || is_safe_uri(&val, &key)) {
-                                result.push(' ');
-                                result.push_str(&key);
-                                result.push_str("=\"");
-                                result.push_str(&escape_attr(&val));
-                                result.push('"');
-                            }
-                        }
+                        result.push_str(local);
+                        push_attributes(&mut result, e, |href| {
+                            resolve_image_as_data_uri(archive, opf_dir, chapter_dir, href, budget)
+                        });
                         result.push_str(" />");
                     }
                 }
             }
-            Ok(Event::Text(ref e)) => {
-                if skip_depth == 0
-                    && in_body
-                    && let Ok(t) = e.unescape()
-                {
-                    result.push_str(&escape_html(&t));
-                }
+            Ok(Event::Text(ref e)) if skip_depth == 0 && in_body => {
+                result.push_str(&escape_html(&e.xml10_content()));
             }
-            Ok(Event::CData(ref e)) => {
-                if skip_depth == 0 && in_body {
-                    let text = String::from_utf8_lossy(e.as_ref());
-                    result.push_str(&escape_html(&text));
-                }
+            Ok(Event::CData(ref e)) if skip_depth == 0 && in_body => {
+                result.push_str(&escape_html(&e.xml10_content()));
+            }
+            Ok(Event::GeneralRef(ref e)) if skip_depth == 0 && in_body => {
+                let mut text = String::new();
+                push_reference(&mut text, e);
+                result.push_str(&escape_html(&text));
             }
             Ok(Event::Eof) => break,
             Err(_) => break,
@@ -282,6 +214,47 @@ pub(super) fn sanitize_chapter_html(
     }
 
     result
+}
+
+/// Copies an allowed element's attributes, decoded and escaped exactly once.
+/// Images referenced by `src` or `xlink:href` are inlined by `inline_image`.
+fn push_attributes(
+    out: &mut String,
+    element: &BytesStart<'_>,
+    mut inline_image: impl FnMut(&str) -> Option<String>,
+) {
+    for attr in element.attributes().flatten() {
+        // A value whose references cannot be resolved is dropped rather than
+        // copied through undecoded.
+        let Some(value) = attr_value(&attr) else {
+            continue;
+        };
+        let key = match attr.key.as_ref() {
+            // Fragment anchors target `id`.
+            "xml:id" => "id",
+            key => key,
+        };
+
+        if (key == "src" || key == "xlink:href")
+            && let Some(data_uri) = inline_image(&value)
+        {
+            push_attribute(out, key, &data_uri);
+            continue;
+        }
+
+        let is_url_attr = key == "href" || key == "src";
+        if is_allowed_attr(key) && (!is_url_attr || is_safe_uri(&value, key)) {
+            push_attribute(out, key, &escape_attr(&value));
+        }
+    }
+}
+
+fn push_attribute(out: &mut String, key: &str, escaped_value: &str) {
+    out.push(' ');
+    out.push_str(key);
+    out.push_str("=\"");
+    out.push_str(escaped_value);
+    out.push('"');
 }
 
 fn resolve_image_as_data_uri(
@@ -342,14 +315,21 @@ fn escape_attr(text: &str) -> String {
 }
 
 fn is_safe_uri(val: &str, attr_name: &str) -> bool {
-    let trimmed = val.trim().to_lowercase();
-    if trimmed.is_empty() {
+    // Browsers ignore leading and trailing C0 controls and spaces and drop tab,
+    // CR and LF anywhere in a URL, so `java\tscript:` still runs as script.
+    let url: String = val
+        .trim_matches(|c: char| c <= ' ')
+        .chars()
+        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
+        .collect::<String>()
+        .to_lowercase();
+    if url.is_empty() {
         return true;
     }
     // Block dangerous URI schemes.
-    if trimmed.starts_with("javascript:")
-        || trimmed.starts_with("vbscript:")
-        || trimmed.starts_with("data:text/html")
+    if url.starts_with("javascript:")
+        || url.starts_with("vbscript:")
+        || url.starts_with("data:text/html")
     {
         return false;
     }
@@ -358,13 +338,13 @@ fn is_safe_uri(val: &str, attr_name: &str) -> bool {
     // referenced directly via `data:image/svg+xml` or a `.svg`/`.svgz` URL. SVG
     // is the one image format that can carry active content, so reject it here
     // (the attribute is then dropped rather than preserved).
-    if trimmed.starts_with("data:image/svg") || url_path_has_svg_extension(&trimmed) {
+    if url.starts_with("data:image/svg") || url_path_has_svg_extension(&url) {
         return false;
     }
     // For src attributes (which auto-load resources), block remote URLs.
     // Images are already inlined as data: URIs during processing;
     // any remaining http(s) src values are off-origin resource loads.
-    if attr_name == "src" && (trimmed.starts_with("http://") || trimmed.starts_with("https://")) {
+    if attr_name == "src" && (url.starts_with("http://") || url.starts_with("https://")) {
         return false;
     }
     true

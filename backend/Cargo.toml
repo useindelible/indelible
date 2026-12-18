@@ -77,16 +77,16 @@ uuid = { version = "1", features = ["v5", "v7", "serde"] }
 axum = { version = "0.8.8", features = ["multipart"] }
 tower = "0.5.3"
 sqlx = { version = "0.8.6", features = ["runtime-tokio", "postgres", "uuid", "chrono", "migrate", "ipnetwork"] }
-utoipa = { version = "5.4.0", features = ["axum_extras", "chrono"] }
-utoipa-swagger-ui = { version = "9", features = ["axum", "vendored"] }
+utoipa = { version = "6.0.0", features = ["axum_extras", "chrono"] }
+utoipa-swagger-ui = { version = "10.0.2", features = ["axum", "vendored"] }
 tower-http = { version = "0.6", features = ["cors", "trace", "request-id", "propagate-header", "set-header", "fs"] }
 http = "1"
 oauth2 = "5"
-openidconnect = "4.0.1"
+openidconnect = "4.1"
 jsonwebtoken = { version = "11", features = ["aws_lc_rs"] }
 reqwest = { version = "0.13.2", features = ["json"] }
-feed-rs = "2"
-quick-xml = { version = "0.37", features = ["serialize"] }
+feed-rs = "3.1"
+quick-xml = { version = "0.42", features = ["serialize", "escape-html"] }
 chrono = { version = "0.4", features = ["serde"] }
 serde_with = { version = "3.18.0", features = ["chrono_0_4", "macros", "schemars_1"] }
 argon2 = "0.5.3"
@@ -110,7 +110,7 @@ percent-encoding = "2"
 # default-features = false drops the SDK's legacy hyper 0.14 + rustls 0.21
 # connector (RUSTSEC-flagged rustls-webpki 0.101); default-https-client is the
 # maintained hyper 1 + rustls 0.23 stack.
-aws-sdk-s3 = { version = "1", default-features = false, features = ["default-https-client", "rt-tokio", "sigv4a"] }
+aws-sdk-s3 = { version = "1", default-features = false, features = ["default-https-client", "rt-tokio"] }
 aws-config = { version = "1", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio", "credentials-process", "sso"] }
 bytes = "1"
 apalis = { version = "1.0.0-rc.6", features = ["default"] }
@@ -123,12 +123,12 @@ tokio-util = { version = "0.7", features = ["io"] }
 ulid = "1"
 mimalloc = { version = "0.1", default-features = false }
 libmimalloc-sys = { version = "0.1", default-features = false, features = ["extended"] }
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9.4", default-features = false, features = ["deflate"] }
 infer = { version = "0.19", default-features = false }
 csv = "1"
 minijinja = { version = "2.15.1", features = ["loader"] }
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
-pdf_oxide = { version = "0.3.60", features = ["rendering"] }
+pdf_oxide = { version = "0.3.78", features = ["rendering"] }
 svix = "1"
 ammonia = "4"
 scraper = "0.26.0"

@@ -78,12 +78,17 @@ Some details worth knowing:
   keyword, and the query never leaves your server. The result says which was used.
 - **Highlights by quote.** The assistant highlights a passage by quoting it. The quote
   has to occur exactly once in the document; quoting the same passage again returns
-  the existing highlight.
+  the existing highlight and leaves its note as it is. On a PDF or an EPUB such a
+  highlight is stored, listed and exported, but the reader does not draw it on the page.
 - **Bulk changes.** Tools that take several items accept up to 50 and report the
   outcome of each, so one bad id does not undo the rest.
-- **Export.** One export runs at a time. When it is ready the assistant gets a download
-  link that works for fifteen minutes without a token. The file is removed after 24
-  hours.
+- **Export.** One export runs at a time. Each document becomes a Markdown file with its
+  text, your note on it and its highlights. When it is ready the assistant gets a
+  download link that works for fifteen minutes without a token. The file is removed
+  after 24 hours.
+- **Exporting what changed.** With `updated_since`, a document is included when it was
+  saved, moved or edited, or gained or changed a highlight or a note, at or after that
+  time. Adding or removing a tag alone does not count.
 
 ## Turn it off
 

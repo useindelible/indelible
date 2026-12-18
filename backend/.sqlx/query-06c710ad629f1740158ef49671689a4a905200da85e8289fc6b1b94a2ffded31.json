@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE library_exports SET status = 'failed', error = $3, finished_at = $2 WHERE user_id = $1 AND status = ANY (ARRAY['pending', 'running']) AND COALESCE(started_at, created_at) < $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "06c710ad629f1740158ef49671689a4a905200da85e8289fc6b1b94a2ffded31"
+}

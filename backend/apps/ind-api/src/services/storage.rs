@@ -57,7 +57,6 @@ pub(super) fn build_extension_save_ops(
     }
 }
 
-/// Document text is read from stored assets, so it exists only with object storage.
 /// Exports are files in object storage, so without storage there is nothing to offer.
 pub(super) fn build_library_export_ops(
     pool: &sqlx::PgPool,
@@ -72,6 +71,7 @@ pub(super) fn build_library_export_ops(
     )))
 }
 
+/// Document text is read from stored assets, so it exists only with object storage.
 pub(super) fn build_document_content_ops(
     pool: &sqlx::PgPool,
     storage: Option<&Arc<dyn ObjectStorage>>,

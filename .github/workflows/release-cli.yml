@@ -1,7 +1,7 @@
 name: Release CLI Binaries
 
 # Builds the `ind` command line for each platform and attaches the archives to
-# an existing release. Kept apart from Prepare Release so that a platform that
+# a draft release. Kept apart from Prepare Release so that a platform that
 # fails to build cannot hold up the release itself.
 on:
   workflow_dispatch:
@@ -53,7 +53,8 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ inputs.tag }}
+          # The full ref: a branch that happens to share the tag's name must not be built.
+          ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@e43eeffd51aefeea929f4ea14e09fd077153e788 # 1.94.1
@@ -123,6 +124,12 @@ jobs:
           files=(ind-*)
           if [[ ${#files[@]} -eq 0 ]]; then
             echo "::error::No platform built, nothing to attach"
+            exit 1
+          fi
+          # Uploading replaces an asset of the same name, which is right for a draft that
+          # is still being put together and wrong for a release people have downloaded.
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "true" ]]; then
+            echo "::error::$TAG is already published; its files are not replaced"
             exit 1
           fi
           gh release upload "$TAG" "${files[@]}" --clobber

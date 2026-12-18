@@ -98,6 +98,17 @@ impl McpServer {
         title: Option<String>,
         author: Option<String>,
     ) -> Result<Saved, ToolError> {
+        // Checked before the save, so a refused author never leaves a document behind that
+        // a retry would then find already saved and leave without one.
+        let author_edit = author
+            .map(|author| {
+                DocumentMetadataEdit {
+                    title: None,
+                    author: Some(Some(author)),
+                }
+                .normalized()
+            })
+            .transpose()?;
         let outcome = self
             .ports
             .library
@@ -112,11 +123,7 @@ impl McpServer {
             .await?;
         // A URL save carries no author, and the caller's word should outlast whatever the
         // page later claims, which is exactly what an author edit records.
-        if let Some(author) = author.filter(|_| !outcome.already_active) {
-            let edit = DocumentMetadataEdit {
-                title: None,
-                author: Some(Some(author)),
-            };
+        if let Some(edit) = author_edit.filter(|_| !outcome.already_active) {
             self.ports
                 .reader
                 .edit_metadata(user_id, outcome.document.id, edit)

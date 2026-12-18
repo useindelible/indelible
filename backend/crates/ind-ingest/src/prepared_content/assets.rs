@@ -41,3 +41,22 @@ pub(super) async fn load_text_asset(
     let bytes = load_asset_bytes(object_storage, key).await?;
     String::from_utf8(bytes).map_err(|err| AppError::Repository(Box::new(err)))
 }
+
+/// The document's extracted text, when its asset is in one of the `usable` states and
+/// holds any text.
+pub(super) async fn load_extracted_text(
+    assets: &[DocumentAsset],
+    object_storage: Option<&Arc<dyn ObjectStorage>>,
+    usable: &[ArchiveAssetStatus],
+) -> Result<Option<String>, AppError> {
+    let Some(extracted) = assets.iter().find(|asset| {
+        asset.asset_kind == ArchiveAssetKind::ExtractedText
+            && usable.contains(&asset.status)
+            && asset.content_type == "text/plain"
+            && !asset.s3_key.is_empty()
+    }) else {
+        return Ok(None);
+    };
+    let text = load_text_asset(object_storage, &extracted.s3_key).await?;
+    Ok((!text.trim().is_empty()).then_some(text))
+}

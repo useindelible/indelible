@@ -43,7 +43,7 @@ with the permission it needs. Your own instance serves the same reference at
 | `feeds:read`, `feeds:write` | Subscriptions, deliveries, email aliases and email senders |
 | `integrations:read`, `integrations:write` | Connections, their configuration, status and previews |
 | `webhooks:read`, `webhooks:write` | Webhook endpoints, delivery history, tests and secret rotation |
-| `ai:read`, `ai:write` | Viewing and managing AI and voice configuration |
+| `ai:read`, `ai:write` | AI and voice configuration, and your Mila conversations: `ai:read` can read them, `ai:write` can start and delete them |
 | `ai:use` | Calling models: Mila, search by meaning, voice generation |
 | `obsidian:sync` | The Obsidian plugin's export and sync |
 

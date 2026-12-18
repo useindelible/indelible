@@ -123,12 +123,13 @@ fn csv(rows: &[CsvRow<'_>]) -> Vec<u8> {
     bytes
 }
 
-fn archive(files: &[(&str, &[u8])]) -> Vec<u8> {
+fn archive<N: AsRef<[u8]>>(files: &[(N, &[u8])]) -> Vec<u8> {
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let options =
         zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     for (path, bytes) in files {
-        zip.start_file(path, options).unwrap();
+        zip.start_file_with_options(options.name(path.as_ref()))
+            .unwrap();
         zip.write_all(bytes).unwrap();
     }
     zip.finish().unwrap().into_inner()

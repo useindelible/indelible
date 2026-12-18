@@ -17,18 +17,22 @@ mod common;
 use common::build_worker_ctx;
 
 const ENTRY_URL: &str = "https://example.com/posts/surgical-poll";
+const ENTRY_URL_AS_PUBLISHED: &str = "https://example.com/posts/surgical-poll?utm_source=rss";
 const LAST_MODIFIED: &str = "Wed, 15 Jul 2026 08:00:00 GMT";
 const RSS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
-    <title>Indelible Engineering</title>
+    <title>Indelible &amp; Engineering</title>
     <link>https://example.com/</link>
     <description>Real worker boundary</description>
     <language>en-US</language>
     <item>
       <guid>surgical-poll-1</guid>
-      <title>Surgical Poll</title>
+      <title>Surgical &#8220;Poll&#8221; <![CDATA[& More]]></title>
+      <comments>https://example.com/posts/surgical-poll#comments</comments>
       <link>https://example.com/posts/surgical-poll?utm_source=rss</link>
+      <author>ada@example.com (Ada Lovelace)</author>
+      <pubDate>Tue, 14 Jul 2026 09:30:00 +0200</pubDate>
       <description><![CDATA[<p>Durable feed content.</p><img src="https://example.com/lead.jpg">]]></description>
       <enclosure url="https://example.com/episode.mp3" type="audio/mpeg" length="42" />
     </item>
@@ -109,7 +113,7 @@ async fn poll_fetches_persists_delivers_autosaves_and_repolls_idempotently() {
     }
 
     let updated = feeds.find_source_by_id(source.id).await.unwrap().unwrap();
-    assert_eq!(updated.title, "Indelible Engineering");
+    assert_eq!(updated.title, "Indelible & Engineering");
     assert_eq!(updated.site_url.as_deref(), Some("https://example.com/"));
     assert_eq!(updated.feed_type, FeedType::Rss);
     assert_eq!(updated.last_etag.as_deref(), Some("\"surgical-v1\""));
@@ -122,7 +126,13 @@ async fn poll_fetches_persists_delivers_autosaves_and_repolls_idempotently() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(entry.title, "Surgical Poll");
+    assert_eq!(entry.title, "Surgical \u{201c}Poll\u{201d} & More");
+    assert_eq!(entry.url.as_deref(), Some(ENTRY_URL_AS_PUBLISHED));
+    assert_eq!(entry.author.as_deref(), Some("Ada Lovelace"));
+    assert_eq!(
+        entry.published_at.map(|at| at.to_rfc3339()).as_deref(),
+        Some("2026-07-14T07:30:00+00:00")
+    );
     assert_eq!(entry.language.as_deref(), Some("en-us"));
     assert_eq!(entry.excerpt.as_deref(), Some("Durable feed content."));
     assert_eq!(

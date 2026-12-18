@@ -99,8 +99,26 @@ async fn moving_documents_reports_each_one_and_is_safe_to_repeat() {
     assert_eq!(titles_in(&mcp, "archive").await, ["First", "Second"]);
     assert!(titles_in(&mcp, "inbox").await.is_empty());
 
+    let changed_at = || async {
+        let listed = mcp
+            .mcp_call("list_documents", json!({"location": "archive"}))
+            .await
+            .unwrap();
+        listed["documents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|document| document["updated_at"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let before_repeat = changed_at().await;
     let repeated = mcp.mcp_call(tool::MOVE_DOCUMENTS, request).await.unwrap();
     assert_eq!(repeated, moved);
+    assert_eq!(
+        changed_at().await,
+        before_repeat,
+        "moving a document to where it already is changes nothing"
+    );
 
     let their_key = issue_key(&fixture.app, &stranger, &["library:read"]).await;
     assert_eq!(

@@ -1,9 +1,12 @@
+use std::sync::Arc;
+
 use ind_application::AppError;
+use ind_application::storage::ObjectStorage;
 use ind_application::text::{ChunkingConfig, chunk_text};
 
 use ind_domain::{
-    ArchiveAssetKind, Document, PreparedContentKind, PreparedContentLeaf, PreparedContentParent,
-    PreparedItemContent, PreparedSectionKind,
+    ArchiveAssetKind, Document, DocumentAsset, PreparedContentKind, PreparedContentLeaf,
+    PreparedContentParent, PreparedItemContent, PreparedSectionKind,
 };
 use ind_html::html_to_text;
 
@@ -52,23 +55,28 @@ pub(super) fn build_root_prepared(
 pub(super) async fn try_readable_html(
     ctx: &HandlerContext<'_>,
 ) -> Result<Option<PreparedItemContent>, AppError> {
-    let Some(asset) = find_asset(ctx.assets, ArchiveAssetKind::ReadableHtml) else {
+    let Some(plain_text) = readable_html_text(ctx.assets, ctx.object_storage).await? else {
         return Ok(None);
     };
-    if asset.content_type != "text/html" {
-        return Ok(None);
-    }
-
-    let html = load_text_asset(ctx.object_storage, &asset.s3_key).await?;
-    let plain_text = html_to_text(&html);
-    if plain_text.trim().is_empty() {
-        return Ok(None);
-    }
-
     Ok(Some(build_root_prepared(
         ctx.document,
         PreparedContentKind::ReadableHtml,
         &plain_text,
         ctx.chunking,
     )))
+}
+
+/// The document's rendered HTML as plain text, when it has any.
+pub(super) async fn readable_html_text(
+    assets: &[DocumentAsset],
+    object_storage: Option<&Arc<dyn ObjectStorage>>,
+) -> Result<Option<String>, AppError> {
+    let Some(asset) = find_asset(assets, ArchiveAssetKind::ReadableHtml) else {
+        return Ok(None);
+    };
+    if asset.content_type != "text/html" {
+        return Ok(None);
+    }
+    let plain_text = html_to_text(&load_text_asset(object_storage, &asset.s3_key).await?);
+    Ok((!plain_text.trim().is_empty()).then_some(plain_text))
 }

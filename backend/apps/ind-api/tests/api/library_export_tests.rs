@@ -26,7 +26,7 @@ fn files(zip_bytes: &[u8]) -> Vec<(String, String)> {
             let mut file = archive.by_index(index).unwrap();
             let mut text = String::new();
             file.read_to_string(&mut text).unwrap();
-            (file.name().to_owned(), text)
+            (file.name().unwrap().into_owned(), text)
         })
         .collect()
 }
@@ -70,6 +70,28 @@ async fn a_library_is_exported_as_markdown_and_downloaded_through_its_link() {
         StatusCode::OK,
     )
     .await;
+
+    assert_json_response(
+        client
+            .put_json(
+                &format!("/api/v1/documents/{}/note", readable.document_id),
+                &json!({"body": "my own summary"}),
+            )
+            .await,
+        StatusCode::OK,
+    )
+    .await;
+    let bookmark = client
+        .post_json(
+            &format!("/api/v1/documents/{}/highlights", readable.document_id),
+            &json!({
+                "color": "bookmark",
+                "text_content": "a bookmarked page",
+                "locator": {"type": "html", "start_offset": 0, "end_offset": 17}
+            }),
+        )
+        .await;
+    assert_eq!(bookmark.status(), StatusCode::CREATED);
 
     let started = start(&fixture, json!({}), StatusCode::ACCEPTED).await;
     let export_id = started["id"].as_str().unwrap().to_owned();
@@ -125,8 +147,14 @@ async fn a_library_is_exported_as_markdown_and_downloaded_through_its_link() {
         "{with_text}"
     );
     assert!(
-        with_text.contains("## Highlights\n\n> one owner\n\nNote: the rule\n"),
+        with_text.contains(
+            "## Note\n\nmy own summary\n\n## Highlights\n\n> one owner\n\nNote: the rule\n"
+        ),
         "{with_text}"
+    );
+    assert!(
+        !with_text.contains("a bookmarked page"),
+        "a bookmark is not a highlight: {with_text}"
     );
 
     let forged = format!("{}0", link);
@@ -179,6 +207,18 @@ async fn an_export_covers_only_what_changed_and_does_not_outlive_its_retention()
     assert_eq!(exported.len(), 1);
     assert_eq!(exported[0].0, "New.md");
 
+    // Highlighting an old document is a change to it, though its own row is untouched.
+    highlight(&fixture.web_client(), &old.document_id, "body").await;
+    let again = start(
+        &fixture,
+        json!({"updated_since": since}),
+        StatusCode::ACCEPTED,
+    )
+    .await;
+    dispatch_pending_jobs(&fixture.app, job_types::LIBRARY_EXPORT_MARKDOWN).await;
+    let again = status(&fixture, again["id"].as_str().unwrap()).await;
+    assert_eq!(again["document_count"], 2, "{again}");
+
     // An export nothing finished is settled as failed by whoever asks after the deadline,
     // and no longer blocks the next one.
     let stalled = start(&fixture, json!({}), StatusCode::ACCEPTED).await;
@@ -199,7 +239,32 @@ async fn an_export_covers_only_what_changed_and_does_not_outlive_its_retention()
         "the job of a failed export has nothing to build"
     );
     assert_eq!(status(&fixture, &stalled_id).await["status"], "failed");
-    start(&fixture, json!({}), StatusCode::ACCEPTED).await;
+
+    // The deadline runs from when a worker picked the export up, so time spent queued does
+    // not count against the build. A ZIP that finishes after its export was failed is not
+    // recorded, which is the worker's cue to delete it.
+    let slow = start(&fixture, json!({}), StatusCode::ACCEPTED).await;
+    let slow_id = slow["id"].as_str().unwrap().to_owned();
+    sqlx::query(
+        "UPDATE library_exports SET status = 'running', \
+         created_at = now() - interval '31 minutes', started_at = now() - interval '1 minute' \
+         WHERE status = 'pending'",
+    )
+    .execute(fixture.app.pool())
+    .await
+    .unwrap();
+    assert_eq!(status(&fixture, &slow_id).await["status"], "running");
+    let exports = PgLibraryExportRepository::new(fixture.app.pool().clone());
+    let slow_export = slow_id.parse().unwrap();
+    exports
+        .mark_failed(slow_export, "stalled", Utc::now())
+        .await
+        .unwrap();
+    let recorded = exports
+        .mark_completed(slow_export, "late.zip", 1, 1, Utc::now())
+        .await
+        .unwrap();
+    assert!(!recorded);
 
     sqlx::query("UPDATE library_exports SET expires_at = now() - interval '1 minute'")
         .execute(fixture.app.pool())
@@ -211,7 +276,6 @@ async fn an_export_covers_only_what_changed_and_does_not_outlive_its_retention()
         "an expired export is not served even through a live link"
     );
     let storage = fixture.app.storage().await;
-    let exports = PgLibraryExportRepository::new(fixture.app.pool().clone());
     let object_key = exports
         .find(export_id.parse().unwrap())
         .await
@@ -226,7 +290,7 @@ async fn an_export_covers_only_what_changed_and_does_not_outlive_its_retention()
     )
     .await
     .unwrap();
-    assert_eq!(removed, 3);
+    assert_eq!(removed, 4);
     assert!(!storage.exists(&object_key).await.unwrap());
     let gone = fixture
         .web_client()

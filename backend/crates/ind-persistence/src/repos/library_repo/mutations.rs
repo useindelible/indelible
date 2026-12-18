@@ -45,21 +45,41 @@ impl PgLibraryRepository {
         mut effects: MutationSideEffects,
     ) -> Result<LibraryEntry, AppError> {
         let mut tx = self.pool.begin().await.map_err(map_library_error)?;
-        let row = sqlx::query_as!(
+
+        // Reading under a row lock tells a move from a repeat: an entry already in the
+        // requested state is returned as it is, with no `updated_at` bump and no event.
+        let current = sqlx::query_as!(
             LibraryEntryRow,
-            "UPDATE library_entries SET triage_state = $3, updated_at = now() \
+            "SELECT id, user_id, document_id, saved_at, triage_state, is_favorite, \
+                    is_shortlisted, deleted_at, source, source_delivery_id, created_at, \
+                    updated_at \
+             FROM library_entries \
              WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL \
-             RETURNING id, user_id, document_id, saved_at, triage_state, is_favorite, \
-                       is_shortlisted, deleted_at, source, source_delivery_id, created_at, \
-                       updated_at",
+             FOR UPDATE",
             id.into_uuid(),
             user_id.into_uuid(),
-            state.as_str(),
         )
         .fetch_optional(&mut *tx)
         .await
         .map_err(map_library_error)?
         .ok_or_else(|| not_found(id))?;
+        if current.triage_state == state.as_str() {
+            return current.into_entry();
+        }
+
+        let row = sqlx::query_as!(
+            LibraryEntryRow,
+            "UPDATE library_entries SET triage_state = $2, updated_at = now() \
+             WHERE id = $1 \
+             RETURNING id, user_id, document_id, saved_at, triage_state, is_favorite, \
+                       is_shortlisted, deleted_at, source, source_delivery_id, created_at, \
+                       updated_at",
+            id.into_uuid(),
+            state.as_str(),
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(map_library_error)?;
 
         let entry = row.into_entry()?;
         effects

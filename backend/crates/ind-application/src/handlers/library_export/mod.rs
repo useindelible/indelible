@@ -3,8 +3,8 @@ use std::sync::Arc;
 use chrono::{DateTime, SubsecRound, Utc};
 use futures::future::BoxFuture;
 use ind_domain::{
-    DomainError, LIBRARY_EXPORT_STALL_AFTER, LIBRARY_EXPORT_STALLED, LibraryExport,
-    LibraryExportId, LibraryExportStatus, UserId,
+    DomainError, LIBRARY_EXPORT_STALLED, LibraryExport, LibraryExportId, LibraryExportStatus,
+    UserId,
 };
 
 use crate::AppError;
@@ -96,7 +96,7 @@ impl LibraryExportOperations for LibraryExportService {
             // A job that died with its worker never reports back. Whoever asks after the
             // deadline settles it, so the caller is told to start again instead of waiting
             // on an export nothing is building.
-            if export.status.is_active() && export.created_at + LIBRARY_EXPORT_STALL_AFTER < now {
+            if export.is_stalled(now) {
                 self.exports
                     .mark_failed(export_id, LIBRARY_EXPORT_STALLED, now)
                     .await?;

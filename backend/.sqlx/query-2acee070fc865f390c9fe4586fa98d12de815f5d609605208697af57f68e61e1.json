@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO library_exports                 (id, user_id, status, updated_since, created_at, expires_at)              VALUES ($1, $2, 'pending', $3, $4, $5)              ON CONFLICT (user_id) WHERE status = ANY (ARRAY['pending', 'running'])                 DO NOTHING              RETURNING id, user_id, status, updated_since, document_count, size_bytes,                        object_key, error, created_at, started_at, finished_at, expires_at",
+  "query": "UPDATE library_exports SET status = 'running', started_at = COALESCE(started_at, $2) WHERE id = $1 AND status = ANY (ARRAY['pending', 'running']) RETURNING id, user_id, status, updated_since, document_count, size_bytes, object_key, error, created_at, started_at, finished_at, expires_at",
   "describe": {
     "columns": [
       {
@@ -67,9 +67,6 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid",
-        "Timestamptz",
-        "Timestamptz",
         "Timestamptz"
       ]
     },
@@ -88,5 +85,5 @@
       false
     ]
   },
-  "hash": "65d688862c562fd680964b4d26348d193c92713470feecd2d44928aeb767f26f"
+  "hash": "2acee070fc865f390c9fe4586fa98d12de815f5d609605208697af57f68e61e1"
 }

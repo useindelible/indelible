@@ -1,8 +1,12 @@
+use chrono::{DateTime, Utc};
 use serde::Serialize;
 use utoipa::ToSchema;
 
 use ind_application::outputs::export::{ObsidianArtifactDownload, ObsidianRunStatus};
-use ind_application::ports::{ObsidianAckSubject, ObsidianRunAck, ObsidianRunCreate};
+use ind_application::ports::{
+    LibraryExportView, ObsidianAckSubject, ObsidianRunAck, ObsidianRunCreate,
+};
+use ind_domain::LibraryExportStatus;
 
 #[derive(Debug, serde::Deserialize, ToSchema)]
 pub struct CreateObsidianRunRequest {
@@ -158,6 +162,71 @@ impl From<&ObsidianArtifactDownload> for ObsidianArtifactDownloadMeta {
             artifact_id: value.artifact_id.to_string(),
             content_type: value.content_type.clone(),
             byte_size: value.bytes.len(),
+        }
+    }
+}
+
+#[derive(Debug, Default, serde::Deserialize, ToSchema)]
+pub struct StartLibraryExportRequest {
+    /// Export only documents changed at or after this time. Omit for the whole library.
+    #[serde(default)]
+    pub updated_since: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LibraryExportState {
+    Pending,
+    Running,
+    Completed,
+    Failed,
+}
+
+impl From<LibraryExportStatus> for LibraryExportState {
+    fn from(status: LibraryExportStatus) -> Self {
+        match status {
+            LibraryExportStatus::Pending => Self::Pending,
+            LibraryExportStatus::Running => Self::Running,
+            LibraryExportStatus::Completed => Self::Completed,
+            LibraryExportStatus::Failed => Self::Failed,
+        }
+    }
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct LibraryExportResponse {
+    /// Export id with `exp_` prefix.
+    pub id: String,
+    pub status: LibraryExportState,
+    pub updated_since: Option<DateTime<Utc>>,
+    /// Documents in the ZIP, once the export has completed.
+    pub document_count: i32,
+    pub size_bytes: Option<i64>,
+    /// Why the export failed.
+    pub error: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+    /// When the export and its file are removed.
+    pub expires_at: DateTime<Utc>,
+    /// Where to download the ZIP, once the export has completed. The link needs no
+    /// credentials and works for fifteen minutes; fetch this resource again for a new one.
+    pub download_url: Option<String>,
+}
+
+impl From<LibraryExportView> for LibraryExportResponse {
+    fn from(view: LibraryExportView) -> Self {
+        let export = view.export;
+        Self {
+            id: export.id.to_string(),
+            status: export.status.into(),
+            updated_since: export.updated_since,
+            document_count: export.document_count,
+            size_bytes: export.size_bytes,
+            error: export.error,
+            created_at: export.created_at,
+            finished_at: export.finished_at,
+            expires_at: export.expires_at,
+            download_url: view.download_url,
         }
     }
 }

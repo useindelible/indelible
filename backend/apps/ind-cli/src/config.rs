@@ -60,12 +60,37 @@ pub fn normalize_url(raw: &str) -> Result<String> {
     }
 }
 
-/// The address in use, for commands that work without a key.
-pub fn url() -> Result<Option<String>> {
-    match variable(URL_VARIABLE) {
+/// Whether an API key sent to this address crosses a network unencrypted. Plain HTTP to
+/// the same machine never leaves it, which is how a local instance is normally reached.
+pub fn sends_key_in_the_clear(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("http://") else {
+        return false;
+    };
+    let authority = rest.split('/').next().unwrap_or_default();
+    let host = match authority.strip_prefix('[') {
+        Some(bracketed) => bracketed.split(']').next().unwrap_or_default(),
+        None => authority.split(':').next().unwrap_or_default(),
+    };
+    !(host == "localhost"
+        || host.ends_with(".localhost")
+        || host == "::1"
+        || host.starts_with("127."))
+}
+
+/// The address in use, for commands that work without a key. The environment wins over
+/// what `ind login` remembered, so a script can point one run at another instance.
+fn chosen_url(
+    from_environment: Option<String>,
+    remembered: impl FnOnce() -> Result<Option<String>>,
+) -> Result<Option<String>> {
+    match from_environment {
         Some(url) => normalize_url(&url).map(Some),
-        None => remembered_url(),
+        None => remembered(),
     }
+}
+
+pub fn url() -> Result<Option<String>> {
+    chosen_url(variable(URL_VARIABLE), remembered_url)
 }
 
 pub fn key_from_environment() -> Option<String> {
@@ -125,7 +150,40 @@ pub fn forget() -> Result<Option<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_url;
+    use super::{chosen_url, normalize_url, sends_key_in_the_clear};
+
+    #[test]
+    fn the_environment_wins_over_the_remembered_address() {
+        let remembered = || Ok(Some("https://remembered.example.com".to_owned()));
+        assert_eq!(
+            chosen_url(Some("https://other.example.com/mcp".into()), remembered)
+                .ok()
+                .flatten()
+                .as_deref(),
+            Some("https://other.example.com")
+        );
+        assert_eq!(
+            chosen_url(None, remembered).ok().flatten().as_deref(),
+            Some("https://remembered.example.com")
+        );
+        assert!(chosen_url(Some("not an address".into()), remembered).is_err());
+    }
+
+    #[test]
+    fn only_plain_http_to_another_machine_exposes_the_key() {
+        for exposed in ["http://read.example.com", "http://192.168.1.20:3000/x"] {
+            assert!(sends_key_in_the_clear(exposed), "{exposed}");
+        }
+        for safe in [
+            "https://read.example.com",
+            "http://localhost:3000",
+            "http://indelible.localhost",
+            "http://127.0.0.1:38473",
+            "http://[::1]:3000",
+        ] {
+            assert!(!sends_key_in_the_clear(safe), "{safe}");
+        }
+    }
 
     #[test]
     fn an_address_is_kept_in_one_spelling() {
