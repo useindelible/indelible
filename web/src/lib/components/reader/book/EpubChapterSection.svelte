@@ -1,4 +1,6 @@
 <script lang="ts">
+	import '../reader-prose.css';
+
 	interface Props {
 		index: number;
 		chapterId: string;

@@ -102,7 +102,9 @@
 	}
 
 	async function refreshTokens() {
-		tokensLoading = true;
+		// Only the first load shows the loading row; a reload after a change keeps the
+		// table in place so the page does not jump under the user.
+		tokensLoading = tokens.length === 0;
 		tokensError = null;
 		const res = await loadApiTokens();
 		tokensLoading = false;
@@ -144,15 +146,16 @@
 		creatingToken = true;
 		issueError = null;
 		const res = await createApiToken(tokenRequest(issueName, issuePermissions, issueExpiry));
-		creatingToken = false;
 		if (!res.success) {
+			creatingToken = false;
 			issueError = res.error;
 			return;
 		}
 
+		await refreshTokens();
+		creatingToken = false;
 		revealToken = res.data.raw_token;
 		issueOpen = false;
-		await refreshTokens();
 		discardIssueForm();
 	}
 
@@ -427,7 +430,9 @@
 		margin: 0 auto;
 	}
 
-	@media (max-width: 720px) {
+	/* The settings pane is a size container: its width, not the window's, decides,
+	   since the app sidebar and settings nav take room on wide windows too. */
+	@container (max-width: 720px) {
 		.settings-body {
 			padding: 24px 20px 16px;
 		}

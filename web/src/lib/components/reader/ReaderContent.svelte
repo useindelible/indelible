@@ -4,6 +4,8 @@
 	import { hasScrollableOverflow, scrollProgressPercent } from './progress-geometry';
 	import { sanitizeReaderHtml } from '$lib/utils/sanitize-html';
 	import { date } from '$lib/i18n';
+	import './reader-prose.css';
+	import './reader-tts.css';
 
 	interface Props {
 		htmlContent: string;
@@ -389,81 +391,6 @@
 		background: var(--highlight-purple-bg);
 		padding: 1px 2px;
 		border-radius: 3px;
-	}
-
-	.article-body :global(.tts-active) {
-		position: relative;
-		background: var(--tts-element-bg);
-		padding: 14px 18px 14px 20px;
-		margin: 0 -18px 1.2em -20px;
-		border-radius: 6px;
-		border-left: 3px solid var(--tts-element-border);
-		transition:
-			background 200ms ease,
-			padding 200ms ease;
-	}
-
-	.article-body :global(.tts-speaking-pill) {
-		position: absolute;
-		top: -12px;
-		right: 14px;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 3px 9px 3px 8px;
-		background: var(--accent);
-		color: var(--text-on-color);
-		border-radius: 980px;
-		font-size: 10px;
-		font-weight: 600;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		box-shadow: var(--tts-primary-shadow);
-		font-family: var(--font-sans);
-		user-select: none;
-		pointer-events: none;
-	}
-
-	.article-body :global(.tts-speaking-pill .tts-pill-waves) {
-		display: inline-flex;
-		align-items: center;
-		gap: 1.5px;
-		height: 10px;
-	}
-
-	.article-body :global(.tts-speaking-pill .tts-pill-waves span) {
-		width: 2px;
-		background: var(--text-on-color);
-		border-radius: 1px;
-		transform-origin: center;
-		animation: ttsPillWave 900ms ease-in-out infinite;
-	}
-
-	.article-body :global(.tts-speaking-pill .tts-pill-waves span:nth-child(1)) {
-		height: 4px;
-		animation-delay: 0ms;
-	}
-
-	.article-body :global(.tts-speaking-pill .tts-pill-waves span:nth-child(2)) {
-		height: 9px;
-		animation-delay: 120ms;
-	}
-
-	.article-body :global(.tts-speaking-pill .tts-pill-waves span:nth-child(3)) {
-		height: 6px;
-		animation-delay: 240ms;
-	}
-
-	@keyframes ttsPillWave {
-		0%,
-		100% {
-			transform: scaleY(0.35);
-			opacity: 0.6;
-		}
-		50% {
-			transform: scaleY(1);
-			opacity: 1;
-		}
 	}
 
 	/* ---- YouTube video reader styles ---- */

@@ -6,6 +6,11 @@ import {
 	type AnchorContext,
 	type TextRun
 } from '../../../../../shared/highlight-source';
+import {
+	DEFAULT_LAYOUT,
+	isCollapsedWhitespace,
+	type LayoutRules
+} from '../../../../../shared/block-gaps';
 
 const CONTEXT_CHARS = 80;
 
@@ -154,6 +159,7 @@ function wrapRange(containerEl: HTMLElement, hl: HighlightRange): void {
 	const nodesToWrap = runsInRange(index.runs, hl.startOffset, hl.endOffset);
 
 	for (const { node, start, end } of nodesToWrap) {
+		if (isCollapsedWhitespace(node, READER_LAYOUT)) continue;
 		const mark = document.createElement('mark');
 		mark.className = `highlight-${hl.color}`;
 		mark.dataset.highlightId = hl.id;
@@ -171,6 +177,24 @@ function wrapRange(containerEl: HTMLElement, hl: HighlightRange): void {
 		}
 	}
 }
+
+// Tailwind's preflight lays out media and embeds as blocks too, so whitespace beside
+// them collapses as it does beside a paragraph.
+const PREFLIGHT_BLOCKS: ReadonlySet<string> = new Set([
+	'audio',
+	'canvas',
+	'embed',
+	'iframe',
+	'img',
+	'object',
+	'svg',
+	'video'
+]);
+
+const READER_LAYOUT: LayoutRules = {
+	...DEFAULT_LAYOUT,
+	isBlock: (element) => DEFAULT_LAYOUT.isBlock(element) || PREFLIGHT_BLOCKS.has(element.localName)
+};
 
 function runsInRange(
 	runs: TextRun[],

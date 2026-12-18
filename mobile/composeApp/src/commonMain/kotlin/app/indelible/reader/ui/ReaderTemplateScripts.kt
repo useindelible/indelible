@@ -1,6 +1,57 @@
 package app.indelible.reader.ui
 
 /**
+ * Elements laid out as blocks, in step with `shared/block-elements.json`, which the web
+ * reader and the extension read; a JVM test fails when the two differ.
+ */
+internal val READER_BLOCK_ELEMENTS: List<String> =
+    listOf(
+        "address",
+        "article",
+        "aside",
+        "blockquote",
+        "caption",
+        "dd",
+        "details",
+        "dialog",
+        "div",
+        "dl",
+        "dt",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "footer",
+        "form",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "header",
+        "hr",
+        "li",
+        "main",
+        "nav",
+        "ol",
+        "p",
+        "pre",
+        "section",
+        "summary",
+        "table",
+        "tbody",
+        "td",
+        "tfoot",
+        "th",
+        "thead",
+        "tr",
+        "ul",
+    )
+
+private val READER_BLOCK_ELEMENTS_JS: String =
+    READER_BLOCK_ELEMENTS.joinToString(", ", "{", "}") { "\"$it\": true" }
+
+/**
  * JavaScript bridge injected into the reader WebView: scroll/selection/highlight
  * listeners plus the `window.*` helpers the native side calls (typography updates,
  * summary toggle, sentence speaking, highlight application).
@@ -319,11 +370,46 @@ internal val READER_BRIDGE_JS: String =
     }
   };
 
+  var BLOCK_ELEMENTS = $READER_BLOCK_ELEMENTS_JS;
+  var COLLAPSIBLE_WHITESPACE = /^[ \t\n\r\f]*$/;
+
+  // Whitespace-only text the page does not draw: at the start or end of a block,
+  // beside a block or after a line break. A mark around it would paint an empty line
+  // between paragraphs; it stays in nodeMap, so offsets do not move.
+  function isCollapsedWhitespace(node) {
+    if (!COLLAPSIBLE_WHITESPACE.test(node.data)) return false;
+    var parent = node.parentElement;
+    if (parent && parent.closest('pre, textarea')) return false;
+    return touchesBlockEdge(node, 'previousSibling') || touchesBlockEdge(node, 'nextSibling');
+  }
+
+  function touchesBlockEdge(node, direction) {
+    var current = node;
+    for (;;) {
+      var sibling = current[direction];
+      while (sibling && isTransparent(sibling)) sibling = sibling[direction];
+      if (sibling) {
+        if (sibling.nodeType !== 1) return false;
+        return sibling.localName === 'br' || BLOCK_ELEMENTS[sibling.localName] === true;
+      }
+      var up = current.parentNode;
+      if (!up || up.nodeType !== 1) return true;
+      if (BLOCK_ELEMENTS[up.localName] === true) return true;
+      current = up;
+    }
+  }
+
+  function isTransparent(node) {
+    if (node.nodeType === 8) return true;
+    return node.nodeType === 3 && COLLAPSIBLE_WHITESPACE.test(node.data);
+  }
+
   function wrapRange(body, nodeMap, start, end, id, color) {
     for (var i = 0; i < nodeMap.length; i++) {
       var nm = nodeMap[i];
       if (nm.end <= start || nm.start >= end) continue;
       var node = nm.node;
+      if (isCollapsedWhitespace(node)) continue;
       var relStart = Math.max(0, start - nm.start);
       var relEnd = Math.min(node.length, end - nm.start);
       if (relStart === 0 && relEnd === node.length) {

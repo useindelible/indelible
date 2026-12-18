@@ -95,6 +95,11 @@ impl PgContentVectorRepository {
                 WHERE sd.user_id = $1
                   AND sd.search_config = 'english'::regconfig
                   AND sd.document_tsv @@ fts_relaxed_query('english'::regconfig, $2)
+                  AND public.search_row_is_narrowest_match(
+                      sd.document_id,
+                      sd.section_key,
+                      fts_relaxed_query('english'::regconfig, $2)
+                  )
                   AND NOT EXISTS (
                       SELECT 1
                       FROM content_vectors existing
@@ -125,6 +130,11 @@ impl PgContentVectorRepository {
                 WHERE sd.user_id = $1
                   AND sd.search_config = 'simple'::regconfig
                   AND sd.document_tsv @@ fts_relaxed_query('simple'::regconfig, $2)
+                  AND public.search_row_is_narrowest_match(
+                      sd.document_id,
+                      sd.section_key,
+                      fts_relaxed_query('simple'::regconfig, $2)
+                  )
                   AND NOT EXISTS (
                       SELECT 1
                       FROM content_vectors existing
