@@ -207,7 +207,7 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Search the text and titles of saved documents. Returns the best matches with the passage that matched, and mode says how they were matched: by keyword, paged with next_cursor, or hybrid, which also matches on meaning and needs a key with the ai:use permission and Mila switched on. A query that uses a filter such as tag:rust is always matched by keyword. A book can appear once per matching chapter, with the same id and the chapter in section. A page can hold fewer results than limit even when next_cursor is set.",
+        description = "Search the text and titles of saved documents. Returns the best matches with the passage that matched, and mode says how they were matched: by keyword, paged with next_cursor, or hybrid, which also matches on meaning and needs a key with the ai:use permission and Mila switched on. A query that uses a filter such as tag:rust is always matched by keyword. A book appears once for each chapter that matches, with the same id and the chapter in section, or once as a whole when the match is its title, its author or words from several chapters. A page can hold fewer results than limit even when next_cursor is set.",
         annotations(read_only_hint = true)
     )]
     async fn search_documents(
