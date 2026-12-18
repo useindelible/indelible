@@ -2,7 +2,9 @@ use ind_domain::{DocumentType, DomainError, HighlightLocator, HighlightSourceLoc
 
 use crate::AppError;
 
-const ALLOWED_COLORS: &[&str] = &["yellow", "blue", "green", "pink", "purple", "bookmark"];
+/// A bookmark is stored as a highlight in this colour. It marks a place, not a passage.
+pub(crate) const BOOKMARK_COLOR: &str = "bookmark";
+const ALLOWED_COLORS: &[&str] = &["yellow", "blue", "green", "pink", "purple", BOOKMARK_COLOR];
 
 pub(crate) fn validate_color(color: &str) -> Result<(), AppError> {
     if ALLOWED_COLORS.contains(&color) {

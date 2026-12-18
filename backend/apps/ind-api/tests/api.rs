@@ -27,6 +27,8 @@ mod api {
     mod feed_route_permission_tests;
     mod feed_subscription_journey_tests;
     mod highlight_idempotency_tests;
+    mod highlight_placement_pass_tests;
+    mod highlight_placement_tests;
     mod highlight_text_quote_tests;
     mod integration_availability_tests;
     mod integration_journey_tests;
@@ -43,6 +45,7 @@ mod api {
     mod mcp_edit_tests;
     mod mcp_export_tests;
     mod mcp_highlight_list_tests;
+    mod mcp_highlight_position_tests;
     mod mcp_highlight_write_tests;
     mod mcp_save_tests;
     mod mcp_search_tests;
@@ -56,6 +59,7 @@ mod api {
     mod notion_control_journey_tests;
     mod notion_refresh_journey_tests;
     mod oauth_journey_tests;
+    mod placement_support;
     mod platform_journey_tests;
     mod product_journey_tests;
     mod reader_library_entry_tests;

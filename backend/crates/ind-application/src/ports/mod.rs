@@ -35,9 +35,9 @@ pub use content::{
     HomeOperations, LibraryExportFile, LibraryExportOperations, LibraryExportRequested,
     LibraryExportView, LibraryOperations, LibraryUploadOperations, LibraryUrlCheckResult,
     PatchExtensionEntryRequest, PrepareDeliveryOutcome, ProcessedUpload, ProcessedUploadAsset,
-    QuotePresence, ReadAheadOutcome, SaveUrlRequest, SearchOperations, SettingsOperations,
-    SmartListOperations, TagOperations, UpdateCollectionRequest, UpdateEntityRequest,
-    UpdateSmartListRequest, UpdateTagRequest, UploadFileProcessRequest, UploadFileRequest,
+    ReadAheadOutcome, SaveUrlRequest, SearchOperations, SettingsOperations, SmartListOperations,
+    TagOperations, UpdateCollectionRequest, UpdateEntityRequest, UpdateSmartListRequest,
+    UpdateTagRequest, UploadFileProcessRequest, UploadFileRequest,
 };
 pub use egress::{OutboundUrlGuard, UrlGuardError};
 pub use feed_parser::{

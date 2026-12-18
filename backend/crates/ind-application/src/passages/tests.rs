@@ -1,0 +1,244 @@
+use std::time::{Duration, Instant};
+
+use ind_domain::HighlightLocator;
+use ind_html::{ReaderText, reader_text};
+use serde::Deserialize;
+
+use super::*;
+
+fn plain(text: &str) -> ReaderText {
+    ReaderText {
+        text: text.to_owned(),
+        breaks: Vec::new(),
+    }
+}
+
+fn found(text: &ReaderText, quote: &str) -> String {
+    match ReadableText::new(std::slice::from_ref(text)).find(&plain(quote), None) {
+        Located::Once(found) => text.text[found.start..found.end].to_owned(),
+        Located::Repeated(count) => format!("{count} times"),
+        Located::Missing => "missing".into(),
+        Located::Straddles => "straddles".into(),
+    }
+}
+
+#[test]
+fn a_quote_is_found_by_its_words_whatever_its_spacing() {
+    let owners =
+        plain("Each value has one owner. It\u{2019}s dropped \u{2014} once.\nEach value moves.");
+    let places = plain("It was nowhere; now here it is.");
+    let marked = reader_text("<p>a foo<b>bar</b> b</p><p>next</p>");
+    for (text, quote, expected) in [
+        (&owners, "one owner .", "one owner."),
+        (&owners, "one  owner", "one owner"),
+        (
+            &owners,
+            "It's dropped - once.",
+            "It\u{2019}s dropped \u{2014} once.",
+        ),
+        (
+            &owners,
+            "owner.It\u{2019}s\n dropped",
+            "owner. It\u{2019}s dropped",
+        ),
+        (&owners, "Each value", "2 times"),
+        (&owners, "Eachvalue", "missing"),
+        (&owners, "two owners", "missing"),
+        (&owners, "  ", "missing"),
+        (&places, "now here", "now here"),
+        (&places, "nowhere", "nowhere"),
+        (&places, "nowhere;now", "nowhere; now"),
+        (&plain("go nowhere"), "now here", "missing"),
+        (&plain("go now here"), "nowhere", "missing"),
+        (&marked, "foobar b", "foobar b"),
+        (&marked, "foo bar", "missing"),
+        (&marked, "b next", "bnext"),
+        (&marked, "bnext", "missing"),
+        (&plain("soft\u{ad}ware"), "software", "soft\u{ad}ware"),
+        (&plain("caf\u{e9} au lait"), "caf\u{e9}au", "missing"),
+        (&plain("aaa"), "aa", "2 times"),
+    ] {
+        assert_eq!(found(text, quote), expected, "{quote:?} in {:?}", text.text);
+    }
+}
+
+#[test]
+fn spellings_of_one_passage_compare_alike_and_other_words_do_not() {
+    for (one, other, alike) in [
+        ("one owner.", "one owner .", true),
+        ("It's\n now", "It\u{2019}s now", true),
+        ("nowhere", "now here", false),
+        ("now here", "now there", false),
+    ] {
+        assert_eq!(comparable(one) == comparable(other), alike, "{one:?}");
+    }
+}
+
+#[test]
+fn sections_part_words_and_hold_an_occurrence_whole() {
+    let pages = [plain("The first page ends"), plain("here. The second page")];
+    let text = ReadableText::new(&pages);
+    assert_eq!(text.find(&plain("ends here"), None), Located::Straddles);
+    assert_eq!(text.find(&plain("endshere"), None), Located::Missing);
+    assert_eq!(text.find(&plain("page"), None), Located::Repeated(2));
+    let Located::Once(second) = text.find(&plain("second"), None) else {
+        panic!("second is on one page");
+    };
+    assert_eq!((second.section, second.start, second.end), (1, 10, 16));
+}
+
+#[test]
+fn context_tells_occurrences_apart() {
+    let text = ReadableText::new(&[plain("Alpha target. Beta target. Gamma target.")]);
+    let context = |prefix: &str, suffix: &str| QuoteContext {
+        prefix: Some(prefix.into()),
+        suffix: Some(suffix.into()),
+    };
+    let Located::Once(found) = text.find(&plain("target"), Some(&context("Beta ", ". Gamma")))
+    else {
+        panic!("context picks the second target");
+    };
+    assert_eq!(found.start, "Alpha target. Beta ".len());
+    assert_eq!(
+        text.find(&plain("target"), Some(&context("Delta", ""))),
+        Located::Repeated(3)
+    );
+    assert_eq!(text.find(&plain("target"), None), Located::Repeated(3));
+}
+
+/// A text of one repeated letter is the worst case for a search that checks every
+/// occurrence from its start: this one would take minutes that way.
+#[test]
+fn searching_is_linear_in_the_text() {
+    let text = ReadableText::new(&[plain(&"a".repeat(1_000_000))]);
+    let quote = plain(&"a".repeat(10_000));
+    let started = Instant::now();
+    assert_eq!(text.find(&quote, None), Located::Repeated(990_001));
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "took {:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
+fn a_highlight_marks_the_passage_where_it_covers_the_same_place() {
+    let epub = |chapter: &str, start, end| HighlightLocator::Epub {
+        chapter: chapter.into(),
+        start_offset: start,
+        end_offset: end,
+    };
+    let pdf = |page, x| HighlightLocator::Pdf {
+        page,
+        x,
+        y: 0.1,
+        width: 0.4,
+        height: 0.02,
+        text_snapshot: "words".into(),
+        rects: None,
+    };
+    let placed = |locator| QuotePlacement {
+        text: "words".into(),
+        prefix: String::new(),
+        suffix: String::new(),
+        locator,
+        reach: Some((9, 16)),
+    };
+    let in_chapter = placed(epub("ch1", 10, 15));
+    for (other, same) in [
+        (epub("ch1", 10, 15), true),
+        (epub("ch1", 9, 16), true),
+        (epub("ch1", 8, 15), false),
+        (epub("ch1", 10, 14), false),
+        (epub("ch2", 10, 15), false),
+    ] {
+        assert_eq!(in_chapter.marks_same_passage(&other), same, "{other:?}");
+    }
+    let on_page = placed(pdf(2, 0.2));
+    assert!(on_page.marks_same_passage(&pdf(2, 0.25)));
+    assert!(!on_page.marks_same_passage(&pdf(2, 0.45)));
+    assert!(!on_page.marks_same_passage(&pdf(3, 0.2)));
+    assert!(!on_page.marks_same_passage(&epub("ch1", 10, 15)));
+}
+
+#[derive(Deserialize)]
+struct Case {
+    name: String,
+    html: String,
+    text: String,
+    passages: Vec<Passage>,
+}
+
+#[derive(Deserialize)]
+struct Passage {
+    quote: String,
+    start: usize,
+    end: usize,
+}
+
+/// The same cases run through the web reader's own sanitiser and text index, so the
+/// offsets found here are the offsets the reader draws at.
+#[test]
+fn offsets_agree_with_the_reader() {
+    let cases: Vec<Case> = serde_json::from_str(include_str!(
+        "../../../../../shared/fixtures/reader-text.json"
+    ))
+    .unwrap();
+    for case in cases {
+        let reader = reader_text(&case.html);
+        assert_eq!(reader.text, case.text, "{}", case.name);
+        let text = ReadableText::new(std::slice::from_ref(&reader));
+        for passage in case.passages {
+            let Located::Once(found) = text.find(&plain(&passage.quote), None) else {
+                panic!("{}: {:?} not found once", case.name, passage.quote);
+            };
+            assert_eq!(
+                (found.start_utf16, found.end_utf16),
+                (passage.start, passage.end),
+                "{}: {:?}",
+                case.name,
+                passage.quote
+            );
+        }
+    }
+}
+
+#[test]
+fn a_stored_range_holds_a_quote_only_where_its_words_fill_it() {
+    let chapters = [
+        plain("Intro."),
+        plain("Each value \u{2014} it has one owner. Each value moves."),
+    ];
+    let text = ReadableText::new(&chapters);
+    let utf16 = |at: &str| {
+        let byte = chapters[1].text.find(at).unwrap();
+        chapters[1].text[..byte].encode_utf16().count()
+    };
+    let range = |from: &str, to: &str| (utf16(from), utf16(to) + to.len());
+    let passage = "it has one owner.";
+    for (section, bounds, quote, held) in [
+        (1, range("it has", "owner."), passage, Some(passage)),
+        (
+            1,
+            range("it has", "owner."),
+            "it has  one\nowner .",
+            Some(passage),
+        ),
+        (
+            1,
+            (utf16("it has") - 1, utf16("one") - 1),
+            "it has",
+            Some("it has"),
+        ),
+        (1, range("it has", "owner"), passage, None),
+        (1, range("t has", "owner."), passage, None),
+        (1, range("Each", "moves."), "Each value moves.", None),
+        (0, range("it has", "owner."), passage, None),
+        (2, (0, 3), "Each", None),
+    ] {
+        let at = text
+            .holds_at(section, bounds, &plain(quote))
+            .map(|found| &chapters[found.section].text[found.start..found.end]);
+        assert_eq!(at, held, "{quote:?} at {section}:{bounds:?}");
+    }
+}

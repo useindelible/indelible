@@ -1,7 +1,8 @@
 use async_trait::async_trait;
 
 use crate::AppError;
-use ind_domain::{DocumentId, PreparedItemContent};
+use crate::passages::{PassageQuery, QuoteSearch};
+use ind_domain::{DocumentId, DocumentType, PreparedItemContent};
 
 #[async_trait]
 pub trait PreparedContentProvider: Send + Sync {
@@ -28,4 +29,18 @@ pub trait PreparedContentProvider: Send + Sync {
         &self,
         document_id: DocumentId,
     ) -> Result<Option<String>, AppError>;
+}
+
+/// Places quotes in a document's text as its reader shows it: a reader's text offsets
+/// for an article or a book chapter, and page geometry for a PDF.
+#[async_trait]
+pub trait PassageFinder: Send + Sync {
+    /// Reads the document of `document_type` once for all `queries`. The text is read the
+    /// way that type's reader shows it, so a book is read by chapter and a PDF by page.
+    async fn find_passages(
+        &self,
+        document_id: DocumentId,
+        document_type: DocumentType,
+        queries: Vec<PassageQuery>,
+    ) -> Result<QuoteSearch, AppError>;
 }

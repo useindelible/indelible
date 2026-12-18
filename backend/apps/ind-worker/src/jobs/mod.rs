@@ -6,6 +6,7 @@ pub mod backfill;
 pub mod email_ingest;
 pub mod email_unsubscribe;
 pub mod feed;
+pub mod highlight_placement;
 pub mod integrations;
 pub mod library_export;
 pub mod reading_metrics;

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE archive_assets\n               SET format_version = $2, format_issue = NULL, size_bytes = $3\n               WHERE id = $1\n               RETURNING document_id AS \"document_id?\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "document_id?",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3d49c3223271b3265b69639903ac19bd4368aad90c887f2046fb148edc1d9e13"
+}

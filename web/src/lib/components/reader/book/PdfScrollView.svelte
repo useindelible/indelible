@@ -4,6 +4,7 @@
 	import { SvelteSet, SvelteMap } from 'svelte/reactivity';
 	import type { BookSource } from './book-source';
 	import type { HighlightWithNoteResponse } from '$lib/api/generated/types.gen';
+	import type { RenderTask } from 'pdfjs-dist/types/src/display/api';
 	import { computeScale, renderCanvas } from './pdf/pdf-canvas-renderer';
 	import { renderPdfTextLayer } from './pdf/pdf-text-layer';
 	import { applyThemeRemap, type PdfThemeMode } from './pdf/pdf-dark-mode';
@@ -65,6 +66,9 @@
 	const renderedPages = new SvelteSet<number>();
 	const pageCanvases = new SvelteMap<number, HTMLCanvasElement>();
 	const cancelFns = new SvelteMap<number, () => void>();
+	// The latest canvas render of each page. pdf.js refuses a second render on a canvas that
+	// is still drawing, so a newer render cancels the older one, which then gives way.
+	const renderTasks = new SvelteMap<number, RenderTask>();
 	let observer: IntersectionObserver | null = null;
 
 	// Estimate page dimensions from first page (most PDFs are uniform)
@@ -105,6 +109,8 @@
 			observer = null;
 			for (const cancel of cancelFns.values()) cancel();
 			cancelFns.clear();
+			for (const task of renderTasks.values()) task.cancel();
+			renderTasks.clear();
 			renderedPages.clear();
 			pageCanvases.clear();
 		};
@@ -195,6 +201,7 @@
 
 		pageCanvases.set(pageIndex, canvas);
 
+		let task: RenderTask | null = null;
 		try {
 			const content = await source.loadPage(pageIndex);
 			if (content.type !== 'pdf') return;
@@ -208,11 +215,18 @@
 			pageContainerEl.style.setProperty('--scale-round-x', '1px');
 			pageContainerEl.style.setProperty('--scale-round-y', '1px');
 
-			await renderCanvas(content.page, canvas, cssScale, dpr);
+			renderTasks.get(pageIndex)?.cancel();
+			task = renderCanvas(content.page, canvas, cssScale, dpr);
+			if (!task) return;
+			renderTasks.set(pageIndex, task);
+			await task.promise;
+			if (renderTasks.get(pageIndex) !== task) return;
 
 			const viewport = content.page.getViewport({ scale: cssScale });
+			cancelFns.get(pageIndex)?.();
 			const result = await renderPdfTextLayer(content.page, textLayerDiv, viewport);
 			cancelFns.set(pageIndex, result.cancel);
+			if (renderTasks.get(pageIndex) !== task) return;
 
 			applyThemeRemap(canvas, pdfThemeMode);
 
@@ -222,6 +236,7 @@
 
 			updateHighlightOverlaysForPage(pageIndex, pageContainerEl);
 		} catch {
+			if (task && renderTasks.get(pageIndex) !== task) return;
 			renderedPages.delete(pageIndex);
 		}
 	}

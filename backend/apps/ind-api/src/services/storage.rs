@@ -7,7 +7,7 @@ use ind_application::ports::{
 use ind_application::repos::mila_config::MilaConfigRepository;
 use ind_application::storage::ObjectStorage;
 use ind_http_api::routes::asset_urls::SignedExportLinks;
-use ind_ingest::AssetBackedPreparedContentProvider;
+use ind_ingest::{AssetBackedPreparedContentProvider, AssetPassageFinder};
 use ind_persistence::repos::{
     PgDocumentAssetRepository, PgDocumentLifecycle, PgDocumentRepository,
     PgLibraryExportRepository, PgUserPreferencesRepository,
@@ -79,14 +79,16 @@ pub(super) fn build_document_content_ops(
 ) -> Option<Arc<dyn DocumentContentOperations>> {
     let storage = storage?;
     let documents = Arc::new(PgDocumentRepository::new(pool.clone()));
+    let assets = Arc::new(PgDocumentAssetRepository::new(pool.clone()));
     let provider = AssetBackedPreparedContentProvider::new(
         documents.clone(),
-        Arc::new(PgDocumentAssetRepository::new(pool.clone())),
+        assets.clone(),
         mila_config,
         Some(storage.clone()),
     );
     Some(Arc::new(ind_application::DocumentContentService::new(
         documents,
         Arc::new(provider),
+        Arc::new(AssetPassageFinder::new(assets, storage.clone())),
     )))
 }

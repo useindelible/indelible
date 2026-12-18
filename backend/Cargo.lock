@@ -3415,6 +3415,7 @@ dependencies = [
  "ind-config",
  "ind-domain",
  "ind-egress",
+ "ind-html",
  "ind-http-api",
  "ind-ingest",
  "ind-integrations",
@@ -3447,6 +3448,7 @@ dependencies = [
 name = "ind-application"
 version = "0.1.1"
 dependencies = [
+ "aho-corasick",
  "async-trait",
  "base64 0.22.1",
  "bytes",

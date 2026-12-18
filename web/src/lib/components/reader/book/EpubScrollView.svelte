@@ -1,12 +1,16 @@
 <script lang="ts">
 	import { SvelteSet, SvelteMap } from 'svelte/reactivity';
-	import type { BookSource, BookPageContent, TocEntry } from './book-source';
+	import type { BookSource, BookPageContent } from './book-source';
+	import { bookChapters, type BookChapter } from './book-chapters';
+	import { t } from '$lib/i18n';
 	import type { HighlightWithNoteResponse } from '$lib/api/generated/types.gen';
 	import { getReaderPreferences } from '$lib/stores/reader-preferences.svelte';
-	import { sanitizeReaderHtml } from '$lib/utils/sanitize-html';
-	import { applyHighlights, type HighlightRange } from '../highlight-utils';
+	import { sanitizeChapterHtml } from '$lib/utils/sanitize-html';
+	import { applyHighlights, resolveHighlightRanges } from '../highlight-utils';
+	import { getVisibleHighlightAnchors } from '../highlight-toolbar-model';
 	import { hasScrollableOverflow, scrollProgressPercent } from '../progress-geometry';
 	import { textPositionAt } from './restore-position';
+	import EpubChapterSection from './EpubChapterSection.svelte';
 
 	interface Props {
 		source: BookSource;
@@ -33,24 +37,14 @@
 	const prefs = getReaderPreferences();
 	const sepiaTheme = $derived(prefs.theme === 'sepia' ? 'sepia' : undefined);
 
-	// Deduplicate spine indices to get the list of chapters to render
-	const chapterEntries: TocEntry[] = (() => {
-		const seen = new SvelteSet<number>();
-		const entries: TocEntry[] = [];
-		for (const entry of source.toc) {
-			if (!seen.has(entry.index)) {
-				seen.add(entry.index);
-				entries.push(entry);
-			}
-		}
-		return entries.sort((a, b) => a.index - b.index);
-	})();
+	const chapterEntries = $derived(bookChapters(source.toc, source.metadata.chapters));
 
 	let containerEl = $state<HTMLDivElement | undefined>(undefined);
 	let currentChapterIndex = $state(initialChapterIndex);
 	let hasScrolledToInitial = $state(initialChapterIndex <= 0 && initialCharOffset <= 0);
 	let loadedChapterVersion = $state(0);
-	let pendingFragment = $state<string | undefined>(undefined);
+	// Where the last scrollToChapter call was headed when its chapter had not loaded yet.
+	let pendingTarget: { index: number; charOffset: number; fragment?: string } | undefined;
 	let currentActiveEntryId = $state<string>('');
 
 	$effect(() => {
@@ -123,6 +117,29 @@
 		});
 	});
 
+	// Scroll events also come from our own smooth scrolling, so only input the reader gives
+	// marks a scroll by hand; a pointer press on the container itself is its scrollbar.
+	$effect(() => {
+		const el = containerEl;
+		if (!el) return;
+		const drop = () => {
+			pendingTarget = undefined;
+		};
+		const dropOnScrollbar = (event: PointerEvent) => {
+			if (event.target === el) drop();
+		};
+		el.addEventListener('wheel', drop, { passive: true });
+		el.addEventListener('touchmove', drop, { passive: true });
+		el.addEventListener('keydown', drop);
+		el.addEventListener('pointerdown', dropOnScrollbar);
+		return () => {
+			el.removeEventListener('wheel', drop);
+			el.removeEventListener('touchmove', drop);
+			el.removeEventListener('keydown', drop);
+			el.removeEventListener('pointerdown', dropOnScrollbar);
+		};
+	});
+
 	// Re-apply highlights when highlights array changes
 	$effect(() => {
 		void highlights;
@@ -161,8 +178,8 @@
 
 		if (active !== currentChapterIndex) {
 			currentChapterIndex = active;
-			const entry = chapterEntries.find((e) => e.index === active);
-			onChapterChange?.(active, entry?.chapterId ?? entry?.id ?? '');
+			const chapter = chapterEntries.find((e) => e.index === active);
+			onChapterChange?.(active, chapter?.key ?? '');
 		}
 
 		// Determine which specific TOC entry is active by checking fragment anchors
@@ -244,20 +261,21 @@
 			loadedChapters.set(index, content);
 			loadedChapterVersion += 1;
 
-			const sanitized = sanitizeReaderHtml(content.html).replace(
-				/font-family\s*:[^;"']+(;?)/gi,
-				'$1'
-			);
+			const sanitized = sanitizeChapterHtml(content.html);
 
 			const titleEl = wrapperEl.querySelector('.chapter-title') as HTMLElement;
 			const labelEl = wrapperEl.querySelector('.chapter-label') as HTMLElement;
 			const bodyEl = wrapperEl.querySelector('.book-body') as HTMLDivElement;
 			const placeholder = wrapperEl.querySelector('.chapter-placeholder') as HTMLElement;
 
-			if (titleEl) titleEl.textContent = content.title;
+			const position = chapterEntries.findIndex((chapter) => chapter.index === index);
+			if (titleEl) {
+				titleEl.textContent =
+					content.title || $t('reader_chapter_fallback', { values: { number: position + 1 } });
+			}
 			if (labelEl) {
 				labelEl.textContent = content.title.match(/^\d/)
-					? `Chapter ${content.title.split(/\s/)[0]}`
+					? $t('reader_chapter_fallback', { values: { number: content.title.split(/\s/)[0] } })
 					: '';
 			}
 			if (bodyEl) {
@@ -265,16 +283,10 @@
 				chapterBodyEls.set(index, bodyEl);
 				applyHighlightsForChapter(index, bodyEl);
 
-				if (pendingFragment) {
-					const frag = pendingFragment;
-					pendingFragment = undefined;
+				if (pendingTarget?.index === index) {
+					const { charOffset, fragment } = pendingTarget;
 					requestAnimationFrame(() => {
-						const anchor =
-							bodyEl.querySelector<HTMLElement>(`#${CSS.escape(frag)}`) ??
-							bodyEl.querySelector<HTMLElement>(`[name="${CSS.escape(frag)}"]`);
-						if (anchor) {
-							anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
-						}
+						if (pendingTarget?.index === index) scrollToChapter(index, charOffset, fragment);
 					});
 				}
 			}
@@ -293,25 +305,10 @@
 	}
 
 	function applyHighlightsForChapter(index: number, bodyEl: HTMLDivElement) {
-		const entry = chapterEntries.find((e) => e.index === index);
-		if (!entry) return;
-
-		const ranges: HighlightRange[] = highlights.flatMap((h) => {
-			const loc = h.locator;
-			if (h.color === 'bookmark' || loc?.type !== 'epub' || loc.chapter !== entry.id) {
-				return [];
-			}
-			return [
-				{
-					id: h.id,
-					color: h.color,
-					startOffset: 'start_offset' in loc ? (loc.start_offset ?? 0) : 0,
-					endOffset: 'end_offset' in loc ? (loc.end_offset ?? 0) : 0
-				}
-			];
-		});
-
-		applyHighlights(bodyEl, ranges);
+		const chapter = chapterEntries.find((e) => e.index === index);
+		if (!chapter) return;
+		const anchors = getVisibleHighlightAnchors(highlights, 'epub', chapter.key);
+		applyHighlights(bodyEl, resolveHighlightRanges(bodyEl, anchors).ranges);
 	}
 
 	function handleScroll() {
@@ -319,7 +316,7 @@
 		updateCurrentChapter();
 	}
 
-	function estimateChapterHeight(entry: TocEntry): number {
+	function estimateChapterHeight(entry: BookChapter): number {
 		const words = entry.wordCount ?? 200;
 		const linesPerWord = 1 / 8;
 		const lineHeight = (prefs.fontSize ?? 18) * (prefs.lineHeight ?? 1.75);
@@ -384,66 +381,66 @@
 		}
 	}
 
+	/** The text of a loaded chapter, which reading offsets count through; empty until it loads. */
+	export function chapterText(index: number): string {
+		return chapterBodyEls.get(index)?.textContent ?? '';
+	}
+
 	export function scrollToChapter(index: number, charOffset = 0, fragment?: string) {
+		pendingTarget = undefined;
 		if (!containerEl) return;
 		const target = containerEl.querySelector<HTMLElement>(`[data-chapter-index="${index}"]`);
 		if (!target) return;
 
 		if (!hasScrollableOverflow(containerEl)) {
+			const firstEntry = source.toc.find((entry) => entry.index === index);
 			const targetEntry = fragment
 				? source.toc.find((entry) => entry.index === index && entry.fragment === fragment)
-				: chapterEntries.find((entry) => entry.index === index);
-			const chapterEntry = chapterEntries.find((entry) => entry.index === index);
+				: firstEntry;
 
 			currentChapterIndex = index;
-			currentActiveEntryId = targetEntry?.id ?? chapterEntry?.id ?? '';
-			onChapterChange?.(
-				index,
-				targetEntry?.chapterId ?? chapterEntry?.chapterId ?? chapterEntry?.id ?? ''
-			);
+			currentActiveEntryId = targetEntry?.id ?? firstEntry?.id ?? '';
+			onChapterChange?.(index, chapterEntries.find((c) => c.index === index)?.key ?? '');
 			onActiveEntryChange?.(currentActiveEntryId);
 			onProgress?.(scrollProgressPercent(containerEl), index, charOffset);
 			return;
 		}
 
-		if (fragment) {
-			const bodyEl = chapterBodyEls.get(index);
-			if (bodyEl) {
-				const anchor =
-					bodyEl.querySelector<HTMLElement>(`#${CSS.escape(fragment)}`) ??
-					bodyEl.querySelector<HTMLElement>(`[name="${CSS.escape(fragment)}"]`);
-				if (anchor) {
-					anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
-					return;
-				}
-			}
-			// Chapter not loaded yet — store fragment so loadChapter can scroll after render
-			pendingFragment = fragment;
+		const bodyEl = chapterBodyEls.get(index);
+		if (!bodyEl && (fragment || charOffset > 0)) {
+			pendingTarget = { index, charOffset, fragment };
 		}
 
-		if (charOffset > 0) {
-			const bodyEl = chapterBodyEls.get(index);
-			if (bodyEl) {
-				const walker = document.createTreeWalker(bodyEl, NodeFilter.SHOW_TEXT);
-				let charCount = 0;
-				let node = walker.nextNode();
-				while (node) {
-					const len = node.textContent?.length ?? 0;
-					if (charCount + len >= charOffset) {
-						const range = document.createRange();
-						range.setStart(node, Math.min(charOffset - charCount, len));
-						range.collapse(true);
-						const rect = range.getBoundingClientRect();
-						const scrollRect = containerEl!.getBoundingClientRect();
-						containerEl!.scrollTo({
-							top: containerEl!.scrollTop + rect.top - scrollRect.top - 100,
-							behavior: 'smooth'
-						});
-						return;
-					}
-					charCount += len;
-					node = walker.nextNode();
+		if (fragment && bodyEl) {
+			const anchor =
+				bodyEl.querySelector<HTMLElement>(`#${CSS.escape(fragment)}`) ??
+				bodyEl.querySelector<HTMLElement>(`[name="${CSS.escape(fragment)}"]`);
+			if (anchor) {
+				anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+				return;
+			}
+		}
+
+		if (charOffset > 0 && bodyEl) {
+			const walker = document.createTreeWalker(bodyEl, NodeFilter.SHOW_TEXT);
+			let charCount = 0;
+			let node = walker.nextNode();
+			while (node) {
+				const len = node.textContent?.length ?? 0;
+				if (charCount + len >= charOffset) {
+					const range = document.createRange();
+					range.setStart(node, Math.min(charOffset - charCount, len));
+					range.collapse(true);
+					const rect = range.getBoundingClientRect();
+					const scrollRect = containerEl!.getBoundingClientRect();
+					containerEl!.scrollTo({
+						top: containerEl!.scrollTop + rect.top - scrollRect.top - 100,
+						behavior: 'smooth'
+					});
+					return;
 				}
+				charCount += len;
+				node = walker.nextNode();
 			}
 		}
 
@@ -464,12 +461,11 @@
 		onclick={handleContentClick}
 	>
 		{#each chapterEntries as entry (entry.index)}
-			<div class="epub-chapter-wrapper" data-chapter-index={entry.index} data-chapter-id={entry.id}>
-				<div class="chapter-label"></div>
-				<h1 class="chapter-title"></h1>
-				<div class="book-body"></div>
-				<div class="chapter-placeholder" style:height="{estimateChapterHeight(entry)}px"></div>
-			</div>
+			<EpubChapterSection
+				index={entry.index}
+				chapterId={entry.key}
+				placeholderHeight={estimateChapterHeight(entry)}
+			/>
 		{/each}
 	</div>
 </div>
@@ -500,165 +496,6 @@
 		margin: 0 auto;
 		padding: 0 40px;
 		width: 100%;
-	}
-
-	.epub-chapter-wrapper {
-		padding-bottom: 48px;
-		margin-bottom: 48px;
-		border-bottom: 1px solid var(--border-primary);
-	}
-
-	.epub-chapter-wrapper:last-child {
-		border-bottom: none;
-		margin-bottom: 0;
-	}
-
-	.chapter-label {
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--text-tertiary);
-		margin-bottom: 8px;
-		font-family: var(--font-sans);
-	}
-
-	.chapter-label:empty {
-		display: none;
-	}
-
-	.chapter-title {
-		font-size: 32px;
-		font-weight: 700;
-		letter-spacing: -0.03em;
-		line-height: 1.15;
-		color: var(--text-primary);
-		margin: 0 0 32px;
-		font-family: var(--reader-font-family, var(--font-sans));
-	}
-
-	.chapter-title:empty {
-		display: none;
-	}
-
-	.chapter-placeholder {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.book-body {
-		font-size: var(--reader-font-size, 18px);
-		font-weight: 400;
-		line-height: var(--reader-line-height, 1.75);
-		color: var(--text-primary);
-		letter-spacing: -0.01em;
-		font-family: var(--reader-font-family, var(--font-sans));
-		text-align: var(--reader-text-align, left);
-		position: relative;
-	}
-
-	.book-body:empty {
-		display: none;
-	}
-
-	.book-body :global(p) {
-		margin-bottom: var(--reader-paragraph-spacing, 1.2em);
-	}
-
-	.book-body :global(p:last-child) {
-		margin-bottom: 0;
-	}
-
-	.book-body :global(img) {
-		max-width: 100%;
-		height: auto;
-		border-radius: 8px;
-	}
-
-	.book-body :global(a) {
-		color: var(--accent);
-		text-decoration: none;
-	}
-
-	.book-body :global(a:hover) {
-		text-decoration: underline;
-	}
-
-	.book-body :global(blockquote) {
-		border-left: 3px solid var(--border-secondary);
-		padding-left: 16px;
-		margin: 1.2em 0;
-		color: var(--text-secondary);
-	}
-
-	.book-body :global(code) {
-		font-family: 'SF Mono', 'Fira Code', 'Menlo', monospace;
-		font-size: 0.88em;
-		background: var(--fill-hover);
-		padding: 2px 5px;
-		border-radius: 4px;
-	}
-
-	.book-body :global(pre) {
-		background: var(--bg-secondary);
-		padding: 16px;
-		border-radius: 8px;
-		overflow-x: auto;
-		margin: 1.2em 0;
-	}
-
-	.book-body :global(pre code) {
-		background: none;
-		padding: 0;
-	}
-
-	.book-body :global(h2),
-	.book-body :global(h3),
-	.book-body :global(h4) {
-		font-family: var(--reader-font-family, var(--font-sans));
-		color: var(--text-primary);
-		margin-top: 1.5em;
-		margin-bottom: 0.5em;
-	}
-
-	.book-body :global(.highlight-yellow) {
-		background: var(--highlight-yellow-bg);
-		padding: 1px 2px;
-		border-radius: 3px;
-	}
-
-	.book-body :global(.highlight-blue) {
-		background: var(--highlight-blue-bg);
-		padding: 1px 2px;
-		border-radius: 3px;
-	}
-
-	.book-body :global(.highlight-green) {
-		background: var(--highlight-green-bg);
-		padding: 1px 2px;
-		border-radius: 3px;
-	}
-
-	.book-body :global(.highlight-pink) {
-		background: var(--highlight-pink-bg);
-		padding: 1px 2px;
-		border-radius: 3px;
-	}
-
-	.book-body :global(.highlight-purple) {
-		background: var(--highlight-purple-bg);
-		padding: 1px 2px;
-		border-radius: 3px;
-	}
-
-	/* Strip any background/color baked into EPUB HTML so themes always win; highlights keep their colour */
-	.book-body :global(*:not(mark[data-highlight-id])) {
-		background-color: transparent !important;
-	}
-
-	.book-body :global(*) {
-		color: inherit;
 	}
 
 	/* Sepia theme overrides */
