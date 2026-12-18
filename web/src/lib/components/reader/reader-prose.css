@@ -127,3 +127,9 @@
 	font-weight: 600;
 	background: var(--bg-secondary);
 }
+
+/* Browsers give marked text their own colour, black in most whatever the theme, which
+   cannot be read on a dark theme's tinted highlight. */
+:is(.article-body, .book-body) mark[data-highlight-id] {
+	color: inherit;
+}
