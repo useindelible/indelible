@@ -193,4 +193,48 @@ describe('highlight projection', () => {
     expect(byId('read')).toBe('by hand.Hulls are')
     expect(byId('joined')).toBe('scraped.Ropes')
   })
+
+  describe('whitespace the page does not draw', () => {
+    const marked = () => Array.from(document.querySelectorAll('mark'), (mark) => mark.textContent)
+
+    it('leaves the gap between two paragraphs unmarked', () => {
+      document.body.innerHTML = '<p>First ends.</p>\n  <p>Second starts.</p>'
+
+      expect(projectHighlights([{ id: 'h', text_content: 'ends.\n  Second' }], document)).toEqual({
+        placed: 1,
+        unplaced: 0,
+      })
+      expect(marked()).toEqual(['ends.', 'Second'])
+    })
+
+    it('leaves the gap between elements the site lays out as blocks unmarked', () => {
+      document.body.innerHTML =
+        '<div><span style="display: block">First ends.</span>\n<span style="display: block">Second starts.</span></div>'
+
+      projectHighlights([{ id: 'h', text_content: 'ends.\nSecond' }], document)
+      expect(marked()).toEqual(['ends.', 'Second'])
+    })
+
+    it('marks the space between two inline elements', () => {
+      document.body.innerHTML = '<p><em>one</em> <strong>two</strong></p>'
+
+      projectHighlights([{ id: 'h', text_content: 'one two' }], document)
+      expect(marked()).toEqual(['one', ' ', 'two'])
+    })
+
+    it('marks whitespace a site keeps with its own white-space style', () => {
+      document.body.innerHTML =
+        '<div style="white-space: pre-wrap"><p>First ends.</p>\n<p>Second starts.</p></div>'
+
+      projectHighlights([{ id: 'h', text_content: 'ends.\nSecond' }], document)
+      expect(marked()).toEqual(['ends.', '\n', 'Second'])
+    })
+
+    it('marks a line break in preformatted text', () => {
+      document.body.innerHTML = '<pre><code>one</code>\n<code>two</code></pre>'
+
+      projectHighlights([{ id: 'h', text_content: 'one\ntwo' }], document)
+      expect(marked().join('')).toBe('one\ntwo')
+    })
+  })
 })
