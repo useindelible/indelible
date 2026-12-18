@@ -37,6 +37,7 @@ export {
 	deleteWebhookEndpoint,
 	forgotPassword,
 	getArchival,
+	getCapabilities,
 	getCollection,
 	getConfig,
 	getDocumentPlaybackState,

@@ -3,6 +3,7 @@ members = [
     "apps/ind-api",
     "apps/ind-worker",
     "apps/ind-renderer",
+    "apps/ind-cli",
     "crates/ind-domain",
     "crates/ind-config",
     "crates/ind-application",

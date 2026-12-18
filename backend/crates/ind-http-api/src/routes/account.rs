@@ -33,6 +33,7 @@ pub(crate) use dto::{
     ),
     security(("bearer" = [])),
     tag = "Account",
+    summary = "Get the signed-in user's profile",
 )]
 pub async fn get_profile(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
@@ -59,6 +60,7 @@ pub async fn get_profile(
     ),
     security(("bearer" = [])),
     tag = "Account",
+    summary = "Update the signed-in user's profile",
 )]
 pub async fn update_profile(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
@@ -97,6 +99,7 @@ pub async fn update_profile(
     ),
     security(("bearer" = [])),
     tag = "Account",
+    summary = "Delete the signed-in user's account",
 )]
 pub async fn delete_account(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
@@ -131,6 +134,7 @@ pub async fn delete_account(
     ),
     security(("bearer" = [])),
     tag = "Account",
+    summary = "Change the account's password",
 )]
 pub async fn change_password(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
@@ -165,6 +169,7 @@ pub async fn change_password(
     ),
     security(("bearer" = [])),
     tag = "Account",
+    summary = "Change the account's email address",
 )]
 pub async fn change_email(
     RequireVerifiedUserAccessJwt(_auth_user): RequireVerifiedUserAccessJwt,
@@ -202,6 +207,7 @@ const AVATAR_MAX_UPLOAD_BYTES: usize = 2 * 1024 * 1024;
     ),
     security(("bearer" = [])),
     tag = "Account",
+    summary = "Upload a profile avatar",
 )]
 pub async fn upload_avatar(
     RequireVerifiedUserAccessJwt(auth_user): RequireVerifiedUserAccessJwt,
