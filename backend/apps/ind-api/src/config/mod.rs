@@ -90,7 +90,7 @@ impl ServerConfig {
             )?
             .set_default("server.web_root", "./web")?
             .set_default("server.api_docs_enabled", true)?
-            .set_default("server.mcp_enabled", false)?
+            .set_default("server.mcp_enabled", true)?
             .set_default("log_level", "info")?
             .set_default("rate_limit.login.requests", 5_i64)?
             .set_default("rate_limit.login.window_secs", 30_i64)?

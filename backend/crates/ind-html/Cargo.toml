@@ -8,6 +8,7 @@ rust-version.workspace = true
 [dependencies]
 scraper = { workspace = true }
 html2md = { workspace = true }
+pulldown-cmark = { workspace = true }
 ammonia = { workspace = true }
 lol_html = { workspace = true }
 serde = { workspace = true }

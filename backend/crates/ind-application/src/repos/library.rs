@@ -39,6 +39,13 @@ impl LibraryScopeCounts {
 /// `insert_entry` is a standalone, self-committing persistence primitive, not the
 /// user-facing save path and not transaction-composable. The atomic save flow (hide
 /// deliveries, outbox, domain events) is implemented by the document lifecycle transaction.
+/// The two on/off marks a reader can put on a library entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibraryFlag {
+    Favorite,
+    Shortlisted,
+}
+
 #[async_trait::async_trait]
 pub trait LibraryRepository: Send + Sync {
     async fn insert_entry(&self, entry: LibraryEntry) -> Result<LibraryEntry, AppError>;
@@ -96,6 +103,16 @@ pub trait LibraryRepository: Send + Sync {
         id: LibraryEntryId,
         user_id: UserId,
         effects: MutationSideEffects,
+    ) -> Result<LibraryEntry, AppError>;
+
+    /// Sets a flag to a stated value. Unlike the toggles, repeating the call changes nothing:
+    /// no event and no `updated_at` bump when the flag already has that value.
+    async fn set_flag(
+        &self,
+        id: LibraryEntryId,
+        user_id: UserId,
+        flag: LibraryFlag,
+        value: bool,
     ) -> Result<LibraryEntry, AppError>;
 
     /// Soft-delete an active entry (`deleted_at = now()`). No-op if already deleted/missing.

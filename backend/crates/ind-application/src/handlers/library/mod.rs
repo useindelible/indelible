@@ -29,7 +29,7 @@ use crate::repos::document_lifecycle::{
 use crate::repos::event::MutationSideEffects;
 use crate::repos::feed::FeedRepository;
 use crate::repos::feed_delivery::FeedDeliveryRepository;
-use crate::repos::library::{LibraryRepository, LibraryScopeCounts};
+use crate::repos::library::{LibraryFlag, LibraryRepository, LibraryScopeCounts};
 use crate::repos::lifecycle_outbox::search_reindex_document_outbox;
 use crate::repos::{Cursor, Page};
 
@@ -390,6 +390,16 @@ impl LibraryOperations for LibraryService {
         id: LibraryEntryId,
     ) -> BoxFuture<'_, Result<LibraryEntry, AppError>> {
         Box::pin(self.toggle_shortlist(user_id, id))
+    }
+
+    fn set_flag(
+        &self,
+        user_id: UserId,
+        id: LibraryEntryId,
+        flag: LibraryFlag,
+        value: bool,
+    ) -> BoxFuture<'_, Result<LibraryEntry, AppError>> {
+        Box::pin(async move { self.library.set_flag(id, user_id, flag, value).await })
     }
 
     fn delete(&self, user_id: UserId, id: LibraryEntryId) -> BoxFuture<'_, Result<(), AppError>> {

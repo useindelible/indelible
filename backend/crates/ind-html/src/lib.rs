@@ -59,6 +59,18 @@ fn html_body_fragment(html: &str) -> String {
         .unwrap_or_else(|| html.to_string())
 }
 
+/// Renders Markdown as HTML. Raw HTML inside the Markdown passes through unchanged, so the
+/// result is as untrusted as its input and still has to be sanitized before it is stored.
+pub fn markdown_to_html(markdown: &str) -> String {
+    use pulldown_cmark::{Options, Parser, html};
+
+    let options =
+        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_FOOTNOTES;
+    let mut rendered = String::with_capacity(markdown.len() * 3 / 2);
+    html::push_html(&mut rendered, Parser::new_ext(markdown, options));
+    rendered
+}
+
 /// Keeps `class`, `span[data-t]`, and YouTube-embed iframes; drops every other iframe.
 /// Infallible: fallback for `prepare_reader_html` on the content write paths.
 pub fn sanitize_reader_html(html: &str) -> String {

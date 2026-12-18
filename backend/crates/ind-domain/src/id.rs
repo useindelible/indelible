@@ -195,6 +195,7 @@ prefixed_id!(LibraryEntryId, "lib_");
 prefixed_id!(FeedDeliveryId, "dlv_");
 prefixed_id!(ReadingEventId, "rev_");
 prefixed_id!(ClientId, "cli_");
+prefixed_id!(LibraryExportId, "exp_");
 
 // -- Internal IDs (no API prefix) --
 

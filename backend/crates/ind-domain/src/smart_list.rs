@@ -42,6 +42,8 @@ pub const ALLOWED_FILTER_FIELDS: &[&str] = &[
     "collection",
     "triage_state",
     "is_favorite",
+    "is_shortlisted",
+    "is_read",
     "domain",
     "subject",
     "sender",
@@ -50,6 +52,7 @@ pub const ALLOWED_FILTER_FIELDS: &[&str] = &[
     "has_unsubscribe",
     "sender_blocked",
     "saved_at",
+    "updated_at",
     "published_at",
 ];
 
@@ -92,7 +95,7 @@ fn validate_filter_condition_semantics(
                 .map_err(|_| "collection value is not a valid UUID".to_string())?;
             Ok(())
         }
-        "is_favorite" => {
+        "is_favorite" | "is_shortlisted" | "is_read" => {
             if !matches!(op, FilterOp::Eq) {
                 return Err(format!("{field} only supports eq"));
             }
@@ -124,7 +127,7 @@ fn validate_filter_condition_semantics(
             FilterOp::In => ensure_string_array(field, value),
             _ => Err(format!("{field} only supports eq, neq, in")),
         },
-        "saved_at" | "published_at" => {
+        "saved_at" | "updated_at" | "published_at" => {
             if !matches!(
                 op,
                 FilterOp::Eq | FilterOp::Gt | FilterOp::Lt | FilterOp::Gte | FilterOp::Lte
@@ -205,6 +208,22 @@ mod tests {
             (
                 condition(
                     "saved_at",
+                    FilterOp::Gte,
+                    serde_json::json!("2026-01-01T00:00:00Z"),
+                ),
+                true,
+            ),
+            (
+                condition("is_read", FilterOp::Eq, serde_json::json!(true)),
+                true,
+            ),
+            (
+                condition("is_shortlisted", FilterOp::Neq, serde_json::json!(true)),
+                false,
+            ),
+            (
+                condition(
+                    "updated_at",
                     FilterOp::Gte,
                     serde_json::json!("2026-01-01T00:00:00Z"),
                 ),

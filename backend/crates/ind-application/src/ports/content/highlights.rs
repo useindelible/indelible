@@ -33,6 +33,15 @@ pub trait HighlightOperations: Send + Sync {
         limit: i64,
     ) -> BoxFuture<'_, Result<Vec<HighlightWithNote>, AppError>>;
 
+    /// Highlights across the saved library, newest first, narrowed by `filter`.
+    fn list_library_highlights(
+        &self,
+        user_id: UserId,
+        filter: HighlightFilter,
+        cursor: Option<String>,
+        limit: u32,
+    ) -> BoxFuture<'_, Result<Page<LibraryHighlightItem>, AppError>>;
+
     fn list_highlight_tags(
         &self,
         user_id: UserId,

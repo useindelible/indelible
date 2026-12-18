@@ -328,6 +328,15 @@ fn spawn_background_loops(
         None
     };
 
+    let export_cleanup_handle = ctx.object_storage.clone().map(|storage| {
+        let exports = Arc::new(ind_persistence::repos::PgLibraryExportRepository::new(
+            ctx.pool.clone(),
+        ));
+        tokio::spawn(async move {
+            jobs::library_export::run_export_cleanup_loop(exports, storage).await;
+        })
+    });
+
     let notion_catch_up_handle = if config.integrations.notion.catch_up_enabled {
         let notion_job_deps = ctx.notion_job_deps.clone();
         let notion_config = config.clone();
@@ -352,6 +361,7 @@ fn spawn_background_loops(
         feed_scheduler_handle,
         trash_cleanup_handle,
         retention_cleanup_handle,
+        export_cleanup_handle,
         notion_catch_up_handle,
         webhook_projector_handle,
     }
@@ -363,6 +373,7 @@ struct WorkerHandles {
     feed_scheduler_handle: Option<tokio::task::JoinHandle<()>>,
     trash_cleanup_handle: Option<tokio::task::JoinHandle<()>>,
     retention_cleanup_handle: Option<tokio::task::JoinHandle<()>>,
+    export_cleanup_handle: Option<tokio::task::JoinHandle<()>>,
     notion_catch_up_handle: Option<tokio::task::JoinHandle<()>>,
     webhook_projector_handle: tokio::task::JoinHandle<()>,
 }
@@ -380,6 +391,9 @@ impl WorkerHandles {
             handle.abort();
         }
         if let Some(handle) = self.retention_cleanup_handle {
+            handle.abort();
+        }
+        if let Some(handle) = self.export_cleanup_handle {
             handle.abort();
         }
         if let Some(handle) = self.notion_catch_up_handle {

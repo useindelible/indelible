@@ -1,4 +1,5 @@
 mod dto;
+mod markdown;
 
 use axum::Router;
 use axum::body::Body;
@@ -14,6 +15,8 @@ use crate::extract::{Json, ValidatedJson};
 use crate::middleware::RequireObsidianSync;
 use crate::response::ApiResponse;
 use crate::state::AppState;
+
+pub use markdown::*;
 
 pub use dto::{
     AckObsidianRunRequest, AckObsidianSubjectDto, CreateObsidianRunRequest,
@@ -305,5 +308,10 @@ pub fn export_routes() -> Router<AppState> {
         .route(
             "/api/v1/export/obsidian/rename",
             post(record_obsidian_rename),
+        )
+        .route("/api/v1/export/markdown", post(start_library_export))
+        .route(
+            "/api/v1/export/markdown/{export_id}",
+            get(get_library_export),
         )
 }

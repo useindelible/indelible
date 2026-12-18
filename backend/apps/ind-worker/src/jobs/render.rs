@@ -71,6 +71,13 @@ pub async fn dispatch_generic_job(
         return Ok(());
     }
 
+    if crate::jobs::library_export::dispatch_generic_job(ctx, envelope.clone())
+        .await?
+        .is_some()
+    {
+        return Ok(());
+    }
+
     match envelope.job_type.as_str() {
         "document.youtube_ingest" => {
             let job: YoutubeIngestDocumentJob = serde_json::from_value(envelope.payload)

@@ -132,6 +132,7 @@ svix = "1"
 ammonia = "4"
 scraper = "0.26.0"
 html2md = "0.2.15"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 lol_html = "3"
 wiremock = "0.6"
 whatlang = "0.18.0"

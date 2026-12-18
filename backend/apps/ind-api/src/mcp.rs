@@ -15,8 +15,7 @@ pub const MCP_PATH: &str = "/mcp";
 /// The MCP endpoint, or a plain 404 in its place. The path is always claimed
 /// so a disabled endpoint never falls through to the web app's index page.
 pub(crate) fn routes(state: &AppState, config: &ServerConfig) -> Router {
-    let enabled = config.server.mcp_enabled.then(|| ports(state)).flatten();
-    let Some(ports) = enabled else {
+    let Some(ports) = served_ports(state, config) else {
         return Router::new().route(MCP_PATH, any(|| async { StatusCode::NOT_FOUND }));
     };
 
@@ -28,14 +27,28 @@ pub(crate) fn routes(state: &AppState, config: &ServerConfig) -> Router {
     )
 }
 
+/// Whether this instance answers at `/mcp`: switched on, and every service the tools
+/// call is configured.
+pub(crate) fn is_served(state: &AppState, config: &ServerConfig) -> bool {
+    served_ports(state, config).is_some()
+}
+
+fn served_ports(state: &AppState, config: &ServerConfig) -> Option<McpPorts> {
+    config.server.mcp_enabled.then(|| ports(state)).flatten()
+}
+
 fn ports(state: &AppState) -> Option<McpPorts> {
     let ports = McpPorts {
         library: state.library_ops.clone()?,
+        filters: state.smart_list_ops.clone()?,
         tags: state.tag_ops.clone()?,
         search: state.search_ops.clone()?,
+        mila: state.mila_chat_ops.clone(),
         reader: state.document_reader_ops.clone()?,
         content: state.document_content_ops.clone()?,
+        provided_saves: state.extension_save_ops.clone()?,
         highlights: state.highlight_ops.clone()?,
+        exports: state.library_export_ops.clone()?,
     };
     Some(ports)
 }
@@ -45,14 +58,15 @@ fn ports(state: &AppState) -> Option<McpPorts> {
 async fn authenticate(
     RequirePersonalAccessToken {
         principal,
+        token_id,
         permissions,
-        ..
     }: RequirePersonalAccessToken,
     mut request: Request,
     next: Next,
 ) -> Response {
     request.extensions_mut().insert(McpCaller {
         user_id: principal.user_id,
+        token_id,
         permissions,
     });
     next.run(request).await.into_response()

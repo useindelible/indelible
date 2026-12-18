@@ -8,7 +8,7 @@ use crate::repos::document_lifecycle::{
     MaterializeIdentity, MaterializeSideEffects, SaveSideEffectsFn, SaveToLibraryRequest,
 };
 use crate::repos::lifecycle_outbox::youtube_ingest_document_outbox;
-use ind_domain::{ArchiveAssetKind, ContentSource, UserId};
+use ind_domain::{ArchiveAssetKind, UserId};
 
 use super::utils::resolved_canonical_url;
 use super::{ExtensionSaveService, ReaderSaveInput, SaveResult};
@@ -93,7 +93,7 @@ impl ExtensionSaveService {
                     document,
                     origin: None,
                 },
-                source: ContentSource::Extension,
+                source: input.source,
                 source_delivery_id: None,
                 hide_deliveries: true,
                 enqueue_engaged_ai: false,

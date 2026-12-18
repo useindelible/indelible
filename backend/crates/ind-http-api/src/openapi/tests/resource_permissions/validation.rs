@@ -29,6 +29,9 @@ const ADDITIONAL_PUBLIC_LIFECYCLE_OPERATIONS: &[(&str, &str)] = &[
     ("get", "/api/v1/auth/oauth/{provider}/callback"),
     ("post", "/api/v1/auth/oauth/{provider}/callback"),
     ("get", "/api/v1/integrations/{provider}/callback"),
+    // Authorised by the expiring signature in the link itself, which is only ever handed
+    // to the export's owner.
+    ("get", "/api/v1/assets/exports/{export_id}"),
 ];
 
 /// Operations about the calling token itself. Any API token may call them, so

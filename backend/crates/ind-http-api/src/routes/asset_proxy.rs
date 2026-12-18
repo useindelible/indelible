@@ -2,13 +2,13 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use http::StatusCode;
 use ind_application::asset_serving::AssetServingMode;
 use ind_application::storage::ObjectStorage;
-use ind_domain::{ArchiveAssetKind, DocumentId, UserId};
+use ind_domain::{ArchiveAssetKind, DocumentId, LibraryExportId, UserId};
 
 use crate::error::ApiError;
 use crate::middleware::{AvatarAssetAccess, DocumentAssetAccess};
@@ -162,6 +162,81 @@ pub async fn stream_document_asset(
     build_stream_response_with_kind(object_data, Some(asset.asset_kind))
 }
 
+#[derive(Debug, serde::Deserialize, utoipa::IntoParams)]
+pub struct ExportLinkParams {
+    /// Unix time the link stops working, as issued with the link.
+    pub expires: u64,
+    /// Signature issued with the link.
+    pub sig: String,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/assets/exports/{export_id}",
+    params(
+        ("export_id" = String, Path, description = "Export id with exp_ prefix"),
+        ExportLinkParams,
+    ),
+    responses(
+        (status = 200, description = "ZIP of Markdown files", content_type = "application/zip"),
+        (status = 302, description = "Redirect to a presigned URL (presigned mode)"),
+        (status = 403, description = "The link is invalid or has expired"),
+        (status = 404, description = "Export not found, not finished, or removed"),
+        (status = 503, description = "Storage or library export not configured"),
+    ),
+    tag = "Asset Proxy",
+    summary = "Download a library export through its signed link",
+)]
+pub async fn download_library_export(
+    State(state): State<AppState>,
+    Path(export_id): Path<String>,
+    Query(link): Query<ExportLinkParams>,
+) -> Result<Response, ApiError> {
+    let storage = state
+        .storage
+        .as_ref()
+        .ok_or_else(|| ApiError::ServiceUnavailable {
+            message: "storage not configured".to_string(),
+        })?;
+    let ops = state
+        .library_export_ops
+        .as_ref()
+        .ok_or_else(|| ApiError::ServiceUnavailable {
+            message: "library export is not configured".to_string(),
+        })?;
+    let parsed: LibraryExportId = export_id.parse().map_err(|_| ApiError::NotFound {
+        entity: "library_export",
+        id: export_id,
+    })?;
+    let file = ops
+        .file(parsed, link.expires, link.sig)
+        .await
+        .map_err(ApiError::from)?;
+
+    if state.config.asset_serving_mode == AssetServingMode::Presigned {
+        return presigned_redirect(storage.as_ref(), &file.object_key).await;
+    }
+
+    let object_data = storage
+        .get_object(&file.object_key)
+        .await
+        .map_err(ApiError::from)?;
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(http::header::CONTENT_TYPE, "application/zip")
+        .header(http::header::CONTENT_LENGTH, object_data.content_length)
+        .header(
+            http::header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"{}\"", file.file_name),
+        )
+        // The link is a credential; nothing between the server and the reader keeps it.
+        .header(http::header::CACHE_CONTROL, "private, no-store")
+        .body(Body::from_stream(object_data.body))
+        .map_err(|error| ApiError::Internal {
+            message: format!("failed to build export response: {error}"),
+        })
+}
+
 fn build_stream_response(
     object_data: ind_application::storage::ObjectData,
 ) -> Result<Response, ApiError> {
@@ -253,5 +328,9 @@ pub fn asset_proxy_routes() -> Router<AppState> {
         .route(
             "/api/v1/assets/documents/{document_id}/{asset_kind}",
             get(stream_document_asset),
+        )
+        .route(
+            "/api/v1/assets/exports/{export_id}",
+            get(download_library_export),
         )
 }

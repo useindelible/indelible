@@ -1,15 +1,17 @@
 use ind_application::AppError;
-use ind_application::repos::Cursor;
-use ind_domain::{DocumentRef, DomainError, LibraryEntryWithDocument, TriageState, UserId};
+use ind_domain::{
+    DocumentRef, DocumentType, DomainError, FilterNode, FilterOp, LibraryEntryWithDocument,
+    SearchHit, TriageState, UserId,
+};
 use ind_mcp_types::{
-    BulkResult, DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location,
+    BulkResult, DocumentKind, DocumentSummary, ListDocumentsInput, ListDocumentsOutput, Location,
     MoveDocumentsInput, SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult,
 };
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::{tool, tool_router};
 
 use super::{check_bulk_size, page_size};
-use crate::access::{ReadAccess, WriteAccess};
+use crate::access::{AiAccess, ReadAccess, WriteAccess};
 use crate::errors::{ToolError, item_result};
 use crate::server::McpServer;
 
@@ -21,11 +23,73 @@ fn location(state: TriageState) -> Location {
     }
 }
 
-fn triage_state(location: Location) -> TriageState {
+pub(super) fn triage_state(location: Location) -> TriageState {
     match location {
         Location::Inbox => TriageState::Inbox,
         Location::Later => TriageState::Later,
         Location::Archive => TriageState::Archive,
+    }
+}
+
+fn kind(document_type: DocumentType) -> DocumentKind {
+    match document_type {
+        DocumentType::Article => DocumentKind::Article,
+        DocumentType::Book => DocumentKind::Book,
+        DocumentType::Email => DocumentKind::Email,
+        DocumentType::Pdf => DocumentKind::Pdf,
+        DocumentType::Tweet => DocumentKind::Tweet,
+        DocumentType::Video => DocumentKind::Video,
+        DocumentType::Podcast => DocumentKind::Podcast,
+    }
+}
+
+fn document_type(kind: DocumentKind) -> DocumentType {
+    match kind {
+        DocumentKind::Article => DocumentType::Article,
+        DocumentKind::Book => DocumentType::Book,
+        DocumentKind::Email => DocumentType::Email,
+        DocumentKind::Pdf => DocumentType::Pdf,
+        DocumentKind::Tweet => DocumentType::Tweet,
+        DocumentKind::Video => DocumentType::Video,
+        DocumentKind::Podcast => DocumentType::Podcast,
+    }
+}
+
+/// The list filters as the filter expression smart lists use, so the tool and the app
+/// read the library through the same query.
+fn list_filter(input: &ListDocumentsInput) -> FilterNode {
+    let condition = |field: &str, op: FilterOp, value: serde_json::Value| FilterNode::Condition {
+        field: field.to_owned(),
+        op,
+        value,
+    };
+    let equals = |field: &str, value: serde_json::Value| condition(field, FilterOp::Eq, value);
+
+    let conditions = [
+        input
+            .location
+            .map(|location| equals("triage_state", triage_state(location).as_str().into())),
+        input
+            .tag
+            .as_deref()
+            .map(|tag| equals("tag", tag.trim().into())),
+        input
+            .kind
+            .map(|kind| equals("item_type", document_type(kind).as_str().into())),
+        input
+            .favorite
+            .map(|value| equals("is_favorite", value.into())),
+        input
+            .shortlisted
+            .map(|value| equals("is_shortlisted", value.into())),
+        input.read.map(|value| equals("is_read", value.into())),
+        input
+            .updated_since
+            .as_deref()
+            .map(|since| condition("updated_at", FilterOp::Gte, since.trim().into())),
+    ];
+    FilterNode::And {
+        conditions: conditions.into_iter().flatten().collect(),
     }
 }
 
@@ -39,6 +103,7 @@ pub(super) fn summary(saved: LibraryEntryWithDocument) -> DocumentSummary {
     DocumentSummary {
         id: document.id.to_string(),
         library_id: entry.id.to_string(),
+        kind: kind(document.document_type),
         title: document.title,
         author: document.author,
         url: document.canonical_url.or(document.original_url),
@@ -56,22 +121,30 @@ pub(super) fn summary(saved: LibraryEntryWithDocument) -> DocumentSummary {
 }
 
 impl McpServer {
+    /// Resolves one item of a bulk call. Unlike `saved_document`, a miss is a typed
+    /// not-found, so the item is reported as such instead of failing the call.
+    pub(super) async fn bulk_item(
+        &self,
+        user_id: UserId,
+        document: &str,
+    ) -> Result<LibraryEntryWithDocument, AppError> {
+        let reference: DocumentRef = document.parse()?;
+        let saved = self.ports.library.resolve(user_id, reference).await?;
+        saved.ok_or_else(|| {
+            AppError::Domain(DomainError::NotFound {
+                entity: "saved document",
+                id: document.to_owned(),
+            })
+        })
+    }
+
     async fn move_document(
         &self,
         user_id: UserId,
         document: &str,
         state: TriageState,
     ) -> Result<(), AppError> {
-        let reference: DocumentRef = document.parse()?;
-        let saved = self
-            .ports
-            .library
-            .resolve(user_id, reference)
-            .await?
-            .ok_or_else(|| DomainError::NotFound {
-                entity: "saved document",
-                id: document.to_owned(),
-            })?;
+        let saved = self.bulk_item(user_id, document).await?;
         self.ports
             .library
             .set_triage(user_id, saved.entry.id, state)
@@ -107,7 +180,7 @@ impl McpServer {
     }
 
     #[tool(
-        description = "List saved documents, newest first. Filter by location (inbox, later or archive) or omit it for the whole library. Returns metadata only; page with next_cursor.",
+        description = "List saved documents, newest first. Narrow the list by location, tag, kind, favorite, shortlisted, read state or time of last change; omit every filter for the whole library. Returns metadata only; page with next_cursor.",
         annotations(read_only_hint = true)
     )]
     async fn list_documents(
@@ -117,12 +190,12 @@ impl McpServer {
     ) -> Result<Json<ListDocumentsOutput>, ToolError> {
         let page = self
             .ports
-            .library
-            .list(
+            .filters
+            .evaluate_library_filter(
                 user_id,
-                input.location.map(triage_state),
-                input.cursor.map(Cursor),
-                page_size(input.limit, 25, 100),
+                list_filter(&input),
+                input.cursor,
+                Some(page_size(input.limit, 25, 100)),
             )
             .await?;
 
@@ -133,12 +206,13 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Search the text and titles of saved documents. Returns the best matches with the passage that matched; page with next_cursor.",
+        description = "Search the text and titles of saved documents. Returns the best matches with the passage that matched, and mode says how they were matched: by keyword, paged with next_cursor, or hybrid, which also matches on meaning and needs a key with the ai:use permission and Mila switched on.",
         annotations(read_only_hint = true)
     )]
     async fn search_documents(
         &self,
         ReadAccess(user_id): ReadAccess,
+        AiAccess(may_use_ai): AiAccess,
         Parameters(input): Parameters<SearchDocumentsInput>,
     ) -> Result<Json<SearchDocumentsOutput>, ToolError> {
         let query = input.query.trim();
@@ -154,36 +228,83 @@ impl McpServer {
             )));
         }
 
+        let limit = page_size(input.limit, 20, 50);
+        // A cursor continues a keyword listing; the hybrid ranking has no pages to continue.
+        if may_use_ai
+            && input.cursor.is_none()
+            && let Some(results) = self.hybrid_results(user_id, query, limit).await?
+        {
+            return Ok(Json(SearchDocumentsOutput {
+                mode: SearchMode::Hybrid,
+                results,
+                next_cursor: None,
+            }));
+        }
+
         let page = self
             .ports
             .search
-            .search(
-                user_id,
-                query.to_owned(),
-                input.cursor,
-                page_size(input.limit, 20, 50),
-            )
+            .search(user_id, query.to_owned(), input.cursor, limit)
             .await?;
-
         Ok(Json(SearchDocumentsOutput {
             mode: SearchMode::Keyword,
             // Feed previews match too but are not documents yet, so they have
             // nothing the other tools could act on.
-            results: page
-                .results
-                .into_iter()
-                .filter_map(|hit| {
-                    Some(SearchResult {
-                        id: hit.document_id?.to_string(),
-                        title: hit.title,
-                        snippet: hit.snippet,
-                        url: hit.url,
-                        score: hit.score,
-                        saved_at: hit.saved_at.to_rfc3339(),
-                    })
-                })
-                .collect(),
+            results: page.results.into_iter().filter_map(search_result).collect(),
             next_cursor: page.next_cursor,
         }))
+    }
+}
+
+fn search_result(hit: SearchHit) -> Option<SearchResult> {
+    Some(SearchResult {
+        id: hit.document_id?.to_string(),
+        title: hit.title,
+        snippet: hit.snippet,
+        url: hit.url,
+        score: hit.score,
+        saved_at: hit.saved_at.to_rfc3339(),
+    })
+}
+
+impl McpServer {
+    /// `None` when the search could not use meaning: no provider on the instance, Mila
+    /// switched off for the user, or the provider unreachable. The caller then answers
+    /// with a plain keyword search and says so, instead of passing off a keyword ranking
+    /// as a hybrid one.
+    async fn hybrid_results(
+        &self,
+        user_id: UserId,
+        query: &str,
+        limit: u32,
+    ) -> Result<Option<Vec<SearchResult>>, ToolError> {
+        let Some(mila) = self.ports.mila.as_ref() else {
+            return Ok(None);
+        };
+        let Some(found) = mila
+            .search_library(user_id, query.to_owned(), limit)
+            .await?
+            .filter(|found| found.semantic)
+        else {
+            return Ok(None);
+        };
+
+        // Mila indexes every prepared document, including ones read in the feed and never
+        // saved. Only saved documents are something the other tools can act on.
+        let mut results = Vec::with_capacity(found.hits.len());
+        for hit in found.hits {
+            let Some(document_id) = hit.document_id else {
+                continue;
+            };
+            let saved = self
+                .ports
+                .library
+                .resolve(user_id, DocumentRef::Document(document_id))
+                .await?;
+            if saved.is_some() {
+                results.extend(search_result(hit));
+            }
+        }
+        Ok(Some(results))
     }
 }

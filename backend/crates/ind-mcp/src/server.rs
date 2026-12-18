@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
 use ind_application::ports::{
-    DocumentContentOperations, DocumentReaderOperations, HighlightOperations, LibraryOperations,
-    SearchOperations, TagOperations,
+    DocumentContentOperations, DocumentReaderOperations, ExtensionSaveOperations,
+    HighlightOperations, LibraryExportOperations, LibraryOperations, MilaChatPort,
+    SearchOperations, SmartListOperations, TagOperations,
 };
 use ind_domain::{DocumentRef, LibraryEntryWithDocument, UserId};
 use rmcp::handler::server::common::reject_cursor;
@@ -27,11 +28,18 @@ document id (doc_...) or a library id (lib_...); every tool accepts either.";
 #[derive(Clone)]
 pub struct McpPorts {
     pub library: Arc<dyn LibraryOperations>,
+    /// Evaluates filter expressions over the library; `list_documents` builds one.
+    pub filters: Arc<dyn SmartListOperations>,
     pub tags: Arc<dyn TagOperations>,
     pub search: Arc<dyn SearchOperations>,
+    /// Absent on an instance with no AI provider configured.
+    pub mila: Option<Arc<dyn MilaChatPort>>,
     pub reader: Arc<dyn DocumentReaderOperations>,
     pub content: Arc<dyn DocumentContentOperations>,
+    /// Saves that arrive with their content, as the browser extension's do.
+    pub provided_saves: Arc<dyn ExtensionSaveOperations>,
     pub highlights: Arc<dyn HighlightOperations>,
+    pub exports: Arc<dyn LibraryExportOperations>,
 }
 
 #[derive(Clone)]
@@ -44,8 +52,13 @@ impl McpServer {
     pub fn new(ports: McpPorts) -> Self {
         let router = Self::document_tools()
             + Self::content_tools()
+            + Self::edit_tools()
+            + Self::save_tools()
             + Self::tag_tools()
-            + Self::highlight_tools();
+            + Self::highlight_tools()
+            + Self::highlight_list_tools()
+            + Self::highlight_write_tools()
+            + Self::export_tools();
         Self {
             ports,
             router: Arc::new(router),

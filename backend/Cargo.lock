@@ -3282,6 +3282,7 @@ dependencies = [
  "ammonia",
  "html2md",
  "lol_html",
+ "pulldown-cmark",
  "scraper",
  "serde",
  "thiserror 2.0.18",
@@ -3388,11 +3389,14 @@ dependencies = [
 name = "ind-mcp"
 version = "0.1.1"
 dependencies = [
+ "chrono",
  "http 1.4.0",
  "ind-application",
  "ind-domain",
+ "ind-html",
  "ind-mcp-types",
  "rmcp",
+ "serde_json",
  "tracing",
 ]
 
@@ -4959,6 +4963,24 @@ checksum = "8fd00f0bb2e90d81d1044c2b32617f68fcb9fa3bb7640c23e9c748e53fb30934"
 dependencies = [
  "unicode-ident",
 ]
+
+[[package]]
+name = "pulldown-cmark"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
+dependencies = [
+ "bitflags 2.13.1",
+ "memchr",
+ "pulldown-cmark-escape",
+ "unicase",
+]
+
+[[package]]
+name = "pulldown-cmark-escape"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "007d8adb5ddab6f8e3f491ac63566a7d5002cc7ed73901f72057943fa71ae1ae"
 
 [[package]]
 name = "pxfm"
