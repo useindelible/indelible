@@ -1,56 +1,10 @@
 use ind_mcp_types::tool;
-use ind_test_support::{AuthedClient, PdfLine, PdfPage, build_epub, build_pdf};
+use ind_test_support::{PdfLine, PdfPage, build_epub, build_pdf};
 use reqwest::StatusCode;
-use reqwest::multipart::{Form, Part};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::common::assert_json_response;
-use super::mcp_support::{McpFixture, reader_slice};
-
-async fn upload(client: &AuthedClient<'_>, bytes: Vec<u8>, name: &str, mime: &str) -> String {
-    let form = Form::new().part(
-        "file",
-        Part::bytes(bytes)
-            .file_name(name.to_owned())
-            .mime_str(mime)
-            .unwrap(),
-    );
-    let uploaded = assert_json_response(
-        client.post_multipart("/api/v1/library/uploads", form).await,
-        StatusCode::OK,
-    )
-    .await;
-    uploaded["document_id"].as_str().unwrap().to_owned()
-}
-
-/// Highlights each quote on the document, then lists what the document holds as the
-/// reader receives it; every refusal must say `reason`.
-async fn quote(
-    (mcp, web): (&AuthedClient<'_>, &AuthedClient<'_>),
-    document: &str,
-    quotes: &[(&str, &str)],
-) -> Vec<Value> {
-    for (quote, reason) in quotes {
-        let outcome = mcp
-            .mcp_call(
-                tool::CREATE_HIGHLIGHT,
-                json!({"document": document, "quote": quote}),
-            )
-            .await;
-        match outcome {
-            Ok(created) if reason.is_empty() => assert_eq!(created["document_id"], *document),
-            Ok(created) => panic!("{quote:?} was highlighted: {created}"),
-            Err(error) => assert!(error.contains(reason), "{quote:?}: {error}"),
-        }
-    }
-    let listed = assert_json_response(
-        web.get(&format!("/api/v1/documents/{document}/highlights"))
-            .await,
-        StatusCode::OK,
-    )
-    .await;
-    listed["highlights"].as_array().unwrap().clone()
-}
+use super::mcp_support::{McpFixture, close, quote, reader_slice, upload};
 
 #[tokio::test]
 async fn a_quote_in_a_book_is_placed_in_its_chapter() {
@@ -111,21 +65,13 @@ async fn a_quote_in_a_book_is_placed_in_its_chapter() {
     );
 }
 
-fn close(actual: &Value, expected: f64, what: &str) {
-    let actual = actual.as_f64().unwrap();
-    assert!(
-        (actual - expected).abs() < 0.002,
-        "{what}: {actual} is not {expected}"
-    );
-}
-
 #[tokio::test]
 async fn a_quote_in_a_pdf_is_placed_on_its_page() {
     let fixture = McpFixture::new().await;
     let web = fixture.web_client();
     let key = fixture.key(&["library:read", "library:write"]).await;
     let mcp = fixture.app.authed_client(&key);
-    let line = |text, x, baseline| PdfLine { text, x, baseline };
+    let line = PdfLine::new;
     let left = [
         "The first column begins",
         "with a sentence that ques-",
@@ -246,4 +192,47 @@ async fn a_quote_in_a_pdf_is_placed_on_its_page() {
     .await;
     let none = quote((&mcp, &web), &scan, &[("anything", "no readable text")]).await;
     assert!(none.is_empty());
+}
+
+#[tokio::test]
+async fn a_quote_over_blocks_is_stored_with_their_breaks() {
+    const CHORES: &str = "<html><body><ul><li>Nets are checked by hand.</li>\
+        <li>Hulls are scraped and painted.</li></ul><p>Ropes are coiled<br>and stowed.</p>\
+        </body></html>";
+    let fixture = McpFixture::new().await;
+    let saved = fixture.readable_document("Chores", CHORES).await;
+    let key = fixture.key(&["library:read", "library:write"]).await;
+    let mcp = fixture.app.authed_client(&key);
+    let mut ids = Vec::new();
+    for quote in ["by hand. Hulls are", "coiled and", "by hand.\nHulls are"] {
+        let created = mcp
+            .mcp_call(
+                tool::CREATE_HIGHLIGHT,
+                json!({"document": saved.document_id, "quote": quote}),
+            )
+            .await
+            .unwrap();
+        ids.push((created["highlight_id"].clone(), created["created"].clone()));
+    }
+    assert_eq!(ids[2], (ids[0].0.clone(), json!(false)));
+
+    let stored = assert_json_response(
+        fixture
+            .web_client()
+            .get(&format!(
+                "/api/v1/documents/{}/highlights",
+                saved.document_id
+            ))
+            .await,
+        StatusCode::OK,
+    )
+    .await;
+    let mut texts: Vec<_> = stored["highlights"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|highlight| highlight["text_content"].as_str().unwrap().to_owned())
+        .collect();
+    texts.sort();
+    assert_eq!(texts, ["by hand.\nHulls are", "coiled\nand"]);
 }

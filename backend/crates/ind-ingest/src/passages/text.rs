@@ -21,6 +21,7 @@ pub(super) fn locate(text: &ReadableText, query: &PassageQuery, form: QuoteForm)
     let as_written = ReaderText {
         text: query.quote.clone(),
         breaks: Vec::new(),
+        cells: Vec::new(),
     };
     let located = text.find(&as_written, query.context.as_ref());
     if form == QuoteForm::Plain || located != Located::Missing {
@@ -55,6 +56,7 @@ pub(super) fn search_sections(
                 let quote = ReaderText {
                     text: query.quote.clone(),
                     breaks: Vec::new(),
+                    cells: Vec::new(),
                 };
                 let found = text.holds_at(section, range, &quote)?;
                 Some((placed.clone(), found))
@@ -84,7 +86,7 @@ fn search_section_text(
 fn placed_at(sections: &[ReaderText], found: &Found, locator: HighlightLocator) -> QuoteLookup {
     match sections.get(found.section) {
         Some(section) => QuoteLookup::Placed(placement(
-            &section.text,
+            section,
             found,
             locator,
             Some(reach(&section.text, found)),
@@ -107,23 +109,28 @@ pub(super) fn lookup(located: Located) -> QuoteLookup {
     }
 }
 
-/// The passage at `locator`, with the text around it.
+/// The passage at `locator`, with the text around it, each as a selection of it in the
+/// reader reads.
 pub(super) fn placement(
-    section: &str,
+    section: &ReaderText,
     found: &Found,
     locator: HighlightLocator,
     reach: Option<(i64, i64)>,
 ) -> QuotePlacement {
-    let before = &section[..found.start];
-    let prefix_from = before
+    let text = section.text.as_str();
+    let prefix_from = text[..found.start]
         .char_indices()
         .rev()
         .nth(CONTEXT_CHARS - 1)
         .map_or(0, |(at, _)| at);
+    let suffix_to = text[found.end..]
+        .char_indices()
+        .nth(CONTEXT_CHARS)
+        .map_or(text.len(), |(at, _)| found.end + at);
     QuotePlacement {
-        text: section[found.start..found.end].to_owned(),
-        prefix: before[prefix_from..].to_owned(),
-        suffix: section[found.end..].chars().take(CONTEXT_CHARS).collect(),
+        text: section.selected(found.start, found.end),
+        prefix: section.selected(prefix_from, found.start),
+        suffix: section.selected(found.end, suffix_to),
         locator,
         reach,
     }
