@@ -134,20 +134,29 @@
 					{$t('prefs_developer_no_tokens')}
 				</div>
 			{:else}
-				<table class="table">
-					<thead>
-						<tr>
-							<th>{$t('prefs_developer_name')}</th>
-							<th>{$t('prefs_developer_permissions')}</th>
-							<th>{$t('prefs_developer_last_used')}</th>
-							<th>{$t('prefs_developer_created_expires')}</th>
-							<th class="col-actions"></th>
+				<!-- Narrow cards lay this table out as a grid, and some screen readers drop a
+				     table's meaning once its display changes, so each part states its role. -->
+				<!-- svelte-ignore a11y_no_redundant_roles -->
+				<table class="table" role="table">
+					<!-- svelte-ignore a11y_no_redundant_roles -->
+					<thead role="rowgroup">
+						<!-- svelte-ignore a11y_no_redundant_roles -->
+						<tr role="row">
+							<th role="columnheader">{$t('prefs_developer_name')}</th>
+							<th role="columnheader">{$t('prefs_developer_permissions')}</th>
+							<th role="columnheader">{$t('prefs_developer_last_used')}</th>
+							<th role="columnheader">{$t('prefs_developer_created_expires')}</th>
+							<th role="columnheader" class="col-actions">
+								<span class="sr-only">{$t('common_actions')}</span>
+							</th>
 						</tr>
 					</thead>
-					<tbody>
+					<!-- svelte-ignore a11y_no_redundant_roles -->
+					<tbody role="rowgroup">
 						{#each tokens as token (token.id)}
-							<tr>
-								<td>
+							<!-- svelte-ignore a11y_no_redundant_roles -->
+							<tr role="row">
+								<td role="cell">
 									<div class="token-name">
 										<div class="token-orb" aria-hidden="true">
 											<svg viewBox="0 0 24 24">
@@ -162,19 +171,19 @@
 										</div>
 									</div>
 								</td>
-								<td>
+								<td role="cell">
 									<span class="permissions">
 										{#each token.permissions as permission (permission)}
 											<PermissionChip {permission} />
 										{/each}
 									</span>
 								</td>
-								<td data-label={$t('prefs_developer_last_used')}>
+								<td role="cell" data-label={$t('prefs_developer_last_used')}>
 									<span class="relative-time"
 										>{formatRelative(token.last_used_at) ?? $t('prefs_developer_never')}</span
 									>
 								</td>
-								<td data-label={$t('prefs_developer_created_expires')}>
+								<td role="cell" data-label={$t('prefs_developer_created_expires')}>
 									<span class="relative-time">
 										{formatDate(token.created_at)}
 										{#if isExpired(token.expires_at)}
@@ -194,7 +203,7 @@
 										{/if}
 									</span>
 								</td>
-								<td class="col-actions">
+								<td role="cell" class="col-actions">
 									<button
 										type="button"
 										class="btn danger compact"
