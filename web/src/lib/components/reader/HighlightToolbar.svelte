@@ -24,6 +24,8 @@
 		getTextLayerEl
 	} from './highlight-dom';
 	import { captureSelectionRects, renderHighlightOverlays } from './book/pdf/pdf-highlight-overlay';
+	import { relativeTo, type Box } from './floating-position';
+	import { watchHighlightHover } from './highlight-hover';
 	import './highlight-toolbar.css';
 
 	type PdfHighlightCreateData = {
@@ -89,13 +91,15 @@
 
 	let showToolbar = $state(false);
 	let unplacedCount = $state(0);
-	let toolbarX = $state(0);
-	let toolbarY = $state(0);
+	let toolbarAnchor = $state<Box>({ left: 0, top: 0, right: 0, bottom: 0 });
+	let toolbarBounds = $state<Box>({ left: 0, top: 0, right: 0, bottom: 0 });
 	let toolbarEl = $state<HTMLDivElement | undefined>(undefined);
 
 	let showContextMenu = $state(false);
 	let contextMenuX = $state(0);
 	let contextMenuY = $state(0);
+	let contextAnchor = $state<Box>({ left: 0, top: 0, right: 0, bottom: 0 });
+	let contextBounds = $state<Box>({ left: 0, top: 0, right: 0, bottom: 0 });
 	let contextHighlightId = $state<string | null>(null);
 	let contextHighlightColor = $state<string | null>(null);
 
@@ -207,44 +211,24 @@
 		const container = articleBodyEl;
 		if (!container) return;
 
-		const handleMouseOver = (e: MouseEvent) => {
-			const target = e.target as HTMLElement;
-			if (target.closest('.highlight-context-menu') || target.closest('.highlight-tag-picker'))
-				return;
-			const highlightEl = target.closest<HTMLElement>('[data-highlight-id]');
-			if (!highlightEl) return;
-			const highlightId = highlightEl.dataset.highlightId;
-			if (!highlightId) return;
-			clearTimeout(hoverHideTimer);
-			const hl = highlights.find((h) => h.id === highlightId);
-			contextHighlightId = highlightId;
-			contextHighlightColor = hl?.color ?? null;
-			contextMenuX = e.clientX;
-			contextMenuY = e.clientY;
-			showContextMenu = true;
-		};
-
-		const handleMouseOut = (e: MouseEvent) => {
-			const target = e.target as HTMLElement;
-			const relatedTarget = e.relatedTarget as HTMLElement | null;
-			if (
-				target.closest('[data-highlight-id]') &&
-				!relatedTarget?.closest('[data-highlight-id]') &&
-				!relatedTarget?.closest('.highlight-context-menu') &&
-				!relatedTarget?.closest('.highlight-tag-picker')
-			) {
+		return watchHighlightHover(
+			container,
+			(hover) => {
+				clearTimeout(hoverHideTimer);
+				contextHighlightId = hover.highlightId;
+				contextHighlightColor = highlights.find((h) => h.id === hover.highlightId)?.color ?? null;
+				contextMenuX = hover.clientX;
+				contextMenuY = hover.clientY;
+				contextAnchor = hover.anchor;
+				contextBounds = hover.bounds;
+				showContextMenu = true;
+			},
+			() => {
 				hoverHideTimer = setTimeout(() => {
 					showContextMenu = false;
 				}, 200);
 			}
-		};
-
-		container.addEventListener('mouseover', handleMouseOver);
-		container.addEventListener('mouseout', handleMouseOut);
-		return () => {
-			container.removeEventListener('mouseover', handleMouseOver);
-			container.removeEventListener('mouseout', handleMouseOut);
-		};
+		);
 	});
 
 	async function handleTagOnSelection() {
@@ -337,23 +321,13 @@
 			const containerRect = container.closest('.content-area')?.getBoundingClientRect();
 			if (!containerRect) return;
 
-			toolbarX = rect.left + rect.width / 2 - containerRect.left;
-			toolbarY = rect.top - containerRect.top - 10;
+			toolbarAnchor = relativeTo(rect, containerRect);
+			toolbarBounds = relativeTo(containerRect, containerRect);
 			toolbarClientX = rect.left + rect.width / 2;
 			toolbarClientY = rect.top - 10;
 
 			showToolbar = true;
 			showContextMenu = false;
-
-			// The toolbar centers on the selection; near the viewport edges that
-			// pushes half of it off-screen on narrow widths. Clamp once rendered.
-			requestAnimationFrame(() => {
-				if (!toolbarEl) return;
-				const half = toolbarEl.offsetWidth / 2;
-				const min = half + 8;
-				const max = containerRect.width - half - 8;
-				toolbarX = Math.min(Math.max(toolbarX, min), Math.max(min, max));
-			});
 		}, 10);
 	}
 
@@ -556,8 +530,8 @@
 
 {#if showToolbar}
 	<HighlightFloatingToolbar
-		x={toolbarX}
-		y={toolbarY}
+		anchor={toolbarAnchor}
+		bounds={toolbarBounds}
 		colors={HIGHLIGHT_COLORS}
 		showTagAction={!isPdfMode}
 		onColorClick={handleColorClick}
@@ -571,8 +545,8 @@
 
 {#if showContextMenu}
 	<HighlightContextMenu
-		x={contextMenuX}
-		y={contextMenuY}
+		anchor={contextAnchor}
+		bounds={contextBounds}
 		colors={HIGHLIGHT_COLORS}
 		activeColor={contextHighlightColor}
 		hasTags={(highlights.find((h) => h.id === contextHighlightId)?.tags?.length ?? 0) > 0}

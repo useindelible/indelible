@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { HIGHLIGHT_COLOR_LABEL_KEYS, type HighlightColorOption } from './highlight-toolbar-model';
+	import { placeFloating, type Box, type Size } from './floating-position';
 	import { t } from '$lib/i18n';
 
 	interface Props {
-		x: number;
-		y: number;
+		/** The selection, in the space of the toolbar's positioned parent. */
+		anchor: Box;
+		/** The reading area, in the same space. */
+		bounds: Box;
 		colors: HighlightColorOption[];
 		showTagAction: boolean;
 		onColorClick: (color: string) => void;
@@ -14,10 +17,27 @@
 		onToolbarMount?: (node: HTMLDivElement | undefined) => void;
 	}
 
-	let { x, y, colors, showTagAction, onColorClick, onCopy, onTag, onNote, onToolbarMount }: Props =
-		$props();
+	let {
+		anchor,
+		bounds,
+		colors,
+		showTagAction,
+		onColorClick,
+		onCopy,
+		onTag,
+		onNote,
+		onToolbarMount
+	}: Props = $props();
 
 	let toolbarEl = $state<HTMLDivElement | undefined>(undefined);
+	let size = $state<Size | null>(null);
+	const maxWidth = $derived(bounds.right - bounds.left - 16);
+	const position = $derived(size ? placeFloating(anchor, size, bounds) : null);
+
+	$effect(() => {
+		if (!toolbarEl || maxWidth <= 0) return;
+		size = { width: toolbarEl.offsetWidth, height: toolbarEl.offsetHeight };
+	});
 
 	$effect(() => {
 		onToolbarMount?.(toolbarEl);
@@ -29,7 +49,14 @@
 	}
 </script>
 
-<div class="highlight-toolbar" bind:this={toolbarEl} style:left="{x}px" style:top="{y}px">
+<div
+	class="highlight-toolbar"
+	bind:this={toolbarEl}
+	style:left="{position?.left ?? 0}px"
+	style:top="{position?.top ?? 0}px"
+	style:max-width="{maxWidth}px"
+	style:visibility={position ? null : 'hidden'}
+>
 	{#each colors as color (color.name)}
 		<button
 			type="button"
@@ -69,8 +96,8 @@
 <style>
 	.highlight-toolbar {
 		position: absolute;
-		transform: translateX(-50%);
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 6px;
 		padding: 6px 10px;

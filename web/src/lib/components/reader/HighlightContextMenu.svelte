@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { HIGHLIGHT_COLOR_LABEL_KEYS, type HighlightColorOption } from './highlight-toolbar-model';
+	import { placeFloating, type Box, type Size } from './floating-position';
 	import { t } from '$lib/i18n';
 
 	interface Props {
-		x: number;
-		y: number;
+		/** The hovered line of the highlight, in window coordinates. */
+		anchor: Box;
+		/** The visible reading area, in window coordinates. */
+		bounds: Box;
 		colors: HighlightColorOption[];
 		activeColor: string | null;
 		hasTags: boolean;
@@ -17,8 +20,8 @@
 	}
 
 	let {
-		x,
-		y,
+		anchor,
+		bounds,
 		colors,
 		activeColor,
 		hasTags,
@@ -30,6 +33,16 @@
 		onMouseLeave
 	}: Props = $props();
 
+	let menuEl = $state<HTMLDivElement | undefined>(undefined);
+	let size = $state<Size | null>(null);
+	const maxWidth = $derived(bounds.right - bounds.left - 16);
+	const position = $derived(size ? placeFloating(anchor, size, bounds) : null);
+
+	$effect(() => {
+		if (!menuEl || maxWidth <= 0) return;
+		size = { width: menuEl.offsetWidth, height: menuEl.offsetHeight };
+	});
+
 	function colorLabel(name: string): string {
 		const key = HIGHLIGHT_COLOR_LABEL_KEYS[name];
 		return key ? $t(key) : name;
@@ -38,10 +51,11 @@
 
 <div
 	class="highlight-context-menu highlight-toolbar"
-	style:left="{x}px"
-	style:top="{y - 50}px"
-	style:position="fixed"
-	style:transform="translateX(-50%)"
+	bind:this={menuEl}
+	style:left="{position?.left ?? 0}px"
+	style:top="{position?.top ?? 0}px"
+	style:max-width="{maxWidth}px"
+	style:visibility={position ? null : 'hidden'}
 	onmouseenter={onMouseEnter}
 	onmouseleave={onMouseLeave}
 >
@@ -85,9 +99,9 @@
 
 <style>
 	.highlight-toolbar {
-		position: absolute;
-		transform: translateX(-50%);
+		position: fixed;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 6px;
 		padding: 6px 10px;
