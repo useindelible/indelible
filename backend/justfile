@@ -36,6 +36,11 @@ test:
 test-crate crate:
     cargo test -p {{crate}}
 
+# Remove containers a force-killed test run left behind. `-v` matters: without
+# it every removed container orphans its anonymous data volume.
+test-clean:
+    docker ps -aq --filter label=com.useindelible.test-support | xargs -r docker rm -fv
+
 # --- Database ---
 
 # Run migrations against the local database

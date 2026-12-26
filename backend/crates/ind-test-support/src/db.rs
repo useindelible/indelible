@@ -23,6 +23,9 @@ const SILO_PASSWORD: &str = "siloadmin";
 const SILO_IMAGE: &str = "pgsty/silo";
 const SILO_TAG: &str = "RELEASE.2026-08-06T00-00-00Z";
 pub const TEST_S3_BUCKET: &str = "indelible-test";
+// Other projects' testcontainers share the generic `org.testcontainers.*`
+// labels, so `just test-clean` needs one that only this harness sets.
+const HARNESS_LABEL: &str = "com.useindelible.test-support";
 
 struct SharedContainers {
     pg_container: StdMutex<Option<ContainerAsync<GenericImage>>>,
@@ -165,6 +168,7 @@ impl SharedContainers {
             .with_env_var("POSTGRES_DB", "postgres")
             .with_env_var("POSTGRES_USER", "test")
             .with_env_var("POSTGRES_PASSWORD", "test")
+            .with_label(HARNESS_LABEL, "true")
             .with_cmd([
                 "postgres",
                 "-c",
@@ -198,6 +202,7 @@ impl SharedContainers {
         let container = image
             .with_env_var("MINIO_ROOT_USER", SILO_USER)
             .with_env_var("MINIO_ROOT_PASSWORD", SILO_PASSWORD)
+            .with_label(HARNESS_LABEL, "true")
             .with_cmd(["server", "/data"])
             .with_startup_timeout(std::time::Duration::from_secs(60))
             .start()
