@@ -155,7 +155,7 @@ impl SharedContainers {
     }
 
     async fn start_postgres() -> (ContainerAsync<GenericImage>, String, u16) {
-        let image = GenericImage::new("pgvector/pgvector", "pg17")
+        let image = GenericImage::new("pgvector/pgvector", "pg18")
             .with_exposed_port(ContainerPort::Tcp(5432))
             .with_wait_for(WaitFor::Log(LogWaitStrategy::stderr(
                 "database system is ready to accept connections",
