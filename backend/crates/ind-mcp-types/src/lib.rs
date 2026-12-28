@@ -13,7 +13,7 @@ pub use documents::{
     ContentFormat, DocumentContent, DocumentEdit, DocumentKind, DocumentSummary,
     EditDocumentsInput, GetDocumentInput, GetDocumentOutput, ListDocumentsInput,
     ListDocumentsOutput, Location, MoveDocumentsInput, SaveDocumentInput, SaveDocumentOutput,
-    SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult,
+    SearchDocumentsInput, SearchDocumentsOutput, SearchMode, SearchResult, SearchSection,
 };
 pub use exports::{
     ExportDocumentsInput, ExportDocumentsOutput, ExportState, ExportStatus, GetExportStatusInput,
