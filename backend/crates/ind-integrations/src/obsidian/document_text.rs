@@ -1,13 +1,8 @@
-use std::ops::Range;
-
 use ind_application::ports::{DocumentContent, DocumentContentFormat};
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 
 use super::neutralize::{RawHtml, neutralize_markdown};
 
-/// The body of the companion file: the document's text without the title repeated at its
-/// top, since the note that links to it already carries the title, and with nothing in it
-/// that Obsidian or its plugins would act on.
 pub fn format_full_document_text(title: &str, content: &DocumentContent) -> Option<String> {
     if title.trim().is_empty() {
         return None;
@@ -19,112 +14,41 @@ pub fn format_full_document_text(title: &str, content: &DocumentContent) -> Opti
     document_text_without_title(title, content).map(|body| neutralize_markdown(&body, raw_html))
 }
 
-/// The document's text as it is, without the title repeated at its top, for a file that
-/// already opens with the title; `None` when nothing else is left.
+/// `None` when the document holds nothing but its title.
 pub fn document_text_without_title(title: &str, content: &DocumentContent) -> Option<String> {
     let title = title.trim();
     let body = content.text.trim();
     let body = match content.format {
-        DocumentContentFormat::PlainText => strip_leading_title_boilerplate(title, body).to_owned(),
+        DocumentContentFormat::PlainText => strip_leading_title_boilerplate(title, body),
         DocumentContentFormat::Markdown => strip_markdown_title(title, body),
     };
     let body = body.trim();
     (!body.is_empty()).then(|| body.to_owned())
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum LeadingBlock {
-    Title,
-    ImageOnly,
-    Rule,
-    Content,
-}
-
-/// Markdown marks the title as a block of its own, so only a whole heading or paragraph
-/// whose words are exactly the title's is removed; the word matching that plain text needs
-/// would leave heading underlines and emphasis markers behind, or eat a longer heading
-/// that merely begins with the title. A lead image above the title stays.
-fn strip_markdown_title(title: &str, markdown: &str) -> String {
-    let title_tokens = normalized_title_tokens(title);
-    let mut images = Vec::new();
-    let mut body_start = None;
-    for (block, range) in leading_blocks(markdown, &title_tokens) {
-        match block {
-            LeadingBlock::Title => body_start = Some(range.end),
-            LeadingBlock::ImageOnly => images.push(range),
-            LeadingBlock::Rule | LeadingBlock::Content => {}
-        }
-    }
-    let Some(body_start) = body_start else {
-        return without_leading_rules(markdown).to_string();
+/// An image is never the title, even when its alternative text is.
+fn strip_markdown_title<'a>(title: &str, markdown: &'a str) -> &'a str {
+    let mut events = Parser::new(markdown).into_offset_iter();
+    let Some((Event::Start(Tag::Heading { .. } | Tag::Paragraph), first_block)) = events.next()
+    else {
+        return markdown;
     };
-
-    let parts = images
-        .into_iter()
-        .filter(|image| image.start < body_start)
-        .map(|image| markdown[image].trim())
-        .chain(std::iter::once(markdown[body_start..].trim()))
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n\n");
-    without_leading_rules(&parts).to_string()
-}
-
-/// A file that opens with `---` is read by Obsidian as front matter up to the next `---`,
-/// which would hide the text in between, so a horizontal rule cannot be the first line.
-fn without_leading_rules(markdown: &str) -> &str {
-    let rules_end = leading_blocks(markdown, &[])
-        .into_iter()
-        .take_while(|(block, _)| *block == LeadingBlock::Rule)
-        .last()
-        .map_or(0, |(_, range)| range.end);
-    markdown[rules_end..].trim_start()
-}
-
-/// The top-level blocks at the start of `markdown`, up to and including the first one that
-/// is content rather than the title, an image, or a horizontal rule.
-fn leading_blocks(markdown: &str, title_tokens: &[String]) -> Vec<(LeadingBlock, Range<usize>)> {
-    let mut blocks = Vec::new();
-    let mut events = Parser::new_ext(markdown, Options::empty()).into_offset_iter();
-    while let Some((event, range)) = events.next() {
-        let block = match event {
-            Event::Rule => LeadingBlock::Rule,
-            Event::Start(Tag::Heading { .. } | Tag::Paragraph) => {
-                let mut text = String::new();
-                let mut has_image = false;
-                let mut image_depth = 0usize;
-                for (event, _) in events.by_ref() {
-                    match event {
-                        Event::End(TagEnd::Heading(_) | TagEnd::Paragraph) => break,
-                        Event::Start(Tag::Image { .. }) => {
-                            has_image = true;
-                            image_depth += 1;
-                        }
-                        Event::End(TagEnd::Image) => image_depth = image_depth.saturating_sub(1),
-                        Event::Text(part) | Event::Code(part) if image_depth == 0 => {
-                            text.push_str(&part);
-                        }
-                        Event::SoftBreak | Event::HardBreak if image_depth == 0 => text.push(' '),
-                        _ => {}
-                    }
-                }
-                let tokens = normalized_title_tokens(&text);
-                if !tokens.is_empty() && tokens == title_tokens {
-                    LeadingBlock::Title
-                } else if tokens.is_empty() && has_image {
-                    LeadingBlock::ImageOnly
-                } else {
-                    LeadingBlock::Content
-                }
-            }
-            _ => LeadingBlock::Content,
-        };
-        blocks.push((block, range));
-        if block == LeadingBlock::Content {
-            break;
+    let mut text = String::new();
+    for (event, _) in events {
+        match event {
+            Event::Text(part) | Event::Code(part) => text.push_str(&part),
+            Event::SoftBreak | Event::HardBreak => text.push(' '),
+            Event::Start(Tag::Image { .. }) => return markdown,
+            Event::End(TagEnd::Heading(_) | TagEnd::Paragraph) => break,
+            _ => {}
         }
     }
-    blocks
+    let tokens = normalized_title_tokens(&text);
+    if !tokens.is_empty() && tokens == normalized_title_tokens(title) {
+        &markdown[first_block.end..]
+    } else {
+        markdown
+    }
 }
 
 fn strip_leading_title_boilerplate<'a>(title: &str, body: &'a str) -> &'a str {
@@ -320,7 +244,7 @@ mod tests {
     }
 
     #[test]
-    fn markdown_drops_only_a_whole_title_block_and_never_opens_with_a_rule() {
+    fn markdown_drops_only_a_first_block_that_is_the_title() {
         let cases = [
             ("Title", "# Title\n\nBody.", Some("Body.")),
             ("Title", "## Title\n\nBody.", Some("Body.")),
@@ -340,7 +264,7 @@ mod tests {
                 "# **Rust in Practice**\n\nBody.",
                 Some("Body."),
             ),
-            ("Title", "# Title\n\nTitle\n\nBody.", Some("Body.")),
+            ("Title", "# Title\n\nTitle\n\nBody.", Some("Title\n\nBody.")),
             ("Title", "# Title", None),
             (
                 "Rust in Practice",
@@ -370,19 +294,19 @@ mod tests {
             ("[Draft] Plan", "# \\[Draft\\] Plan\n\nBody.", Some("Body.")),
             (
                 "Title",
-                "![Lead](https://example.com/lead.png)\n\n# Title\n\nBody.",
-                Some("![Lead](https://example.com/lead.png)\n\nBody."),
+                "![Title](https://example.com/lead.png)\n\n# Title\n\nBody.",
+                Some("![Title](https://example.com/lead.png)\n\n# Title\n\nBody."),
             ),
             (
                 "Title",
                 "[Back to blog](https://example.com/blog)\n\n# Title\n\nBody.",
                 Some("[Back to blog](https://example.com/blog)\n\n# Title\n\nBody."),
             ),
-            ("Title", "# Title\n\n---\n\nBody.", Some("Body.")),
+            ("Title", "# Title\n\n---\n\nBody.", Some("\\---\n\nBody.")),
             (
                 "Title",
                 "---\n\nBody.\n\n---\n\nMore.",
-                Some("Body.\n\n---\n\nMore."),
+                Some("\\---\n\nBody.\n\n---\n\nMore."),
             ),
             (
                 "Title",
