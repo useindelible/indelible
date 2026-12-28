@@ -18,6 +18,7 @@ use super::dto::{IntegrationConnectionDto, IntegrationListResponse, SyncIntegrat
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:read"]))),
     tag = "Integrations",
+    summary = "List integrations and available OAuth providers",
 )]
 pub async fn list_integrations(
     RequireIntegrationsRead {
@@ -69,6 +70,7 @@ pub async fn list_integrations(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:write"]))),
     tag = "Integrations",
+    summary = "Disconnect an integration",
 )]
 pub async fn delete_integration(
     RequireIntegrationsWrite {
@@ -106,6 +108,7 @@ pub async fn delete_integration(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:write"]))),
     tag = "Integrations",
+    summary = "Queue a sync for an integration",
 )]
 pub async fn sync_integration(
     RequireIntegrationsWrite {

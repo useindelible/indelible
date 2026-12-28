@@ -12,6 +12,7 @@ use super::*;
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Feed",
+    summary = "Mark all feed deliveries as seen",
 )]
 pub async fn mark_all_deliveries_seen(
     RequireFeedsWrite {
@@ -42,6 +43,7 @@ pub async fn mark_all_deliveries_seen(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Feed",
+    summary = "Mark a feed delivery as seen",
 )]
 pub async fn mark_delivery_seen(
     RequireFeedsWrite {
@@ -71,6 +73,7 @@ pub async fn mark_delivery_seen(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Feed",
+    summary = "Dismiss a feed delivery",
 )]
 pub async fn dismiss_delivery(
     RequireFeedsWrite {

@@ -120,6 +120,32 @@ fn public_document_keeps_only_tags_in_use() {
 }
 
 #[test]
+fn every_public_operation_has_a_summary() {
+    let public = public_api_document().unwrap();
+
+    let missing: Vec<String> = operations(&public)
+        .into_iter()
+        .filter(|(_, _, operation)| {
+            operation["summary"]
+                .as_str()
+                .is_none_or(|summary| summary.trim().is_empty())
+        })
+        .map(|(path, method, operation)| {
+            let id = operation["operationId"]
+                .as_str()
+                .unwrap_or("<no operationId>");
+            format!("{} {path} ({id})", method.to_uppercase())
+        })
+        .collect();
+
+    assert!(
+        missing.is_empty(),
+        "public operations without a summary:\n{}",
+        missing.join("\n")
+    );
+}
+
+#[test]
 fn documents_reference_paginated_items_instead_of_inlining_them() {
     for spec in [openapi_document().unwrap(), public_api_document().unwrap()] {
         let schemas = spec["components"]["schemas"].as_object().unwrap();
@@ -139,4 +165,21 @@ fn documents_reference_paginated_items_instead_of_inlining_them() {
             }
         }
     }
+}
+
+#[test]
+fn the_committed_api_reference_matches_the_public_document() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../website/openapi/indelible.json"
+    );
+    let committed: Value = serde_json::from_str(
+        &std::fs::read_to_string(path).expect("website/openapi/indelible.json is committed"),
+    )
+    .expect("the committed API document is JSON");
+
+    assert!(
+        committed == public_api_document().unwrap(),
+        "website/openapi/indelible.json is out of date; run scripts/export-openapi.sh"
+    );
 }

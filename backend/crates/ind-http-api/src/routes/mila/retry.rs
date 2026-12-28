@@ -39,6 +39,7 @@ fn parse_retry_action(raw: &str) -> Result<RetryMilaDocumentAction, ApiError> {
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:use", "library:read"]))),
     tag = "Mila",
+    summary = "Retry a Mila action for a document",
 )]
 pub async fn retry_mila_document_action(
     RequireAiUseAndLibraryRead {

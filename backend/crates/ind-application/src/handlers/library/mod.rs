@@ -11,8 +11,8 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use ind_domain::{
-    CanonicalizationConfig, ContentSource, DocumentId, DomainError, FeedDeliveryId, LibraryEntry,
-    LibraryEntryId, LibraryEntryWithDocument, NewUrlDocument, TriageState, UserId,
+    CanonicalizationConfig, ContentSource, DocumentId, DocumentRef, DomainError, FeedDeliveryId,
+    LibraryEntry, LibraryEntryId, LibraryEntryWithDocument, NewUrlDocument, TriageState, UserId,
     canonicalize_url,
 };
 
@@ -197,6 +197,23 @@ impl LibraryService {
         self.library.find_by_id(id, user_id).await
     }
 
+    pub async fn resolve(
+        &self,
+        user_id: UserId,
+        document: DocumentRef,
+    ) -> Result<Option<LibraryEntryWithDocument>, AppError> {
+        let entry_id = match document {
+            DocumentRef::Entry(id) => id,
+            DocumentRef::Document(id) => {
+                match self.library.find_active_by_document(user_id, id).await? {
+                    Some(entry) => entry.id,
+                    None => return Ok(None),
+                }
+            }
+        };
+        self.library.find_by_id(entry_id, user_id).await
+    }
+
     pub async fn check_url(
         &self,
         user_id: UserId,
@@ -331,6 +348,14 @@ impl LibraryOperations for LibraryService {
         id: LibraryEntryId,
     ) -> BoxFuture<'_, Result<Option<LibraryEntryWithDocument>, AppError>> {
         Box::pin(self.get(user_id, id))
+    }
+
+    fn resolve(
+        &self,
+        user_id: UserId,
+        document: DocumentRef,
+    ) -> BoxFuture<'_, Result<Option<LibraryEntryWithDocument>, AppError>> {
+        Box::pin(self.resolve(user_id, document))
     }
 
     fn check_url(

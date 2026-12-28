@@ -1,0 +1,142 @@
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Where a saved document sits in the library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Location {
+    Inbox,
+    Later,
+    Archive,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct ListDocumentsInput {
+    /// Only documents in this location. Omit for the whole library.
+    pub location: Option<Location>,
+    /// `next_cursor` from the previous page.
+    pub cursor: Option<String>,
+    /// Documents per page, 1 to 100. Defaults to 25.
+    pub limit: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct DocumentSummary {
+    /// Document id (`doc_...`).
+    pub id: String,
+    /// The caller's library entry for the document (`lib_...`). Tools accept
+    /// either id.
+    pub library_id: String,
+    pub title: String,
+    pub author: Option<String>,
+    pub url: Option<String>,
+    pub excerpt: Option<String>,
+    pub location: Location,
+    pub favorite: bool,
+    pub shortlisted: bool,
+    pub word_count: Option<i32>,
+    pub reading_time_minutes: Option<i32>,
+    /// How far the reader is, 0 to 100. Absent until the document is opened.
+    pub reading_progress: Option<i32>,
+    /// When it was saved, RFC 3339.
+    pub saved_at: String,
+    /// When its library entry last changed, RFC 3339.
+    pub updated_at: String,
+    /// When it was published, RFC 3339.
+    pub published_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct ListDocumentsOutput {
+    pub documents: Vec<DocumentSummary>,
+    /// Present when more documents follow.
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct GetDocumentInput {
+    /// Document id (`doc_...`) or library id (`lib_...`).
+    pub document: String,
+    /// Character to start the content from. Defaults to 0; pass `next_offset`
+    /// from the previous call to continue.
+    pub offset: Option<usize>,
+    /// Most characters of content to return, 1 to 200000. Defaults to 50000.
+    pub max_chars: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ContentFormat {
+    Markdown,
+    /// Plain text, for documents with no rendered page such as PDFs and EPUBs.
+    Text,
+}
+
+/// One page of a document's content.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct DocumentContent {
+    pub format: ContentFormat,
+    pub text: String,
+    /// Where this page starts in the whole content, in characters.
+    pub offset: usize,
+    /// Length of the whole content, in characters.
+    pub total_chars: usize,
+    /// Present when more content follows; pass it as `offset`.
+    pub next_offset: Option<usize>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct GetDocumentOutput {
+    pub document: DocumentSummary,
+    pub tags: Vec<String>,
+    /// Absent while the document is still being prepared or has no readable
+    /// text.
+    pub content: Option<DocumentContent>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct MoveDocumentsInput {
+    /// Document ids (`doc_...`) or library ids (`lib_...`), at most 50.
+    pub documents: Vec<String>,
+    /// Where to move them.
+    pub location: Location,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SearchDocumentsInput {
+    /// Words or a quoted phrase to look for in titles and document text.
+    pub query: String,
+    /// `next_cursor` from the previous page.
+    pub cursor: Option<String>,
+    /// Results per page, 1 to 50. Defaults to 20.
+    pub limit: Option<u32>,
+}
+
+/// How the results were matched.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SearchMode {
+    /// Matched on the words in the query.
+    Keyword,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SearchResult {
+    /// Document id (`doc_...`).
+    pub id: String,
+    pub title: String,
+    /// The passage that matched.
+    pub snippet: String,
+    pub url: Option<String>,
+    pub score: f64,
+    /// When it was saved, RFC 3339.
+    pub saved_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SearchDocumentsOutput {
+    pub mode: SearchMode,
+    pub results: Vec<SearchResult>,
+    /// Present when more results follow.
+    pub next_cursor: Option<String>,
+}

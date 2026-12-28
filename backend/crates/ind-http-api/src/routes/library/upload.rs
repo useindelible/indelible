@@ -21,6 +21,7 @@ use super::*;
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Upload a file to the library",
 )]
 pub async fn upload_file(
     RequireLibraryWrite {
@@ -110,6 +111,7 @@ pub struct UploadLimitsResponse {
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Library",
+    summary = "Get the maximum upload size",
 )]
 pub async fn upload_limits(
     _auth: RequireLibraryWrite,

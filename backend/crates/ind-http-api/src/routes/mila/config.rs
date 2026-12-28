@@ -20,6 +20,7 @@ use super::require_mila_config_ops;
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:read"]))),
     tag = "Mila",
+    summary = "Get Mila embedding status",
 )]
 pub async fn get_status(
     RequireAiRead {
@@ -42,6 +43,7 @@ pub async fn get_status(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:read"]))),
     tag = "Mila",
+    summary = "Get the Mila configuration",
 )]
 pub async fn get_config(
     RequireAiRead {
@@ -69,6 +71,7 @@ pub async fn get_config(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:write"]))),
     tag = "Mila",
+    summary = "Save the Mila configuration",
 )]
 pub async fn upsert_config(
     RequireAiWrite {
@@ -97,6 +100,7 @@ pub async fn upsert_config(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:write", "ai:use", "library:read"]))),
     tag = "Mila",
+    summary = "Save the Mila configuration and queue reindexing",
 )]
 pub async fn reindex_config(
     RequireAiWriteAndAiUseAndLibraryRead {
@@ -125,6 +129,7 @@ pub async fn reindex_config(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:use"]))),
     tag = "Mila",
+    summary = "Test connectivity to Mila's providers",
 )]
 pub async fn test_config(
     RequireAiUse {

@@ -10,7 +10,7 @@ use crate::AppError;
 use crate::event_intents::library_entry_tagged;
 use crate::ports::{CreateTagRequest, TagOperations, UpdateTagRequest};
 use crate::repos::event::MutationSideEffects;
-use crate::repos::tag::{TagRepository, TaggedHighlight};
+use crate::repos::tag::{TagChange, TagRepository, TaggedHighlight};
 use crate::repos::{Cursor, Page};
 
 pub struct CreateTagInput {
@@ -298,6 +298,20 @@ impl TagService {
             .await
     }
 
+    pub async fn change_library_entry_tags(
+        &self,
+        user_id: UserId,
+        library_entry_id: LibraryEntryId,
+        tag_names: Vec<String>,
+        change: TagChange,
+    ) -> Result<Vec<Tag>, AppError> {
+        let tag_ids =
+            tag_ids_for_change(self.tag_repo.as_ref(), user_id, &tag_names, change).await?;
+        self.tag_repo
+            .change_library_entry_tags(user_id, library_entry_id, &tag_ids, change)
+            .await
+    }
+
     pub async fn list_library_entry_tags(
         &self,
         user_id: UserId,
@@ -419,6 +433,16 @@ impl TagOperations for TagService {
         Box::pin(self.set_library_entry_tags(user_id, library_entry_id, document_id, tag_names))
     }
 
+    fn change_library_entry_tags(
+        &self,
+        user_id: UserId,
+        library_entry_id: LibraryEntryId,
+        tag_names: Vec<String>,
+        change: TagChange,
+    ) -> BoxFuture<'_, Result<Vec<Tag>, AppError>> {
+        Box::pin(self.change_library_entry_tags(user_id, library_entry_id, tag_names, change))
+    }
+
     fn list_library_entry_tags(
         &self,
         user_id: UserId,
@@ -441,4 +465,23 @@ impl TagOperations for TagService {
             limit.unwrap_or(50),
         ))
     }
+}
+
+/// Adding creates tags that do not exist yet. Removing only looks them up: a name with no tag
+/// has nothing to remove, and creating one just to detach it would leave an orphan behind.
+pub(crate) async fn tag_ids_for_change(
+    tag_repo: &dyn TagRepository,
+    user_id: UserId,
+    tag_names: &[String],
+    change: TagChange,
+) -> Result<Vec<TagId>, AppError> {
+    let mut tag_ids = Vec::with_capacity(tag_names.len());
+    for name in tag_names {
+        let tag = match change {
+            TagChange::Add => Some(tag_repo.find_or_create_by_name(user_id, name).await?),
+            TagChange::Remove => tag_repo.find_by_name(user_id, name).await?,
+        };
+        tag_ids.extend(tag.map(|tag| tag.id));
+    }
+    Ok(tag_ids)
 }

@@ -47,6 +47,7 @@ fn clamp_pagination(params: ListEmailSendersParams) -> (i64, i64) {
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:read"]))),
     tag = "Email Senders",
+    summary = "List email senders",
 )]
 pub async fn list_email_senders(
     RequireFeedsRead {
@@ -92,6 +93,7 @@ pub async fn list_email_senders(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Email Senders",
+    summary = "Update an email sender",
 )]
 pub async fn update_email_sender(
     RequireFeedsWrite {
@@ -161,6 +163,7 @@ pub async fn update_email_sender(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Email Senders",
+    summary = "Block an email sender and queue an unsubscribe",
 )]
 pub async fn unsubscribe_email_sender(
     RequireFeedsWrite {

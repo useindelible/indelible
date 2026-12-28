@@ -132,6 +132,9 @@ pub struct ServerSettings {
     /// Serves the public API reference and its OpenAPI document.
     #[serde(default = "default_api_docs_enabled")]
     pub api_docs_enabled: bool,
+    /// Serves the Model Context Protocol endpoint at `/mcp`.
+    #[serde(default)]
+    pub mcp_enabled: bool,
 }
 
 #[derive(Deserialize)]

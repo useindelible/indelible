@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO highlight_tags (highlight_id, tag_id, added_at) SELECT $1, t.id, now() FROM tags t WHERE t.id = ANY($2) AND t.user_id = $3 ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0b84d1d9dbc5d1ddda616f96335d60705a4b3675d8c9b49d87306095e5540c25"
+}

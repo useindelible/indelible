@@ -23,6 +23,7 @@ use super::dto::{AuthorizeIntegrationRequest, AuthorizeIntegrationResponse, Call
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["integrations:write"]))),
     tag = "Integrations",
+    summary = "Start OAuth authorization for an integration",
 )]
 pub async fn authorize_integration(
     RequireIntegrationsWrite {

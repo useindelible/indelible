@@ -1,6 +1,6 @@
 use axum::extract::FromRequestParts;
 use http::request::Parts;
-use ind_domain::ApiTokenId;
+use ind_domain::{ApiPermission, ApiTokenId};
 
 use crate::error::ApiError;
 use crate::middleware::auth::{ApiCredential, Principal, extract_principal};
@@ -11,6 +11,7 @@ use crate::state::AppState;
 pub struct RequirePersonalAccessToken {
     pub principal: Principal,
     pub token_id: ApiTokenId,
+    pub permissions: Vec<ApiPermission>,
 }
 
 impl FromRequestParts<AppState> for RequirePersonalAccessToken {
@@ -21,12 +22,17 @@ impl FromRequestParts<AppState> for RequirePersonalAccessToken {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         let principal = extract_principal(parts, state).await?;
-        let ApiCredential::PersonalAccessToken { token_id, .. } = &principal.credential else {
+        let ApiCredential::PersonalAccessToken {
+            token_id,
+            permissions,
+        } = &principal.credential
+        else {
             return Err(ApiError::Forbidden {
                 message: "API token required".to_string(),
             });
         };
         let token_id = *token_id;
+        let permissions = permissions.clone();
         if !principal.user.email_verified {
             return Err(ApiError::Forbidden {
                 message: "email verification required".to_string(),
@@ -36,6 +42,7 @@ impl FromRequestParts<AppState> for RequirePersonalAccessToken {
         Ok(Self {
             principal,
             token_id,
+            permissions,
         })
     }
 }

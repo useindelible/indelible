@@ -61,6 +61,15 @@ pub trait TagOperations: Send + Sync {
         tag_names: Vec<String>,
     ) -> BoxFuture<'_, Result<Vec<Tag>, AppError>>;
 
+    /// Adds or removes the named tags and returns the tags the entry ends up with.
+    fn change_library_entry_tags(
+        &self,
+        user_id: UserId,
+        library_entry_id: LibraryEntryId,
+        tag_names: Vec<String>,
+        change: TagChange,
+    ) -> BoxFuture<'_, Result<Vec<Tag>, AppError>>;
+
     fn list_library_entry_tags(
         &self,
         user_id: UserId,

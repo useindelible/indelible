@@ -12,6 +12,7 @@ use super::*;
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:read"]))),
     tag = "Feed",
+    summary = "List feed deliveries",
 )]
 pub async fn list_feed_deliveries(
     RequireFeedsRead {
@@ -60,6 +61,7 @@ pub async fn list_feed_deliveries(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:read"]))),
     tag = "Feed",
+    summary = "Count unseen feed deliveries",
 )]
 pub async fn get_feed_delivery_stats(
     RequireFeedsRead {
@@ -88,6 +90,7 @@ pub async fn get_feed_delivery_stats(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:read"]))),
     tag = "Feed",
+    summary = "Get a feed delivery",
 )]
 pub async fn get_feed_delivery(
     RequireFeedsRead {

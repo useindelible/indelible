@@ -33,6 +33,7 @@ fn require_tag_ops(state: &AppState) -> Result<&dyn TagOperations, ApiError> {
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Tags",
+    summary = "List tags",
 )]
 pub async fn list_tags(
     RequireLibraryRead {
@@ -72,6 +73,7 @@ pub async fn list_tags(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Tags",
+    summary = "Create a tag",
 )]
 pub async fn create_tag(
     RequireLibraryWrite {
@@ -118,6 +120,7 @@ pub async fn create_tag(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Tags",
+    summary = "Get a tag",
 )]
 pub async fn get_tag(
     RequireLibraryRead {
@@ -153,6 +156,7 @@ pub async fn get_tag(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Tags",
+    summary = "Update a tag",
 )]
 pub async fn update_tag(
     RequireLibraryWrite {
@@ -200,6 +204,7 @@ pub async fn update_tag(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Tags",
+    summary = "Delete a tag",
 )]
 pub async fn delete_tag(
     RequireLibraryWrite {
@@ -232,6 +237,7 @@ pub async fn delete_tag(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Tags",
+    summary = "Merge tags into a target tag",
 )]
 pub async fn merge_tags(
     RequireLibraryWrite {
@@ -276,6 +282,7 @@ use crate::routes::library::{dto::LibraryEntryResponse, library_entry_responses}
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Tags",
+    summary = "List highlights with a tag",
 )]
 pub async fn list_tag_highlights(
     RequireLibraryRead {
@@ -320,6 +327,7 @@ pub async fn list_tag_highlights(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Tags",
+    summary = "List library entries with a tag",
 )]
 pub async fn list_tag_entries(
     RequireLibraryRead {

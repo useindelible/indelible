@@ -18,6 +18,7 @@ use axum::extract::{Query, State};
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:read"]))),
     tag = "Feeds",
+    summary = "Search public feed sources",
 )]
 pub async fn search_sources(
     RequireFeedsRead { .. }: RequireFeedsRead,

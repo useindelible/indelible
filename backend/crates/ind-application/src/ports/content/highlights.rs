@@ -45,4 +45,13 @@ pub trait HighlightOperations: Send + Sync {
         highlight_id: HighlightId,
         tag_names: Vec<String>,
     ) -> BoxFuture<'_, Result<Vec<Tag>, AppError>>;
+
+    /// Adds or removes the named tags and returns the tags the highlight ends up with.
+    fn change_highlight_tags(
+        &self,
+        user_id: UserId,
+        highlight_id: HighlightId,
+        tag_names: Vec<String>,
+        change: TagChange,
+    ) -> BoxFuture<'_, Result<Vec<Tag>, AppError>>;
 }

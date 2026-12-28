@@ -2,6 +2,7 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import starlight from '@astrojs/starlight';
 import svelte from '@astrojs/svelte';
+import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
 
 export default defineConfig({
 	site: 'https://useindelible.com',
@@ -14,6 +15,17 @@ export default defineConfig({
 		}),
 		starlight({
 			title: 'Indelible',
+			plugins: [
+				// Built from the document the backend exports, so the pages cannot
+				// describe an API the server does not serve.
+				starlightOpenAPI([
+					{
+						base: 'docs/reference/api',
+						schema: './openapi/indelible.json',
+						sidebar: { label: 'API', operations: { badges: true } },
+					},
+				]),
+			],
 			description: 'Open-source, self-hosted read-it-later and knowledge archiver.',
 			logo: { src: './src/assets/logo.svg', alt: 'Indelible' },
 			favicon: '/favicon.svg',
@@ -86,6 +98,7 @@ export default defineConfig({
 				{ label: 'Self-Hosting', items: [{ autogenerate: { directory: 'docs/self-hosting' } }] },
 				{ label: 'How-To Guides', items: [{ autogenerate: { directory: 'docs/how-to' } }] },
 				{ label: 'Reference', items: [{ autogenerate: { directory: 'docs/reference' } }] },
+				...openAPISidebarGroups,
 			],
 		}),
 		svelte(),

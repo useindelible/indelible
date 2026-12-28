@@ -70,6 +70,7 @@ fn into_sse_stream(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["ai:use", "library:read"]))),
     tag = "Mila",
+    summary = "Ask Mila a question and stream the answer",
 )]
 pub async fn stream_chat(
     RequireAiUseAndLibraryRead {

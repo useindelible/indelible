@@ -1,0 +1,140 @@
+use chrono::Utc;
+use ind_application::repos::document_asset::DocumentAssetRepository;
+use ind_application::repos::search::SearchRepository;
+use ind_domain::{
+    ArchiveAssetKind, ArchiveAssetStatus, DocumentType, NewDocumentAsset, SearchDocument,
+    SearchDocumentId, SearchDocumentKind, SearchDocumentSource, UserId,
+};
+use ind_persistence::repos::{PgDocumentAssetRepository, PgSearchRepository};
+use ind_test_support::{
+    AuthedClient, DocumentFactory, LibraryEntryFactory, TestApp, TestAuthSession,
+    TestPersonalAccessToken, spawn_app,
+};
+use reqwest::StatusCode;
+use serde_json::json;
+
+use super::common::assert_json_response;
+
+pub struct SavedDocument {
+    pub document_id: String,
+    pub library_id: String,
+}
+
+/// One account with a web session to set things up and API keys to call MCP.
+pub struct McpFixture {
+    pub app: TestApp,
+    pub web: TestAuthSession,
+}
+
+impl McpFixture {
+    pub async fn new() -> Self {
+        let app = spawn_app().await;
+        let web = app.create_web_session().await;
+        Self { app, web }
+    }
+
+    pub fn web_client(&self) -> AuthedClient<'_> {
+        self.app.authed_client(&self.web)
+    }
+
+    pub async fn key(&self, permissions: &[&str]) -> TestPersonalAccessToken {
+        issue_key(&self.app, &self.web, permissions).await
+    }
+
+    pub async fn saved_document(&self, title: &str, body: &str) -> SavedDocument {
+        save_document(&self.app, self.web.user.id, title, body).await
+    }
+}
+
+/// Highlights `text` on a document through the web API and returns its id.
+pub async fn highlight(client: &AuthedClient<'_>, document_id: &str, text: &str) -> String {
+    let created = assert_json_response(
+        client
+            .post_json(
+                &format!("/api/v1/documents/{document_id}/highlights"),
+                &json!({
+                    "color": "yellow",
+                    "text_content": text,
+                    "locator": {"type": "html", "start_offset": 0, "end_offset": text.len()}
+                }),
+            )
+            .await,
+        StatusCode::CREATED,
+    )
+    .await;
+    created["id"].as_str().expect("highlight id").to_owned()
+}
+
+pub async fn issue_key(
+    app: &TestApp,
+    session: &TestAuthSession,
+    permissions: &[&str],
+) -> TestPersonalAccessToken {
+    let created = assert_json_response(
+        app.authed_client(session)
+            .post_json(
+                "/api/v1/tokens",
+                &json!({"name": "mcp", "permissions": permissions}),
+            )
+            .await,
+        StatusCode::CREATED,
+    )
+    .await;
+    TestPersonalAccessToken::new(created["raw_token"].as_str().expect("raw token"))
+}
+
+/// A readable, searchable article in the user's library.
+pub async fn save_document(
+    app: &TestApp,
+    user_id: UserId,
+    title: &str,
+    body: &str,
+) -> SavedDocument {
+    let document = DocumentFactory::new(user_id)
+        .with_document_type(DocumentType::Article)
+        .with_title(title)
+        .insert(app.pool())
+        .await;
+    PgDocumentAssetRepository::new(app.pool().clone())
+        .upsert_document_asset(NewDocumentAsset {
+            document_id: document.id,
+            asset_kind: ArchiveAssetKind::ReadableHtml,
+            s3_key: format!("tests/mcp/{}", document.id),
+            s3_bucket: "test-bucket".into(),
+            content_type: "text/html".into(),
+            size_bytes: 64,
+            status: ArchiveAssetStatus::Completed,
+            failed_reason: None,
+        })
+        .await
+        .unwrap();
+    let entry = LibraryEntryFactory::new(user_id, document.id)
+        .insert(app.pool())
+        .await;
+    let now = Utc::now();
+    PgSearchRepository::new(app.pool().clone())
+        .upsert_search_document(&SearchDocument {
+            id: SearchDocumentId::new(),
+            source: SearchDocumentSource::Document {
+                document_id: document.id,
+            },
+            user_id,
+            document_kind: SearchDocumentKind::Item,
+            section_key: String::new(),
+            section_title: None,
+            title: title.into(),
+            body_text: body.into(),
+            highlight_text: String::new(),
+            metadata_text: String::new(),
+            search_config: "simple".into(),
+            saved_at: now,
+            updated_at: now,
+        })
+        .await
+        .unwrap();
+
+    SavedDocument {
+        document_id: document.id.to_string(),
+        library_id: entry.id.to_string(),
+    }
+}

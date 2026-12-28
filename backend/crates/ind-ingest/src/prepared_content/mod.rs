@@ -49,34 +49,6 @@ impl AssetBackedPreparedContentProvider {
             object_storage,
         }
     }
-
-    pub async fn load_readable_html_markdown_for_document(
-        &self,
-        document_id: DocumentId,
-    ) -> Result<Option<String>, AppError> {
-        let Some(_document) = self.document_repo.find_by_id_global(document_id).await? else {
-            return Ok(None);
-        };
-
-        let Some(asset) = self
-            .document_asset_repo
-            .find_by_document_and_kind(document_id, ArchiveAssetKind::ReadableHtml)
-            .await?
-        else {
-            return Ok(None);
-        };
-        if asset.status != ArchiveAssetStatus::Completed || asset.content_type != "text/html" {
-            return Ok(None);
-        }
-
-        let html = load_text_asset(self.object_storage.as_ref(), &asset.s3_key).await?;
-        let markdown = html_to_markdown(&html);
-        if markdown.trim().is_empty() {
-            Ok(None)
-        } else {
-            Ok(Some(markdown))
-        }
-    }
 }
 
 #[async_trait]
@@ -133,6 +105,34 @@ impl PreparedContentProvider for AssetBackedPreparedContentProvider {
         Ok(content.and_then(|content| {
             (!content.root_text.trim().is_empty()).then_some(content.root_text)
         }))
+    }
+
+    async fn load_markdown_for_document(
+        &self,
+        document_id: DocumentId,
+    ) -> Result<Option<String>, AppError> {
+        let Some(_document) = self.document_repo.find_by_id_global(document_id).await? else {
+            return Ok(None);
+        };
+
+        let Some(asset) = self
+            .document_asset_repo
+            .find_by_document_and_kind(document_id, ArchiveAssetKind::ReadableHtml)
+            .await?
+        else {
+            return Ok(None);
+        };
+        if asset.status != ArchiveAssetStatus::Completed || asset.content_type != "text/html" {
+            return Ok(None);
+        }
+
+        let html = load_text_asset(self.object_storage.as_ref(), &asset.s3_key).await?;
+        let markdown = html_to_markdown(&html);
+        if markdown.trim().is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(markdown))
+        }
     }
 }
 

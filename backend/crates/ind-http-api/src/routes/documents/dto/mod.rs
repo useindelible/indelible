@@ -360,3 +360,32 @@ pub struct ArticleTocResponse {
     /// Empty unless `status` is `ready`.
     pub entries: Vec<ArticleTocEntryResponse>,
 }
+
+/// A field that is left out is unchanged. Edited fields are kept as the reader wrote them:
+/// later metadata enrichment and reprocessing no longer overwrite them.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct UpdateDocumentMetadataBody {
+    /// New title, 1 to 500 characters.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// New author, at most 200 characters. `null` or a blank string removes the author.
+    #[serde(
+        default,
+        deserialize_with = "crate::routes::account::dto::deserialize_optional_nullable"
+    )]
+    #[schema(value_type = Option<String>, nullable)]
+    pub author: Option<Option<String>>,
+}
+
+impl Validate for UpdateDocumentMetadataBody {
+    fn validate(&self) -> Result<(), Vec<crate::error::FieldError>> {
+        Ok(())
+    }
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DocumentMetadataResponse {
+    pub document_id: String,
+    pub title: String,
+    pub author: Option<String>,
+}

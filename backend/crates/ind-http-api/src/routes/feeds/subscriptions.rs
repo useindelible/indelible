@@ -23,6 +23,7 @@ use utoipa::ToSchema;
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Feeds",
+    summary = "Subscribe to a feed",
 )]
 pub async fn subscribe(
     RequireFeedsWrite {
@@ -70,6 +71,7 @@ pub async fn subscribe(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:read"]))),
     tag = "Feeds",
+    summary = "List feed subscriptions",
 )]
 pub async fn list_subscriptions(
     RequireFeedsRead {
@@ -112,6 +114,7 @@ pub async fn list_subscriptions(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Feeds",
+    summary = "Update a feed subscription",
 )]
 pub async fn update_subscription(
     RequireFeedsWrite {
@@ -170,6 +173,7 @@ pub async fn update_subscription(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Feeds",
+    summary = "Unsubscribe from a feed",
 )]
 pub async fn unsubscribe(
     RequireFeedsWrite {
@@ -202,6 +206,7 @@ pub async fn unsubscribe(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Feeds",
+    summary = "Import feed subscriptions from an OPML file",
 )]
 pub async fn import_opml(
     RequireFeedsWrite {
@@ -270,6 +275,7 @@ pub struct OpmlUploadSchema {
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Feeds",
+    summary = "Retry polling a feed subscription",
 )]
 pub async fn retry_subscription(
     RequireFeedsWrite {

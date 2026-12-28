@@ -11,6 +11,7 @@ pub(crate) mod dto;
 
 pub(crate) mod entities;
 pub(crate) mod highlights;
+pub(crate) mod metadata;
 pub(crate) mod notes;
 pub(crate) mod origin;
 pub(crate) mod progress;
@@ -31,13 +32,15 @@ use crate::state::AppState;
 
 pub(crate) use dto::{
     AppendReadingEventsBody, AppendReadingEventsResponse, DocumentAssetResponse,
-    DocumentNoteConflictResponse, DocumentNoteResponse, DocumentReaderAssetResponse,
-    DocumentReaderResponse, DocumentReprocessResponse, DocumentUpsertNoteBody, ReadingAnchorSchema,
-    ReadingAnchorSchemaFlat, ReadingEventBody, ReadingPositionSchema, UpdateDocumentProgressBody,
+    DocumentMetadataResponse, DocumentNoteConflictResponse, DocumentNoteResponse,
+    DocumentReaderAssetResponse, DocumentReaderResponse, DocumentReprocessResponse,
+    DocumentUpsertNoteBody, ReadingAnchorSchema, ReadingAnchorSchemaFlat, ReadingEventBody,
+    ReadingPositionSchema, UpdateDocumentMetadataBody, UpdateDocumentProgressBody,
     parse_document_id,
 };
 pub use entities::list_document_entities;
 pub use highlights::{create_document_highlight, list_document_highlights};
+pub use metadata::update_document_metadata;
 pub use notes::{get_document_note, upsert_document_note};
 pub(crate) use origin::origin_from;
 pub use progress::{mark_document_unread, update_document_progress};
@@ -62,7 +65,10 @@ fn require_document_reader_ops(
 
 pub fn document_routes() -> Router<AppState> {
     Router::new()
-        .route("/api/v1/documents/{document_id}", get(get_document_reader))
+        .route(
+            "/api/v1/documents/{document_id}",
+            get(get_document_reader).patch(update_document_metadata),
+        )
         .route(
             "/api/v1/documents/{document_id}/reprocess",
             post(reprocess_document),

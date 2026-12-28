@@ -19,6 +19,7 @@ use crate::routes::library::{dto::LibraryEntryResponse, library_entry_responses}
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Collections",
+    summary = "List library entries in a collection",
 )]
 pub async fn list_collection_entries(
     RequireLibraryRead {
@@ -58,6 +59,7 @@ pub async fn list_collection_entries(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Collections",
+    summary = "Add a library entry to a collection",
 )]
 pub async fn add_entry_to_collection(
     RequireLibraryWrite {
@@ -117,6 +119,7 @@ pub struct RemoveEntryPath {
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Collections",
+    summary = "Remove a library entry from a collection",
 )]
 pub async fn remove_entry_from_collection(
     RequireLibraryWrite {

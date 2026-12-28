@@ -42,6 +42,7 @@ fn require_collection_ops(state: &AppState) -> Result<&dyn CollectionOperations,
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Collections",
+    summary = "List collections",
 )]
 pub async fn list_collections(
     RequireLibraryRead {
@@ -80,6 +81,7 @@ pub async fn list_collections(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Collections",
+    summary = "Create a collection",
 )]
 pub async fn create_collection(
     RequireLibraryWrite {
@@ -129,6 +131,7 @@ pub async fn create_collection(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Collections",
+    summary = "Get a collection",
 )]
 pub async fn get_collection(
     RequireLibraryRead {
@@ -165,6 +168,7 @@ pub async fn get_collection(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Collections",
+    summary = "Update a collection",
 )]
 pub async fn update_collection(
     RequireLibraryWrite {
@@ -215,6 +219,7 @@ pub async fn update_collection(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:write"]))),
     tag = "Collections",
+    summary = "Delete a collection",
 )]
 pub async fn delete_collection(
     RequireLibraryWrite {
@@ -248,6 +253,7 @@ pub async fn delete_collection(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["library:read"]))),
     tag = "Collections",
+    summary = "List the child collections of a collection",
 )]
 pub async fn list_children(
     RequireLibraryRead {

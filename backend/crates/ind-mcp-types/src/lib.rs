@@ -1,0 +1,59 @@
+//! Wire types of the Indelible MCP tools: what a client sends and what it gets
+//! back. The server and the `ind` command line both build on these, so a field
+//! renamed here is renamed for both at once.
+
+mod bulk;
+mod documents;
+mod highlights;
+mod tags;
+
+pub use bulk::{BulkResult, ItemResult, ItemStatus, MAX_BULK_ITEMS};
+pub use documents::{
+    ContentFormat, DocumentContent, DocumentSummary, GetDocumentInput, GetDocumentOutput,
+    ListDocumentsInput, ListDocumentsOutput, Location, MoveDocumentsInput, SearchDocumentsInput,
+    SearchDocumentsOutput, SearchMode, SearchResult,
+};
+pub use highlights::{
+    DeleteHighlightInput, DeleteHighlightOutput, GetDocumentHighlightsInput,
+    GetDocumentHighlightsOutput, HighlightSummary, SetHighlightNoteInput, SetHighlightNoteOutput,
+};
+pub use tags::{
+    DocumentTagsInput, DocumentTagsOutput, HighlightTagsInput, HighlightTagsOutput, ListTagsInput,
+    ListTagsOutput, TagSummary,
+};
+
+/// Tool names as they appear on the wire.
+pub mod tool {
+    pub const ADD_TAGS_TO_DOCUMENT: &str = "add_tags_to_document";
+    pub const ADD_TAGS_TO_HIGHLIGHT: &str = "add_tags_to_highlight";
+    pub const DELETE_HIGHLIGHT: &str = "delete_highlight";
+    pub const GET_DOCUMENT: &str = "get_document";
+    pub const GET_DOCUMENT_HIGHLIGHTS: &str = "get_document_highlights";
+    pub const LIST_DOCUMENTS: &str = "list_documents";
+    pub const LIST_TAGS: &str = "list_tags";
+    pub const MOVE_DOCUMENTS: &str = "move_documents";
+    pub const REMOVE_TAGS_FROM_DOCUMENT: &str = "remove_tags_from_document";
+    pub const REMOVE_TAGS_FROM_HIGHLIGHT: &str = "remove_tags_from_highlight";
+    pub const SEARCH_DOCUMENTS: &str = "search_documents";
+    pub const SET_HIGHLIGHT_NOTE: &str = "set_highlight_note";
+
+    /// Tools a key with `library:read` can run.
+    pub const READ: &[&str] = &[
+        GET_DOCUMENT,
+        GET_DOCUMENT_HIGHLIGHTS,
+        LIST_DOCUMENTS,
+        LIST_TAGS,
+        SEARCH_DOCUMENTS,
+    ];
+
+    /// Tools a key with `library:write` can run.
+    pub const WRITE: &[&str] = &[
+        ADD_TAGS_TO_DOCUMENT,
+        ADD_TAGS_TO_HIGHLIGHT,
+        DELETE_HIGHLIGHT,
+        MOVE_DOCUMENTS,
+        REMOVE_TAGS_FROM_DOCUMENT,
+        REMOVE_TAGS_FROM_HIGHLIGHT,
+        SET_HIGHLIGHT_NOTE,
+    ];
+}

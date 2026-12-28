@@ -47,6 +47,7 @@ fn alias_response(state: &AppState, alias: ind_domain::EmailAlias) -> EmailAlias
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:read"]))),
     tag = "Email Aliases",
+    summary = "List email aliases",
 )]
 pub async fn list_email_aliases(
     RequireFeedsRead {
@@ -78,6 +79,7 @@ pub async fn list_email_aliases(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Email Aliases",
+    summary = "Create an email alias",
 )]
 pub async fn create_email_alias(
     RequireFeedsWrite {
@@ -125,6 +127,7 @@ pub async fn create_email_alias(
     security(("bearer" = []), ("api_token" = [])),
     extensions(("x-indelible-permissions" = json!(["feeds:write"]))),
     tag = "Email Aliases",
+    summary = "Retire an email alias",
 )]
 pub async fn delete_email_alias(
     RequireFeedsWrite {
