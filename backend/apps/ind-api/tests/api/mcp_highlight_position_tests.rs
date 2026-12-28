@@ -256,3 +256,57 @@ async fn a_quote_over_blocks_is_stored_with_their_breaks() {
     texts.sort();
     assert_eq!(texts, ["by hand.\nHulls are", "coiled\nand"]);
 }
+
+#[tokio::test]
+async fn a_quote_stays_in_its_column_where_the_gutter_is_narrow() {
+    let fixture = McpFixture::new().await;
+    let web = fixture.web_client();
+    let key = fixture.key(&["library:read", "library:write"]).await;
+    let mcp = fixture.app.authed_client(&key);
+    let left = [
+        "Boats are pulled up the shore each",
+        "autumn before the first storm comes",
+        "in, and the crews scrape every hull",
+        "clean of weed while the wood is wet.",
+        "Two coats of tar go on the planks",
+        "and one on the keel, which wears the",
+        "fastest where it drags over stones.",
+    ];
+    let right = [
+        "Nets are mended through the winter",
+        "in the long sheds behind the harbour",
+        "wall, by lamp light when days close",
+        "in. A good net lasts for ten seasons",
+        "if it is dried after every landing,",
+        "and far less when it is left in salt",
+        "water heaped on the deck overnight.",
+    ];
+    // The library lays these spans out row by row, while the text reads down each column.
+    let mut lines = vec![PdfLine::new(
+        "Work on the shore from autumn until the boats go out again in spring",
+        72.0,
+        730.0,
+    )];
+    for (row, (left, right)) in left.into_iter().zip(right).enumerate() {
+        let baseline = 700.0 - row as f64 * 14.0;
+        lines.push(PdfLine::new(left, 72.0, baseline));
+        lines.push(PdfLine::new(right, 286.0, baseline));
+    }
+    let pdf = build_pdf(&[PdfPage::letter(lines)]);
+    let document = upload(&web, pdf, "columns.pdf", "application/pdf").await;
+    let quotes = [("first storm comes in, and the crews", "")];
+    let highlights = quote((&mcp, &web), &document, &quotes).await;
+
+    let rects = highlights[0]["locator"]["rects"].as_array().unwrap();
+    assert_eq!(rects.len(), 2, "{rects:?}");
+    let right_edge =
+        |rect: &serde_json::Value| rect["x"].as_f64().unwrap() + rect["width"].as_f64().unwrap();
+    assert!(rects[0]["x"].as_f64().unwrap() > 72.0 / 612.0);
+    close(&rects[0]["y"], (792.0 - 695.6) / 792.0, "first line top");
+    close(&rects[1]["x"], 72.0 / 612.0, "second line start");
+    close(&rects[1]["y"], (792.0 - 681.6) / 792.0, "second line top");
+    assert!(
+        rects.iter().all(|rect| right_edge(rect) < 286.0 / 612.0),
+        "{rects:?}"
+    );
+}

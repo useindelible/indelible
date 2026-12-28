@@ -70,8 +70,6 @@ async fn quotes_on_lines_with_ligatures_and_accents_are_boxed() {
         rects[0].clone()
     };
 
-    // The ligatures' letters are reported past the glyphs drawn after them, so the word
-    // holding one is boxed whole, and the rest of its line by its own letters.
     close_box(
         &boxed("profile"),
         box_at(700.0, span("kerned ", "pro\u{fb01}le")),
