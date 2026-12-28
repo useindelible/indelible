@@ -542,9 +542,8 @@ impl PgSearchRepository {
                 ORDER BY final_score DESC, saved_at DESC, result_id DESC, COALESCE(section_key, '') DESC
                 LIMIT $35
             )
-            -- Excerpts are made for the returned rows only, as ts_headline reads the whole of
-            -- the text it is given. A match is shown in the first part that holds the whole
-            -- query, highlights first; the stored vector says which, by the weight of each part.
+            -- ts_headline reads the whole text, so it runs on the returned rows only, and on
+            -- the part whose weight in the stored vector shows that it holds the whole query.
             SELECT
                 page.document_id AS "document_id?",
                 page.delivery_id AS "delivery_id?",
@@ -573,8 +572,7 @@ impl PgSearchRepository {
                             matching.query,
                             'StartSel=<mark>,StopSel=</mark>,MaxFragments=2,MinWords=4,MaxWords=18'
                         ),
-                        -- No part holds the whole query, as when only the title matched: the
-                        -- opening says what the result is about.
+                        -- No one part holds the whole query, as when only the title matched.
                         substr(
                             trim(COALESCE(
                                 NULLIF(sd.body_text, ''),
@@ -609,8 +607,7 @@ impl PgSearchRepository {
             CROSS JOIN LATERAL (
                 SELECT CASE
                     WHEN $2::text IS NULL THEN NULL
-                    -- Section titles share weight B with highlights, so a B match is
-                    -- confirmed on the highlights themselves.
+                    -- Section titles share weight B, so the highlights are matched again.
                     WHEN sd.highlight_text <> ''
                         AND ts_filter(sd.document_tsv, '{b}') @@ matching.query
                         AND to_tsvector(sd.search_config, sd.highlight_text) @@ matching.query
@@ -620,7 +617,7 @@ impl PgSearchRepository {
                     WHEN sd.metadata_text <> ''
                         AND ts_filter(sd.document_tsv, '{c}') @@ matching.query
                         THEN sd.metadata_text
-                    -- Feed entries index only the start of each part; the excerpt reads the same.
+                    -- The cuts are those of the feed entry's stored vector.
                     WHEN fse.excerpt <> '' AND ts_filter(fse.search_tsv, '{c}') @@ matching.query
                         THEN left(fse.excerpt, 10000)
                     WHEN fse.content_html <> ''

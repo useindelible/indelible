@@ -41,8 +41,7 @@ fn timestamp(field: &str, value: &str) -> Result<DateTime<Utc>, ToolError> {
 }
 
 impl McpServer {
-    /// Every search a key makes, of documents or of highlights, draws on the one
-    /// per-user budget that the search route also spends.
+    /// The search route spends the same per-user budget.
     async fn spend_search_budget(&self, user_id: UserId) -> Result<(), ToolError> {
         let quota = self.ports.search.consume_search_limit(user_id).await?;
         if quota.allowed {

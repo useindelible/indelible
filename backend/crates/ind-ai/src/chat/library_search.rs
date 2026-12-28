@@ -7,8 +7,7 @@ use tracing::warn;
 use super::MilaChatService;
 use super::fusion::{MAX_PER_SECTION, one_per_section, reciprocal_rank_fusion};
 
-/// Candidates fetched per result wanted, so that keeping one passage per section still
-/// leaves enough results to fill the page.
+/// Leaves enough results to fill the page once only one passage per section is kept.
 const CANDIDATES_PER_RESULT: i64 = 4;
 
 impl MilaChatService {

@@ -24,7 +24,6 @@ struct LibraryHighlightRow {
     document_title: String,
 }
 
-/// The values bound to either statement below, apart from the search words.
 struct PageParams<'a> {
     user_id: Uuid,
     document_id: Option<Uuid>,
@@ -97,8 +96,7 @@ impl PgHighlightRepository {
         Ok(Page { items, next_cursor })
     }
 
-    // A highlight counts as changed when its note did. Bookmarks share the table and are
-    // not highlights.
+    // Bookmarks share the table and are not highlights.
     async fn listed_rows(
         &self,
         params: &PageParams<'_>,
@@ -145,13 +143,9 @@ impl PgHighlightRepository {
         .map_err(map_sqlx_error)
     }
 
-    // The words are matched with the `simple` configuration, which neither stems nor
-    // drops stop words: a highlight is a quote, and a quote is searched for verbatim.
-    // `search_tsv` holds the words of a highlight and of its note as one text, so a query
-    // can match with some of its words in the quote and the rest in the note. The match
-    // is its own statement rather than an optional condition of the listing: once
-    // Postgres caches a generic plan for a statement, a condition that may be switched
-    // off can no longer use the index.
+    // `simple` neither stems nor drops stop words, as a quote is searched for verbatim.
+    // Kept apart from the listing: under a cached generic plan, a condition that can be
+    // switched off cannot use the index.
     async fn matching_rows(
         &self,
         params: &PageParams<'_>,

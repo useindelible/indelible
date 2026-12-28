@@ -143,8 +143,7 @@ impl PgContentVectorRepository {
                 ORDER BY matches.fts_rank DESC, COALESCE(le.saved_at, d.created_at) DESC
                 LIMIT $3
             )
-            -- A document not yet cut into passages is matched on its whole text. Its excerpt
-            -- is made for the returned rows only, as ts_headline reads all of the text.
+            -- ts_headline reads the whole text, so it runs on the returned rows only.
             SELECT
                 COALESCE(page.chunk_id, page.document_id) AS "chunk_id!",
                 (page.chunk_id IS NULL) AS "coarse_fallback!",
