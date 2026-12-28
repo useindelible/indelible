@@ -30,6 +30,7 @@ pub fn html_to_markdown(html: &str, base_url: Option<&str>) -> String {
         .add_handler(vec!["span"], transparent)
         .add_handler(vec!["sub", "sup", "s", "del"], inline_html)
         .add_handler(vec!["iframe"], video_link)
+        .add_handler(vec!["table"], table)
         .build()
         .convert(prepared(html, base.as_ref()))
         .unwrap_or_default()
@@ -96,7 +97,7 @@ fn code_block(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResul
 /// right beside it and let the code out, so it is escaped as text instead.
 fn inline_code(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
     let text = node_text(element.node).replace(['\r', '\n'], " ");
-    if text.contains('`') {
+    if text.contains('`') || text.contains("\\|") {
         return Some(handlers.walk_children(element.node, Context::INLINE));
     }
     let code = text.trim();
@@ -124,4 +125,62 @@ fn video_link(_: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
         .next()?;
     let image = format!("![Embedded YouTube video](https://img.youtube.com/vi/{id}/0.jpg)");
     Some(format!("[{image}](https://www.youtube.com/watch?v={id})").into())
+}
+
+fn collect_rows(handlers: &dyn Handlers, node: &Node<'_>, rows: &mut Vec<Vec<String>>) {
+    for child in node.children().iter() {
+        match (child.tag_name(), rows.last_mut()) {
+            (Some("td" | "th"), Some(row)) => {
+                let cell = handlers.walk_children_content(&child, Context::INLINE);
+                row.push(cell.trim().replace("  \n", " ").replace('|', "\\|"));
+            }
+            (Some("tr"), _) => {
+                rows.push(Vec::new());
+                collect_rows(handlers, &child, rows);
+            }
+            (Some("thead" | "tbody" | "tfoot"), _) => collect_rows(handlers, &child, rows),
+            _ => {}
+        }
+    }
+}
+
+/// `htmd` flattens a table without header cells and drops the row labels of one that has them.
+/// Here the first row is the header, and only a table that lays out a page is flattened.
+fn table(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
+    let mut rows = Vec::new();
+    if !is_inside(element.node, &["td", "th"]) {
+        collect_rows(handlers, element.node, &mut rows);
+    }
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let has_header = element
+        .node
+        .find(|node| node.tag_name() == Some("th") && !is_inside(node, &["td", "th"]))
+        .is_some();
+    let is_data =
+        rows.len() > 1 && columns > 1 && !rows.iter().flatten().any(|cell| cell.contains('\n'));
+    if columns == 0 || !has_header && !is_data {
+        return handlers.fallback(element);
+    }
+    let mut table = String::from("\n\n");
+    for child in element
+        .node
+        .children()
+        .iter()
+        .filter(|child| child.tag_name() == Some("caption"))
+    {
+        table += &format!(
+            "{}\n\n",
+            handlers
+                .walk_children_content(&child, Context::INLINE)
+                .trim()
+        );
+    }
+    for (index, mut row) in rows.into_iter().enumerate() {
+        row.resize(columns, String::new());
+        table += &format!("| {} |\n", row.join(" | ").replace('\n', " "));
+        if index == 0 {
+            table += &format!("|{}\n", " --- |".repeat(columns));
+        }
+    }
+    Some(table.into())
 }

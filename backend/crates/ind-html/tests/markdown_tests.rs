@@ -37,9 +37,9 @@ Call `drop(s)` to free it early.
 
 * * *
 
-| Type   | Moves |
-| ------ | ----- |
-| String | yes   |
+| Type | Moves |
+| --- | --- |
+| String | yes |
 
 > Memory is managed through ownership."#;
 
@@ -117,4 +117,29 @@ fn relative_addresses_resolve_against_the_page() {
 
     assert_eq!(html_to_markdown(html, PAGE), expected);
     assert!(html_to_markdown(html, None).starts_with("![r](/rel.png) [about](../about)"));
+}
+
+#[test]
+fn tables_keep_every_cell_and_layout_tables_stay_text() {
+    for (html, expected) in [
+        (
+            "<table><tr><td>Plan</td><td>Price</td></tr><tr><td>Free<br>tier</td>\
+             <td><code>a|&lt;b&gt;</code></td></tr></table>",
+            "| Plan | Price |\n| --- | --- |\n| Free tier | `a\\|<b>` |",
+        ),
+        (
+            "<table><tr><th>Born</th><td>1912</td></tr><tr><th>Died</th><td>1954</td></tr></table>",
+            "| Born | 1912 |\n| --- | --- |\n| Died | 1954 |",
+        ),
+        (
+            "<table><tr><td><p>a</p><p>b</p></td><td>c</td></tr><tr><td>d</td><td>e</td></tr></table>",
+            "a\n\nb\n\nc\n\nd\n\ne",
+        ),
+        (
+            "<table><tr><td>a</td><td><table><tr><th>b</th></tr><tr><td>c</td></tr></table></td></tr></table>",
+            "a\n\nb\n\nc",
+        ),
+    ] {
+        assert_eq!(html_to_markdown(html, PAGE), expected, "{html}");
+    }
 }
