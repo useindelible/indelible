@@ -62,12 +62,70 @@ fn a_quote_is_found_by_its_words_whatever_its_spacing() {
 }
 
 #[test]
+fn a_letter_matches_however_either_side_stores_it_and_other_letters_do_not() {
+    let marks = format!("a{} b", "\u{301}".repeat(200));
+    let parted = ReaderText {
+        text: "cafe\u{301}x".into(),
+        breaks: vec![4],
+    };
+    for (text, quote, expected) in [
+        (&plain("a \u{fb01}sh dish"), "fish", "\u{fb01}sh"),
+        (&plain("go fish now"), "\u{fb01}sh", "fish"),
+        (&plain("a \u{fb01}sh"), "ish", "\u{fb01}sh"),
+        (&plain("a \u{fb01}sh"), "fis", "\u{fb01}s"),
+        (&plain("o\u{fb00} on"), "f", "\u{fb00}"),
+        (&plain("o\u{fb03}ce"), "office", "o\u{fb03}ce"),
+        (&plain("le cafe\u{301} noir"), "caf\u{e9}", "cafe\u{301}"),
+        (&plain("le caf\u{e9} noir"), "cafe\u{301}", "caf\u{e9}"),
+        (&plain("le cafe\u{301} noir"), "cafe", "missing"),
+        (&plain("le caf\u{e9} noir"), "cafe", "missing"),
+        (&plain("my r\u{e9}sum\u{e9}"), "resume", "missing"),
+        (&plain("10\u{b2} km"), "102", "missing"),
+        (&plain("q\u{301}x"), "q", "missing"),
+        (&plain("q\u{301}x"), "q\u{301}", "q\u{301}"),
+        (&plain(&marks), &marks, &marks),
+        (&plain(&marks), "a", "missing"),
+        (&plain("\u{301}abc def"), "abc", "abc"),
+        (&plain("\u{301}abc def"), "\u{301}abc", "\u{301}abc"),
+        (
+            &plain("cafe\u{ad}\u{301} noir"),
+            "caf\u{e9}",
+            "cafe\u{ad}\u{301}",
+        ),
+        (
+            &plain("\u{1112}\u{1161}\u{11ab} geul"),
+            "\u{d55c}",
+            "\u{1112}\u{1161}\u{11ab}",
+        ),
+        (
+            &plain("\u{915}\u{94d}\u{937}\u{92e}"),
+            "\u{937}",
+            "\u{915}\u{94d}\u{937}",
+        ),
+        (
+            &plain("\u{1f469}\u{200d}\u{1f467}"),
+            "\u{1f467}",
+            "\u{1f467}",
+        ),
+        (&plain("one\r\ntwo"), "one two", "one\r\ntwo"),
+        (&parted, "caf\u{e9}", "missing"),
+        (&parted, "cafe", "cafe"),
+    ] {
+        assert_eq!(found(text, quote), expected, "{quote:?} in {:?}", text.text);
+    }
+}
+
+#[test]
 fn spellings_of_one_passage_compare_alike_and_other_words_do_not() {
     for (one, other, alike) in [
         ("one owner.", "one owner .", true),
         ("It's\n now", "It\u{2019}s now", true),
         ("nowhere", "now here", false),
         ("now here", "now there", false),
+        ("a \u{fb01}sh", "a fish", true),
+        ("caf\u{e9}", "cafe\u{301}", true),
+        ("caf\u{e9}", "cafe", false),
+        ("10\u{b2}", "102", false),
     ] {
         assert_eq!(comparable(one) == comparable(other), alike, "{one:?}");
     }
@@ -133,6 +191,7 @@ struct Passage {
     quote: String,
     start: usize,
     end: usize,
+    stored: String,
 }
 
 /// The same cases run through the web reader's own sanitiser and text index, so the
@@ -148,16 +207,23 @@ fn offsets_agree_with_the_reader() {
         assert_eq!(reader.text, case.text, "{}", case.name);
         let text = ReadableText::new(std::slice::from_ref(&reader));
         for passage in case.passages {
-            let Located::Once(found) = text.find(&plain(&passage.quote), None) else {
-                panic!("{}: {:?} not found once", case.name, passage.quote);
-            };
-            assert_eq!(
-                (found.start_utf16, found.end_utf16),
-                (passage.start, passage.end),
-                "{}: {:?}",
-                case.name,
-                passage.quote
-            );
+            for quote in [&passage.quote, &passage.stored] {
+                let Located::Once(found) = text.find(&plain(quote), None) else {
+                    panic!("{}: {quote:?} not found once", case.name);
+                };
+                assert_eq!(
+                    (found.start_utf16, found.end_utf16),
+                    (passage.start, passage.end),
+                    "{}: {quote:?}",
+                    case.name,
+                );
+                assert_eq!(
+                    reader.selected(found.start, found.end),
+                    passage.stored,
+                    "{}",
+                    case.name
+                );
+            }
         }
     }
 }

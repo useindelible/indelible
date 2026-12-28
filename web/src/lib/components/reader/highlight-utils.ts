@@ -1,6 +1,7 @@
 import {
 	boundaryAt,
 	buildTextIndex,
+	readText,
 	resolveTextAnchor,
 	type AnchorContext,
 	type TextRun
@@ -51,9 +52,9 @@ export function getSelectionOffsets(containerEl: HTMLElement): SelectionOffsets 
 
 	if (startOffset === -1 || endOffset === -1) return null;
 
-	const pageText = buildTextIndex(containerEl, shouldIndexReaderTextNode).text;
-	const prefix = pageText.slice(Math.max(0, startOffset - CONTEXT_CHARS), startOffset).trim();
-	const suffix = pageText.slice(endOffset, endOffset + CONTEXT_CHARS).trim();
+	const page = buildTextIndex(containerEl, shouldIndexReaderTextNode);
+	const prefix = readText(page, Math.max(0, startOffset - CONTEXT_CHARS), startOffset).trim();
+	const suffix = readText(page, endOffset, endOffset + CONTEXT_CHARS).trim();
 	return {
 		text,
 		startOffset,
@@ -72,11 +73,15 @@ export function resolveHighlightRanges(
 	let unplaced = 0;
 	for (const anchor of anchors) {
 		const locator = anchor.locator;
-		const resolution = resolveTextAnchor(index.text, {
-			text: anchor.text_content,
-			hint: locator ? { start: locator.start_offset, end: locator.end_offset } : undefined,
-			context: anchor.context
-		});
+		const resolution = resolveTextAnchor(
+			index.text,
+			{
+				text: anchor.text_content,
+				hint: locator ? { start: locator.start_offset, end: locator.end_offset } : undefined,
+				context: anchor.context
+			},
+			index.breaks
+		);
 		if (resolution.kind === 'placed') {
 			ranges.push({
 				id: anchor.id,

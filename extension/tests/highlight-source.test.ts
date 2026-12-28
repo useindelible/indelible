@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   findBestTextMatch,
   normalizeForMatch,
+  readText,
   resolveTextAnchor,
 } from '../../shared/highlight-source'
 
@@ -173,5 +174,42 @@ describe('findBestTextMatch / resolveTextAnchor', () => {
       resolveTextAnchor(src, { text: 'Beta target', hint: { start: 0, end: 11 } }),
     ).toMatchObject({ kind: 'placed', via: 'search', start: 14 })
     expect(resolveTextAnchor(src, { text: 'absent' })).toEqual({ kind: 'missing' })
+  })
+})
+
+describe('breaks', () => {
+  const index = { text: 'ends.Next oneThen', runs: [], breaks: [5, 13] }
+
+  it('part words in comparison where no whitespace does', () => {
+    expect(normalizeForMatch(index.text, index.breaks).text).toBe('ends. Next one Then')
+    expect(normalizeForMatch('a\nb', [1, 2]).text).toBe('a b')
+    expect(normalizeForMatch(index.text).text).toBe('ends.Next oneThen')
+  })
+
+  it('read as a line break in text taken from the page', () => {
+    expect(readText(index, 0, index.text.length)).toBe('ends.\nNext one\nThen')
+    expect(readText(index, 5, 13)).toBe('Next one')
+    expect(readText({ text: 'a\nb', runs: [], breaks: [1, 2] }, 0, 3)).toBe('a\nb')
+  })
+
+  it('let a matching stored position win without a search', () => {
+    const text = 'oneThen. oneThen.'
+    const breaks = [3, 12]
+    const at = (start: number, end: number, quote: string) =>
+      resolveTextAnchor(text, { text: quote, hint: { start, end } }, breaks)
+    expect(at(9, 16, 'one\nThen')).toEqual({ kind: 'placed', start: 9, end: 16, via: 'hint' })
+    expect(at(9, 16, 'oneThen')).toEqual({ kind: 'placed', start: 9, end: 16, via: 'hint' })
+    expect(resolveTextAnchor(text, { text: 'one\nThen' }, breaks)).toEqual({ kind: 'ambiguous' })
+  })
+
+  it('keep words apart that no break parts', () => {
+    expect(resolveTextAnchor('it is nowhere', { text: 'now here' }, [])).toEqual({
+      kind: 'missing',
+    })
+    expect(resolveTextAnchor('it is nowhere', { text: 'now here' }, [9])).toMatchObject({
+      kind: 'placed',
+      start: 6,
+      end: 13,
+    })
   })
 })

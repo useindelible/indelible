@@ -1,27 +1,31 @@
 //! Boxes for a passage of a PDF page, in the coordinates both readers draw in: fractions
-//! of the page as displayed, which is its crop box clipped to its media box and turned by
-//! its `/Rotate`, measured from the top left.
+//! of the page as displayed, measured from the top left.
 //!
-//! The library reports glyphs in unrotated page space, origin bottom left, as lines in
-//! top-to-bottom order, while the page text a quote is found in follows reading order
-//! across columns. The two are tied together by their letters and digits, which both
-//! hold in full: spaces, hyphens at line ends and punctuation are where they differ.
+//! The page text is made from the same spans, but orders, spaces and hyphenates them its own
+//! way, so the two are tied together by their letters and digits, a drawn line at a time.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use ind_application::passages::Found;
 use ind_domain::PdfRect;
 use pdf_oxide::document::PdfDocument;
-use pdf_oxide::geometry::Rect;
+use pdf_oxide::layout::TextSpan;
+use pdf_oxide::text::bidi::looks_rtl;
+use unicode_normalization::UnicodeNormalization;
 
 /// How far a clipped side stays inside the far edges of the page: a coordinate parsed
 /// back from JSON can land one unit in the last place above the sum it was made from,
 /// and the stored position must stay within the page.
 const EDGE_MARGIN: f64 = 1e-9;
-/// The share of the font size a glyph's box rises above its baseline, the rest falling
-/// below it: the web reader's text layer sizes its spans the same way for a font whose
-/// metrics it does not know.
+/// The share of the font size above the baseline, as in the web reader's text layer.
 const ASCENT: f64 = 0.8;
+/// In font sizes: a footnote mark is on its line though its baseline is not.
+const BASELINE_DRIFT: f64 = 0.5;
+/// In font sizes: past a wider gap lies another column or cell.
+const LINE_GAP: f64 = 1.0;
+/// A crooked scan drifts a third of a line's height across the page at most, and stays on it.
+const SQUARE: f32 = 1e-2;
 
 /// A rectangle in unrotated page space, as corners.
 #[derive(Clone, Copy)]
@@ -33,15 +37,17 @@ struct Area {
 }
 
 impl Area {
-    fn of_glyph(rect: &Rect) -> Self {
-        let baseline = f64::from(rect.y);
-        let size = f64::from(rect.height);
+    fn around((x0, y0): (f64, f64), (x1, y1): (f64, f64)) -> Self {
         Self {
-            left: f64::from(rect.x),
-            right: f64::from(rect.x) + f64::from(rect.width),
-            bottom: baseline - (1.0 - ASCENT) * size,
-            top: baseline + ASCENT * size,
+            left: x0.min(x1),
+            bottom: y0.min(y1),
+            right: x0.max(x1),
+            top: y0.max(y1),
         }
+    }
+
+    fn of_page((x0, y0, x1, y1): (f32, f32, f32, f32)) -> Self {
+        Self::around((x0.into(), y0.into()), (x1.into(), y1.into()))
     }
 
     fn union(self, other: Self) -> Self {
@@ -54,11 +60,13 @@ impl Area {
     }
 }
 
-/// A letter or digit drawn on the page: the line it is on and its box.
+/// It has no box when drawn at an angle none can follow.
 #[derive(Clone, Copy)]
 struct Glyph {
-    line: usize,
-    area: Area,
+    letter: char,
+    baseline: usize,
+    span: usize,
+    area: Option<Area>,
 }
 
 /// The passage's boxes, one per line it covers, and the box around them all.
@@ -77,70 +85,34 @@ pub(super) struct PageGeometry {
 impl PageGeometry {
     /// `None` when the page cannot be measured.
     pub(super) fn read(document: &PdfDocument, page: usize, text: &str) -> Option<Self> {
-        let lines = document.extract_text_lines(page).ok()?;
-        let (left, bottom, right, top) = document.get_page_visible_box(page).ok()?;
-        let view = Area {
-            left: f64::from(left),
-            bottom: f64::from(bottom),
-            right: f64::from(right),
-            top: f64::from(top),
-        };
+        let media = Area::of_page(document.get_page_media_box(page).ok()?);
+        let view = Area::of_page(document.get_page_visible_box(page).ok()?);
         if view.right <= view.left || view.top <= view.bottom {
             return None;
         }
-        let rotation = document.get_page_rotation(page).unwrap_or(0);
-
-        let letters = Letters::of(text);
-        let mut glyphs = vec![None; letters.starts.len()];
-        let mut claimed = BTreeMap::new();
-        let mut drawn: Vec<(usize, Vec<(char, Area)>)> = lines
+        let mut lines = drawn_lines(document, page, media)?;
+        let mut letters = Letters::of(text);
+        lines.sort_by_cached_key(|line| letters.turn(line));
+        let mut apart: Vec<&[Glyph]> = lines
             .iter()
-            .enumerate()
-            .map(|(line, text_line)| {
-                let glyphs = text_line
-                    .words
-                    .iter()
-                    .flat_map(|word| {
-                        let per_glyph = word.chars.len() == word.text.chars().count();
-                        word.text.chars().enumerate().map(move |(at, ch)| {
-                            let rect = match word.chars.get(at) {
-                                Some(glyph) if per_glyph => &glyph.bbox,
-                                _ => &word.bbox,
-                            };
-                            (ch, Area::of_glyph(rect))
-                        })
-                    })
-                    .filter(|(ch, _)| ch.is_alphanumeric())
-                    .collect();
-                (line, glyphs)
-            })
+            .filter(|line| !letters.claim(line))
+            .flat_map(|line| line.chunk_by(|a, b| a.span == b.span))
             .collect();
-        // Longer lines claim their place in the text first, so a short line such as a
-        // page number cannot take letters that belong to a line of prose.
-        drawn.sort_by_key(|(_, glyphs)| std::cmp::Reverse(glyphs.len()));
-        for (line, line_glyphs) in drawn {
-            let wanted: String = line_glyphs.iter().map(|(ch, _)| *ch).collect();
-            let Some(at) = letters.free_occurrence(&wanted, line_glyphs.len(), &claimed) else {
-                continue;
-            };
-            claimed.insert(at, at + line_glyphs.len());
-            for (offset, (_, area)) in line_glyphs.into_iter().enumerate() {
-                if let Some(slot) = glyphs.get_mut(at + offset) {
-                    *slot = Some(Glyph { line, area });
-                }
-            }
+        apart.sort_by_cached_key(|span| letters.turn(span));
+        for span in apart {
+            letters.claim(span);
         }
         Some(Self {
             view,
-            rotation,
-            glyphs,
+            rotation: document.get_page_rotation(page).unwrap_or(0),
+            glyphs: letters.glyphs,
         })
     }
 
     /// The boxes of the passage at `found` in the page's `text`; `None` unless every
-    /// letter and digit of it was matched to a glyph.
+    /// letter and digit of it was matched to a glyph with a box.
     pub(super) fn boxes(&self, text: &str, found: &Found) -> Option<PassageBoxes> {
-        let letters = |part: &str| part.chars().filter(|ch| ch.is_alphanumeric()).count();
+        let letters = |part: &str| part.chars().flat_map(letters_of).count();
         let first = letters(&text[..found.start]);
         let count = letters(&text[found.start..found.end]);
         if count == 0 {
@@ -149,9 +121,11 @@ impl PageGeometry {
         let mut lines: Vec<(usize, Area)> = Vec::new();
         for glyph in self.glyphs.get(first..first + count)? {
             let glyph = (*glyph)?;
-            match lines.iter_mut().find(|(line, _)| *line == glyph.line) {
-                Some((_, area)) => *area = area.union(glyph.area),
-                None => lines.push((glyph.line, glyph.area)),
+            let area = glyph.area?;
+            // A baseline met again after another line is the next column's.
+            match lines.last_mut() {
+                Some((baseline, last)) if *baseline == glyph.baseline => *last = last.union(area),
+                _ => lines.push((glyph.baseline, area)),
             }
         }
         let rects: Vec<PdfRect> = lines
@@ -207,24 +181,44 @@ struct Letters {
     text: String,
     /// The byte offset in `text` of each letter.
     starts: Vec<usize>,
+    /// Each claimed run's first letter, mapped to the letter after its last.
+    claimed: BTreeMap<usize, usize>,
+    glyphs: Vec<Option<Glyph>>,
 }
 
 impl Letters {
     fn of(text: &str) -> Self {
-        let text: String = text.chars().filter(|ch| ch.is_alphanumeric()).collect();
-        let starts = text.char_indices().map(|(at, _)| at).collect();
-        Self { text, starts }
+        let text: String = text.chars().flat_map(letters_of).collect();
+        let starts: Vec<usize> = text.char_indices().map(|(at, _)| at).collect();
+        Self {
+            glyphs: vec![None; starts.len()],
+            claimed: BTreeMap::new(),
+            text,
+            starts,
+        }
     }
 
-    /// The index of the first letter where `wanted`, `count` letters long, occurs over
-    /// letters no other line has claimed. `claimed` maps each claimed run's first letter
-    /// to the letter after its last.
-    fn free_occurrence(
-        &self,
-        wanted: &str,
-        count: usize,
-        claimed: &BTreeMap<usize, usize>,
-    ) -> Option<usize> {
+    /// Lines with only one place go first, then longer ones, so that a page number cannot
+    /// take letters that belong to a line of prose.
+    fn turn(&self, drawn: &[Glyph]) -> (bool, Reverse<usize>) {
+        let wanted: String = drawn.iter().map(|glyph| glyph.letter).collect();
+        let repeated = self.text.find(&wanted) != self.text.rfind(&wanted);
+        (repeated, Reverse(drawn.len()))
+    }
+
+    fn claim(&mut self, drawn: &[Glyph]) -> bool {
+        let wanted: String = drawn.iter().map(|glyph| glyph.letter).collect();
+        let Some(at) = self.free_occurrence(&wanted, drawn.len()) else {
+            return false;
+        };
+        self.claimed.insert(at, at + drawn.len());
+        for (slot, glyph) in self.glyphs[at..].iter_mut().zip(drawn) {
+            *slot = Some(*glyph);
+        }
+        true
+    }
+
+    fn free_occurrence(&self, wanted: &str, count: usize) -> Option<usize> {
         if count == 0 {
             return None;
         }
@@ -233,7 +227,7 @@ impl Letters {
             let byte = *self.starts.get(from)?;
             let found = byte + self.text.get(byte..)?.find(wanted)?;
             let at = self.starts.binary_search(&found).ok()?;
-            match claimed.range(..at + count).next_back() {
+            match self.claimed.range(..at + count).next_back() {
                 // Any occurrence starting before a claimed run ends overlaps it.
                 Some((_, &end)) if end > at => from = end,
                 _ => return Some(at),
@@ -254,4 +248,127 @@ fn clip(rect: PdfRect) -> Option<PdfRect> {
         width: right - left,
         height: bottom - top,
     })
+}
+
+fn letters_of(ch: char) -> impl Iterator<Item = char> {
+    std::iter::once(ch)
+        .nfkd()
+        .filter(|letter| letter.is_alphanumeric())
+}
+
+fn drawn_lines(document: &PdfDocument, page: usize, media: Area) -> Option<Vec<Vec<Glyph>>> {
+    // Spans snap a slight slant to a quarter turn, which only the glyphs still show.
+    let slanted: Vec<(f64, f64)> = document
+        .extract_chars(page)
+        .ok()?
+        .iter()
+        .filter(|glyph| {
+            let [a, b, ..] = glyph.get_matrix().map(f32::abs);
+            a.min(b) > SQUARE * a.max(b)
+        })
+        .map(|glyph| (glyph.origin_x.into(), glyph.origin_y.into()))
+        .collect();
+
+    let mut lines = vec![Vec::new()];
+    let mut baselines: Vec<(f32, f64)> = Vec::new();
+    let mut previous: Option<(usize, f64)> = None;
+    for (index, mut span) in document.extract_spans(page).ok()?.into_iter().enumerate() {
+        let (x, y) = to_page_space(&mut span, media);
+        let size = f64::from(span.font_size);
+        let width = f64::from(span.bbox.width);
+        let (sin, cos) = f64::from(span.rotation_degrees).to_radians().sin_cos();
+        let (along, across) = (x * cos + y * sin, y * cos - x * sin);
+        let level = |at: &(f32, f64)| {
+            at.0 == span.rotation_degrees && (at.1 - across).abs() <= BASELINE_DRIFT * size
+        };
+        let baseline = baselines.iter().position(level).unwrap_or_else(|| {
+            baselines.push((span.rotation_degrees, across));
+            baselines.len() - 1
+        });
+        let gap =
+            |(last, end): (usize, f64)| last != baseline || (along - end).abs() > LINE_GAP * size;
+        if previous.is_some_and(gap) {
+            lines.push(Vec::new());
+        }
+        previous = Some((baseline, along + width));
+
+        let slants = slanted
+            .iter()
+            .any(|at| (at.0 - x).abs() < 1.0 && (at.1 - y).abs() < 1.0);
+        let direction = direction(&span).filter(|_| !slants);
+        let line = lines.last_mut()?;
+        for (ch, from, to) in extents(span) {
+            let area = direction.map(|(dx, dy)| {
+                let point = |along, up| (x + along * dx - up * dy, y + along * dy + up * dx);
+                Area::around(point(from, (ASCENT - 1.0) * size), point(to, ASCENT * size))
+            });
+            line.extend(letters_of(ch).map(|letter| Glyph {
+                letter,
+                baseline,
+                span: index,
+                area,
+            }));
+        }
+    }
+    Some(lines)
+}
+
+fn extents(mut span: TextSpan) -> Vec<(char, f64, f64)> {
+    let width = f64::from(span.bbox.width);
+    // Glyphs placed out of order are misread, and the widths alone then place them better.
+    if !span.char_x_offsets.is_sorted() {
+        span.char_x_offsets.clear();
+    }
+    let glyphs = span.to_chars();
+    let advance: f64 = glyphs.iter().map(|glyph| f64::from(glyph.bbox.width)).sum();
+    // Widths leave out the spacing between letters.
+    let stretch = match width / advance {
+        stretch if span.char_x_offsets.is_empty() && (0.5..2.0).contains(&stretch) => stretch,
+        _ => 1.0,
+    };
+    glyphs
+        .iter()
+        .map(|glyph| {
+            let from = f64::from(glyph.bbox.x - span.bbox.x) * stretch;
+            let to = from + f64::from(glyph.bbox.width) * stretch;
+            (glyph.char, from, to)
+        })
+        .collect()
+}
+
+/// Undoes the page rotation the library applies to some spans.
+fn to_page_space(span: &mut TextSpan, media: Area) -> (f64, f64) {
+    let bbox = &mut span.bbox;
+    let near = (
+        f64::from(bbox.x) - media.left,
+        f64::from(bbox.y) - media.bottom,
+    );
+    let far = (
+        near.0 + f64::from(bbox.width),
+        near.1 + f64::from(bbox.height),
+    );
+    let turn = |(x, y): (f64, f64)| match span.page_rotation_applied {
+        90 => (media.right - y, media.bottom + x),
+        180 => (media.right - x, media.top - y),
+        270 => (media.left + y, media.top - x),
+        _ => (media.left + x, media.bottom + y),
+    };
+    let area = Area::around(turn(near), turn(far));
+    bbox.x = area.left as f32;
+    bbox.y = area.bottom as f32;
+    bbox.width = (area.right - area.left) as f32;
+    (area.left, area.bottom)
+}
+
+fn direction(span: &TextSpan) -> Option<(f64, f64)> {
+    if span.mirrored || span.wmode != 0 || looks_rtl(&span.text) {
+        return None;
+    }
+    match (span.rotation_degrees as i32).rem_euclid(360) {
+        0 => Some((1.0, 0.0)),
+        90 => Some((0.0, 1.0)),
+        180 => Some((-1.0, 0.0)),
+        270 => Some((0.0, -1.0)),
+        _ => None,
+    }
 }

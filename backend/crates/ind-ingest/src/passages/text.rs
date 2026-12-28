@@ -42,9 +42,7 @@ pub(super) fn search_sections(
         .iter()
         .map(|query| match locate(&text, query, form) {
             Located::Once(found) => match sections.get(found.section) {
-                Some(section) => {
-                    QuoteLookup::Placed(placement(&section.text, &found, locator(&found)))
-                }
+                Some(section) => QuoteLookup::Placed(placement(section, &found, locator(&found))),
                 None => QuoteLookup::Missing,
             },
             other => lookup(other),
@@ -61,17 +59,25 @@ pub(super) fn lookup(located: Located) -> QuoteLookup {
     }
 }
 
-pub(super) fn placement(section: &str, found: &Found, locator: HighlightLocator) -> QuotePlacement {
-    let before = &section[..found.start];
-    let prefix_from = before
+pub(super) fn placement(
+    section: &ReaderText,
+    found: &Found,
+    locator: HighlightLocator,
+) -> QuotePlacement {
+    let text = section.text.as_str();
+    let prefix_from = text[..found.start]
         .char_indices()
         .rev()
         .nth(CONTEXT_CHARS - 1)
         .map_or(0, |(at, _)| at);
+    let suffix_to = text[found.end..]
+        .char_indices()
+        .nth(CONTEXT_CHARS)
+        .map_or(text.len(), |(at, _)| found.end + at);
     QuotePlacement {
-        text: section[found.start..found.end].to_owned(),
-        prefix: before[prefix_from..].to_owned(),
-        suffix: section[found.end..].chars().take(CONTEXT_CHARS).collect(),
+        text: section.selected(found.start, found.end),
+        prefix: section.selected(prefix_from, found.start),
+        suffix: section.selected(found.end, suffix_to),
         locator,
     }
 }

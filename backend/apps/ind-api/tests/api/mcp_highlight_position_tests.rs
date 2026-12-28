@@ -1,56 +1,10 @@
 use ind_mcp_types::tool;
-use ind_test_support::{AuthedClient, PdfLine, PdfPage, build_epub, build_pdf};
+use ind_test_support::{PdfLine, PdfPage, build_epub, build_pdf};
 use reqwest::StatusCode;
-use reqwest::multipart::{Form, Part};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::common::assert_json_response;
-use super::mcp_support::{McpFixture, reader_slice};
-
-async fn upload(client: &AuthedClient<'_>, bytes: Vec<u8>, name: &str, mime: &str) -> String {
-    let form = Form::new().part(
-        "file",
-        Part::bytes(bytes)
-            .file_name(name.to_owned())
-            .mime_str(mime)
-            .unwrap(),
-    );
-    let uploaded = assert_json_response(
-        client.post_multipart("/api/v1/library/uploads", form).await,
-        StatusCode::OK,
-    )
-    .await;
-    uploaded["document_id"].as_str().unwrap().to_owned()
-}
-
-/// Highlights each quote on the document, then lists what the document holds as the
-/// reader receives it; every refusal must say `reason`.
-async fn quote(
-    (mcp, web): (&AuthedClient<'_>, &AuthedClient<'_>),
-    document: &str,
-    quotes: &[(&str, &str)],
-) -> Vec<Value> {
-    for (quote, reason) in quotes {
-        let outcome = mcp
-            .mcp_call(
-                tool::CREATE_HIGHLIGHT,
-                json!({"document": document, "quote": quote}),
-            )
-            .await;
-        match outcome {
-            Ok(created) if reason.is_empty() => assert_eq!(created["document_id"], *document),
-            Ok(created) => panic!("{quote:?} was highlighted: {created}"),
-            Err(error) => assert!(error.contains(reason), "{quote:?}: {error}"),
-        }
-    }
-    let listed = assert_json_response(
-        web.get(&format!("/api/v1/documents/{document}/highlights"))
-            .await,
-        StatusCode::OK,
-    )
-    .await;
-    listed["highlights"].as_array().unwrap().clone()
-}
+use super::mcp_support::{McpFixture, close, quote, reader_slice, upload};
 
 #[tokio::test]
 async fn a_quote_in_a_book_is_placed_in_its_chapter() {
@@ -111,21 +65,13 @@ async fn a_quote_in_a_book_is_placed_in_its_chapter() {
     );
 }
 
-fn close(actual: &Value, expected: f64, what: &str) {
-    let actual = actual.as_f64().unwrap();
-    assert!(
-        (actual - expected).abs() < 0.002,
-        "{what}: {actual} is not {expected}"
-    );
-}
-
 #[tokio::test]
 async fn a_quote_in_a_pdf_is_placed_on_its_page() {
     let fixture = McpFixture::new().await;
     let web = fixture.web_client();
     let key = fixture.key(&["library:read", "library:write"]).await;
     let mcp = fixture.app.authed_client(&key);
-    let line = |text, x, baseline| PdfLine { text, x, baseline };
+    let line = PdfLine::new;
     let left = [
         "The first column begins",
         "with a sentence that ques-",
@@ -266,4 +212,101 @@ async fn a_quote_in_a_pdf_is_placed_on_its_page() {
     .await;
     let none = quote((&mcp, &web), &scan, &[("anything", "no readable text")]).await;
     assert!(none.is_empty());
+}
+
+#[tokio::test]
+async fn a_quote_over_blocks_is_stored_with_their_breaks() {
+    const CHORES: &str = "<html><body><ul><li>Nets are checked by hand.</li>\
+        <li>Hulls are scraped and painted.</li></ul><p>Ropes are coiled<br>and stowed.</p>\
+        </body></html>";
+    let fixture = McpFixture::new().await;
+    let saved = fixture.readable_document("Chores", CHORES).await;
+    let key = fixture.key(&["library:read", "library:write"]).await;
+    let mcp = fixture.app.authed_client(&key);
+    let mut ids = Vec::new();
+    for quote in ["by hand. Hulls are", "coiled and", "by hand.\nHulls are"] {
+        let created = mcp
+            .mcp_call(
+                tool::CREATE_HIGHLIGHT,
+                json!({"document": saved.document_id, "quote": quote}),
+            )
+            .await
+            .unwrap();
+        ids.push((created["highlight_id"].clone(), created["created"].clone()));
+    }
+    assert_eq!(ids[2], (ids[0].0.clone(), json!(false)));
+
+    let stored = assert_json_response(
+        fixture
+            .web_client()
+            .get(&format!(
+                "/api/v1/documents/{}/highlights",
+                saved.document_id
+            ))
+            .await,
+        StatusCode::OK,
+    )
+    .await;
+    let mut texts: Vec<_> = stored["highlights"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|highlight| highlight["text_content"].as_str().unwrap().to_owned())
+        .collect();
+    texts.sort();
+    assert_eq!(texts, ["by hand.\nHulls are", "coiled\nand"]);
+}
+
+#[tokio::test]
+async fn a_quote_stays_in_its_column_where_the_gutter_is_narrow() {
+    let fixture = McpFixture::new().await;
+    let web = fixture.web_client();
+    let key = fixture.key(&["library:read", "library:write"]).await;
+    let mcp = fixture.app.authed_client(&key);
+    let left = [
+        "Boats are pulled up the shore each",
+        "autumn before the first storm comes",
+        "in, and the crews scrape every hull",
+        "clean of weed while the wood is wet.",
+        "Two coats of tar go on the planks",
+        "and one on the keel, which wears the",
+        "fastest where it drags over stones.",
+    ];
+    let right = [
+        "Nets are mended through the winter",
+        "in the long sheds behind the harbour",
+        "wall, by lamp light when days close",
+        "in. A good net lasts for ten seasons",
+        "if it is dried after every landing,",
+        "and far less when it is left in salt",
+        "water heaped on the deck overnight.",
+    ];
+    // The library lays these spans out row by row, while the text reads down each column.
+    let mut lines = vec![PdfLine::new(
+        "Work on the shore from autumn until the boats go out again in spring",
+        72.0,
+        730.0,
+    )];
+    for (row, (left, right)) in left.into_iter().zip(right).enumerate() {
+        let baseline = 700.0 - row as f64 * 14.0;
+        lines.push(PdfLine::new(left, 72.0, baseline));
+        lines.push(PdfLine::new(right, 286.0, baseline));
+    }
+    let pdf = build_pdf(&[PdfPage::letter(lines)]);
+    let document = upload(&web, pdf, "columns.pdf", "application/pdf").await;
+    let quotes = [("first storm comes in, and the crews", "")];
+    let highlights = quote((&mcp, &web), &document, &quotes).await;
+
+    let rects = highlights[0]["locator"]["rects"].as_array().unwrap();
+    assert_eq!(rects.len(), 2, "{rects:?}");
+    let right_edge =
+        |rect: &serde_json::Value| rect["x"].as_f64().unwrap() + rect["width"].as_f64().unwrap();
+    assert!(rects[0]["x"].as_f64().unwrap() > 72.0 / 612.0);
+    close(&rects[0]["y"], (792.0 - 695.6) / 792.0, "first line top");
+    close(&rects[1]["x"], 72.0 / 612.0, "second line start");
+    close(&rects[1]["y"], (792.0 - 681.6) / 792.0, "second line top");
+    assert!(
+        rects.iter().all(|rect| right_edge(rect) < 286.0 / 612.0),
+        "{rects:?}"
+    );
 }

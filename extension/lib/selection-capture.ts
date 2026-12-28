@@ -1,4 +1,4 @@
-import { boundaryAt, buildTextIndex } from '../../shared/highlight-source'
+import { boundaryAt, buildTextIndex, readText } from '../../shared/highlight-source'
 import type { CaptureMessage } from './capture'
 import { nodePath } from './dom-range'
 import { t } from './i18n'
@@ -36,8 +36,8 @@ export function captureSelection(doc: Document): CaptureMessage {
   const location = `${nodePath(startBoundary.node)}:${startBoundary.offset},${nodePath(
     endBoundary.node,
   )}:${endBoundary.offset}`
-  const prefix = pristine.text.slice(Math.max(0, start - CONTEXT_CHARS), start).trim()
-  const suffix = pristine.text.slice(end, end + CONTEXT_CHARS).trim()
+  const prefix = readText(pristine, Math.max(0, start - CONTEXT_CHARS), start).trim()
+  const suffix = readText(pristine, end, end + CONTEXT_CHARS).trim()
 
   return {
     action: 'selection:result',

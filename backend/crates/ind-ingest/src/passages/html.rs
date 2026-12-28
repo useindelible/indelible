@@ -37,3 +37,67 @@ pub(super) fn search(html: &str, queries: &[PassageQuery]) -> QuoteSearch {
         },
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use ind_application::passages::{QuoteLookup, QuotePlacement};
+
+    use super::*;
+
+    fn placed(html: &str, quote: &str) -> QuotePlacement {
+        let query = PassageQuery {
+            quote: quote.into(),
+            context: None,
+        };
+        match search(html, &[query]) {
+            QuoteSearch::Searched(lookups) => match lookups.into_iter().next() {
+                Some(QuoteLookup::Placed(placed)) => placed,
+                other => panic!("{quote:?} in {html:?}: {other:?}"),
+            },
+            other => panic!("{quote:?} in {html:?}: {other:?}"),
+        }
+    }
+
+    fn stored(html: &str, quote: &str) -> (String, String, String) {
+        let found = placed(html, quote);
+        (found.text, found.prefix, found.suffix)
+    }
+
+    #[test]
+    fn stored_text_parts_blocks_and_lines_as_a_selection_does() {
+        let list =
+            "<ul><li>Nets are checked by hand.</li><li>Hulls are scraped and painted.</li></ul>";
+        let table = "<table><tr><td>Cell one</td><td>Cell two</td></tr>\
+                     <tr><th>Head</th><td>Value</td></tr></table>";
+        let cases = [
+            (
+                list,
+                "Nets are checked by hand. Hulls are scraped and painted.",
+                "Nets are checked by hand.\nHulls are scraped and painted.",
+            ),
+            (
+                "<p>First line<br>second line</p>",
+                "line second",
+                "line\nsecond",
+            ),
+            (table, "one Cell two Head", "one\nCell two\nHead"),
+            (
+                "<ul><li>Kept</li>\n<li>apart</li></ul>",
+                "Kept apart",
+                "Kept\napart",
+            ),
+        ];
+        for (html, quote, text) in cases {
+            assert_eq!(stored(html, quote).0, text, "{quote:?} in {html:?}");
+        }
+        let (_, prefix, suffix) = stored(list, "by hand");
+        assert_eq!(prefix, "Nets are checked ");
+        assert_eq!(suffix, ".\nHulls are scraped and painted.");
+        let (_, prefix, _) = stored(list, "scraped");
+        assert!(prefix.ends_with("by hand.\nHulls are "), "{prefix:?}");
+
+        let first = placed(list, "hand. Hulls");
+        assert_eq!(first.text, "hand.\nHulls");
+        assert_eq!(placed(list, &first.text), first);
+    }
+}

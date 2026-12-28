@@ -52,6 +52,25 @@ pub fn reader_text(html: &str) -> ReaderText {
 }
 
 impl ReaderText {
+    /// Part of the text with a line break where the reader parts it and no whitespace does.
+    pub fn selected(&self, from: usize, to: usize) -> String {
+        let text = self.text.as_str();
+        let mut out = String::with_capacity(to.saturating_sub(from) + 8);
+        let mut copied = from;
+        let first = self.breaks.partition_point(|&at| at <= from);
+        for &at in self.breaks[first..].iter().take_while(|&&at| at < to) {
+            let parted = |side: Option<char>| side.is_none_or(char::is_whitespace);
+            if parted(text[..at].chars().next_back()) || parted(text[at..].chars().next()) {
+                continue;
+            }
+            out.push_str(&text[copied..at]);
+            out.push('\n');
+            copied = at;
+        }
+        out.push_str(&text[copied..to]);
+        out
+    }
+
     fn mark_break(&mut self) {
         let at = self.text.len();
         if self.breaks.last() != Some(&at) {
@@ -60,48 +79,62 @@ impl ReaderText {
     }
 }
 
+/// The web reader reads the same list from `shared/block-elements.json`.
+const BLOCK_ELEMENTS: [&str; 40] = [
+    "address",
+    "article",
+    "aside",
+    "blockquote",
+    "caption",
+    "dd",
+    "details",
+    "dialog",
+    "div",
+    "dl",
+    "dt",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "footer",
+    "form",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "header",
+    "hr",
+    "li",
+    "main",
+    "nav",
+    "ol",
+    "p",
+    "pre",
+    "section",
+    "summary",
+    "table",
+    "tbody",
+    "td",
+    "tfoot",
+    "th",
+    "thead",
+    "tr",
+    "ul",
+];
+
 fn is_block(name: &str) -> bool {
-    matches!(
-        name,
-        "address"
-            | "article"
-            | "aside"
-            | "blockquote"
-            | "caption"
-            | "dd"
-            | "details"
-            | "dialog"
-            | "div"
-            | "dl"
-            | "dt"
-            | "fieldset"
-            | "figcaption"
-            | "figure"
-            | "footer"
-            | "form"
-            | "h1"
-            | "h2"
-            | "h3"
-            | "h4"
-            | "h5"
-            | "h6"
-            | "header"
-            | "hr"
-            | "li"
-            | "main"
-            | "nav"
-            | "ol"
-            | "p"
-            | "pre"
-            | "section"
-            | "summary"
-            | "table"
-            | "tbody"
-            | "td"
-            | "tfoot"
-            | "th"
-            | "thead"
-            | "tr"
-            | "ul"
-    )
+    BLOCK_ELEMENTS.contains(&name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BLOCK_ELEMENTS;
+
+    #[test]
+    fn the_web_reader_parts_words_at_the_same_elements() {
+        let shared: Vec<String> =
+            serde_json::from_str(include_str!("../../../../shared/block-elements.json")).unwrap();
+        assert_eq!(shared, BLOCK_ELEMENTS);
+    }
 }
