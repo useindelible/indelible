@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n';
+	import { revealIntoView } from '../reveal-into-view';
 	interface Props {
 		token: string | null;
 		copied: boolean;
@@ -8,12 +9,21 @@
 	}
 
 	let { token, copied, onCopy, onDismiss }: Props = $props();
+
+	const id = $props.id();
 </script>
 
 {#if token}
-	<div class="reveal">
+	<div
+		class="reveal"
+		role="region"
+		tabindex="-1"
+		aria-labelledby="{id}-title"
+		aria-describedby="{id}-desc"
+		{@attach (node) => void revealIntoView(node)}
+	>
 		<div class="reveal-head">
-			<div class="reveal-title">
+			<div class="reveal-title" id="{id}-title">
 				{$t('prefs_developer_token_created')}
 				<span class="badge-warn">{$t('prefs_developer_shown_once')}</span>
 			</div>
@@ -21,7 +31,7 @@
 				>{$t('common_dismiss')}</button
 			>
 		</div>
-		<div class="reveal-desc">
+		<div class="reveal-desc" id="{id}-desc">
 			{$t('prefs_developer_token_reveal_hint')}
 		</div>
 		<div class="reveal-token">
@@ -40,6 +50,7 @@
 
 <style>
 	.reveal {
+		scroll-margin: 24px;
 		margin-top: 14px;
 		background: var(--dev-card-strong);
 		border-radius: 14px;
@@ -48,6 +59,15 @@
 			0 12px 40px -16px var(--dev-accent-glow),
 			inset 0 0 0 1.5px var(--dev-accent),
 			0 0 0 4px var(--dev-accent-soft);
+	}
+
+	.reveal:focus {
+		outline: none;
+	}
+
+	.reveal:focus-visible {
+		outline: 2px solid var(--dev-accent);
+		outline-offset: 6px;
 	}
 
 	.reveal-head,

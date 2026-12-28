@@ -309,7 +309,7 @@
 		color: var(--text-on-color);
 	}
 
-	@media (max-width: 720px) {
+	@container (max-width: 720px) {
 		.form-row {
 			grid-template-columns: 1fr;
 			gap: 6px;

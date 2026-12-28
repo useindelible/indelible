@@ -70,12 +70,18 @@
 	}: Props = $props();
 
 	let issueOpener: HTMLButtonElement | null = null;
+	let issueButton = $state<HTMLButtonElement | undefined>(undefined);
 	let revoking = $state<ApiTokenResponse | null>(null);
 
 	function confirmRevoke() {
 		if (!revoking) return;
 		onRevokeToken(revoking.id);
 		revoking = null;
+	}
+
+	function dismissToken() {
+		onDismissToken();
+		issueButton?.focus();
 	}
 
 	function closeIssue() {
@@ -101,6 +107,7 @@
 			<button
 				type="button"
 				class="btn primary"
+				bind:this={issueButton}
 				onclick={(event) => {
 					issueOpener = event.currentTarget;
 					onOpenIssue();
@@ -127,20 +134,28 @@
 					{$t('prefs_developer_no_tokens')}
 				</div>
 			{:else}
-				<table class="table">
-					<thead>
-						<tr>
-							<th>{$t('prefs_developer_name')}</th>
-							<th>{$t('prefs_developer_permissions')}</th>
-							<th>{$t('prefs_developer_last_used')}</th>
-							<th>{$t('prefs_developer_created_expires')}</th>
-							<th class="col-actions"></th>
+				<!-- Some screen readers drop a table's meaning once its display changes. -->
+				<!-- svelte-ignore a11y_no_redundant_roles -->
+				<table class="table" role="table">
+					<!-- svelte-ignore a11y_no_redundant_roles -->
+					<thead role="rowgroup">
+						<!-- svelte-ignore a11y_no_redundant_roles -->
+						<tr role="row">
+							<th role="columnheader">{$t('prefs_developer_name')}</th>
+							<th role="columnheader">{$t('prefs_developer_permissions')}</th>
+							<th role="columnheader">{$t('prefs_developer_last_used')}</th>
+							<th role="columnheader">{$t('prefs_developer_created_expires')}</th>
+							<th role="columnheader" class="col-actions">
+								<span class="sr-only">{$t('common_actions')}</span>
+							</th>
 						</tr>
 					</thead>
-					<tbody>
+					<!-- svelte-ignore a11y_no_redundant_roles -->
+					<tbody role="rowgroup">
 						{#each tokens as token (token.id)}
-							<tr>
-								<td>
+							<!-- svelte-ignore a11y_no_redundant_roles -->
+							<tr role="row">
+								<td role="cell">
 									<div class="token-name">
 										<div class="token-orb" aria-hidden="true">
 											<svg viewBox="0 0 24 24">
@@ -155,19 +170,19 @@
 										</div>
 									</div>
 								</td>
-								<td>
+								<td role="cell">
 									<span class="permissions">
 										{#each token.permissions as permission (permission)}
 											<PermissionChip {permission} />
 										{/each}
 									</span>
 								</td>
-								<td>
+								<td role="cell" data-label={$t('prefs_developer_last_used')}>
 									<span class="relative-time"
 										>{formatRelative(token.last_used_at) ?? $t('prefs_developer_never')}</span
 									>
 								</td>
-								<td>
+								<td role="cell" data-label={$t('prefs_developer_created_expires')}>
 									<span class="relative-time">
 										{formatDate(token.created_at)}
 										{#if isExpired(token.expires_at)}
@@ -187,7 +202,7 @@
 										{/if}
 									</span>
 								</td>
-								<td class="col-actions">
+								<td role="cell" class="col-actions">
 									<button
 										type="button"
 										class="btn danger compact"
@@ -220,7 +235,7 @@
 			onSubmit={onSubmitIssueToken}
 		/>
 
-		<TokenRevealCard token={revealToken} {copied} onCopy={onCopyToken} onDismiss={onDismissToken} />
+		<TokenRevealCard token={revealToken} {copied} onCopy={onCopyToken} onDismiss={dismissToken} />
 
 		{#if revoking}
 			<ConfirmDialog
@@ -302,10 +317,7 @@
 	.group-card {
 		background: var(--dev-card-bg);
 		border-radius: 14px;
-		/* The fixed-purpose token columns exceed narrow cards; the table pans
-		   inside the card instead of clipping the Revoke column. */
 		overflow: hidden;
-		overflow-x: auto;
 		box-shadow: inset 0 0 0 0.5px var(--border-primary);
 		container-type: inline-size;
 		container-name: settings-card;
@@ -473,7 +485,7 @@
 		font-size: 11.5px;
 	}
 
-	@media (max-width: 720px) {
+	@container (max-width: 560px) {
 		.zone-head {
 			flex-direction: column;
 			align-items: flex-start;
@@ -481,12 +493,73 @@
 	}
 
 	@container settings-card (max-width: 639px) {
-		th {
-			padding: 11px 14px;
+		.table,
+		tbody {
+			display: block;
+			min-width: 0;
+		}
+
+		thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		tbody tr {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			grid-template-areas:
+				'name actions'
+				'permissions permissions'
+				'used created';
+			gap: 10px 14px;
+			padding: 14px;
+			border-bottom: 0.5px solid var(--border-hairline);
+		}
+
+		tbody tr:last-child {
+			border-bottom: none;
 		}
 
 		td {
-			padding: 12px 14px;
+			display: block;
+			padding: 0;
+			border: none;
+		}
+
+		td:nth-child(1) {
+			grid-area: name;
+		}
+
+		td:nth-child(2) {
+			grid-area: permissions;
+		}
+
+		td:nth-child(3) {
+			grid-area: used;
+		}
+
+		td:nth-child(4) {
+			grid-area: created;
+		}
+
+		td.col-actions {
+			grid-area: actions;
+			width: auto;
+		}
+
+		/* Screen readers already get the column headers, so the label reads as empty. */
+		td[data-label]::before {
+			content: attr(data-label) / '';
+			display: block;
+			margin-bottom: 2px;
+			font-size: 10.5px;
+			font-weight: 600;
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+			color: var(--text-tertiary);
 		}
 	}
 </style>

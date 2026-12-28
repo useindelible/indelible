@@ -213,12 +213,14 @@
 		font-size: 11.5px;
 	}
 
-	@media (max-width: 720px) {
+	@container (max-width: 560px) {
 		.zone-head {
 			flex-direction: column;
 			align-items: flex-start;
 		}
+	}
 
+	@container (max-width: 720px) {
 		.row {
 			grid-template-columns: minmax(0, 1fr) auto;
 		}

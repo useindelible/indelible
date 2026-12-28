@@ -137,6 +137,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+		container: permission-ledger / inline-size;
 	}
 
 	.perm-bar {
@@ -469,7 +470,7 @@
 		letter-spacing: -0.005em;
 	}
 
-	@media (max-width: 900px) {
+	@container permission-ledger (max-width: 560px) {
 		.res {
 			grid-template-columns: 1fr;
 			gap: 10px;
@@ -482,6 +483,10 @@
 
 		.cap {
 			grid-template-columns: 16px minmax(0, 1fr);
+		}
+
+		.cap:not(.implied) .via {
+			display: none;
 		}
 
 		.via {

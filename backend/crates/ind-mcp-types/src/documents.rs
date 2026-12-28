@@ -161,8 +161,9 @@ pub struct SearchResult {
     pub score: f64,
     /// When it was saved, RFC 3339.
     pub saved_at: String,
-    /// The chapter the match is in, for a book that has chapters. A book can appear once
-    /// per matching chapter, each time with the same id.
+    /// The chapter the match is in, for a book that has chapters. A book appears once for
+    /// each chapter that matches, each time with the same id, or once with no chapter when
+    /// the match is its title, its author or words from several chapters.
     pub section: Option<SearchSection>,
 }
 

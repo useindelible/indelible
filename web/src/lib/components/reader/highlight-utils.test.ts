@@ -93,6 +93,37 @@ describe('getSelectionOffsets', () => {
 	});
 });
 
+function highlightText(body: HTMLElement, text: string, id = 'h') {
+	const start = body.textContent!.indexOf(text);
+	applyHighlights(body, [
+		{ id, color: 'yellow', startOffset: start, endOffset: start + text.length }
+	]);
+	return Array.from(body.querySelectorAll(`mark[data-highlight-id="${id}"]`));
+}
+
+describe('applyHighlights whitespace', () => {
+	const padding = (marks: Element[]) =>
+		marks.map((mark) => [mark.textContent, (mark as HTMLElement).style.paddingLeft]);
+
+	it('draws no padding around the whitespace between two blocks', () => {
+		const body = container('<p>First para ends.</p>\n  <p>Second para starts.</p>');
+		expect(padding(highlightText(body, 'ends.\n  Second'))).toEqual([
+			['ends.', ''],
+			['\n  ', '0px'],
+			['Second', '']
+		]);
+	});
+
+	it('still marks the space between two inline elements', () => {
+		const body = container('<p><em>one</em> <strong>two</strong></p>');
+		expect(padding(highlightText(body, 'one two'))).toEqual([
+			['one', ''],
+			[' ', '0px'],
+			['two', '']
+		]);
+	});
+});
+
 // The server places quoted highlights by these cases too, so a highlight it stores is
 // drawn where the server meant it. `stored` is the text a selection reads, with a line
 // break where blocks part words; a highlight stored before breaks were read has

@@ -94,11 +94,12 @@
 </div>
 
 <style>
+	/* clip, not hidden: focus or scrollIntoView can still scroll a hidden box. */
 	.library-shell {
 		display: flex;
 		width: 100%;
 		height: 100vh;
-		overflow: hidden;
+		overflow: clip;
 		position: relative;
 		background: var(--bg-primary);
 	}
@@ -106,6 +107,7 @@
 	.blobs {
 		position: absolute;
 		inset: 0;
+		overflow: clip;
 		pointer-events: none;
 		z-index: 0;
 	}
@@ -157,7 +159,7 @@
 		flex-shrink: 0;
 		position: relative;
 		z-index: 2;
-		overflow: hidden;
+		overflow: clip;
 		height: 100%;
 		transition:
 			width 340ms cubic-bezier(0.4, 0, 0.2, 1),
@@ -224,7 +226,7 @@
 		flex: 1;
 		min-width: 0;
 		display: flex;
-		overflow: hidden;
+		overflow: clip;
 		position: relative;
 		z-index: 1;
 	}

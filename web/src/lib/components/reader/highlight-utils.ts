@@ -158,6 +158,8 @@ function wrapRange(containerEl: HTMLElement, hl: HighlightRange): void {
 		mark.className = `highlight-${hl.color}`;
 		mark.dataset.highlightId = hl.id;
 		mark.style.cursor = 'pointer';
+		// Padding would paint a bar in the gap between two blocks.
+		if (!node.data.slice(start, end).trim()) mark.style.paddingLeft = mark.style.paddingRight = '0';
 
 		if (start === 0 && end === node.length) {
 			node.parentNode?.insertBefore(mark, node);
