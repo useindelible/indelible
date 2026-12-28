@@ -74,8 +74,8 @@ fn opens_code_language(before: &str, after: &str) -> bool {
         || before.ends_with("~~~") && !after.starts_with('~');
     after_fence
         && after
-            .trim_start_matches([' ', '\t'])
-            .starts_with(|ch: char| !matches!(ch, '\n' | '\r'))
+            .trim_start_matches([' ', '\t', '\r'])
+            .starts_with(|ch: char| ch != '\n')
 }
 
 #[cfg(test)]
@@ -116,6 +116,11 @@ Water is H<sub>2</sub>O.\n\n> Memory is managed through ownership.";
                 "Name `= this.file.name`, `$= dv.current()` and `` = x ``.",
                 RawHtml::Keep,
                 "Name `\u{200B}= this.file.name`, `\u{200B}$= dv.current()` and `` \u{200B}= x ``.",
+            ),
+            (
+                "```\rdataview\r\nLIST\r\n```\r\n",
+                RawHtml::Keep,
+                "```\u{200B}\rdataview\r\nLIST\r\n```\r\n",
             ),
             (
                 "`\u{FEFF}= this.file.name` and `\u{FEFF} $= dv.current()`",
