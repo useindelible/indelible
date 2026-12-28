@@ -5,6 +5,7 @@ use minijinja::value::Value;
 use minijinja::{Environment, Error, ErrorKind};
 
 use super::category::category_for_item_type;
+use super::neutralize::{RawHtml, neutralize_inline_value, neutralize_markdown};
 use super::types::{ObsidianRenderDocument, ObsidianRenderError, ObsidianRenderHighlight};
 
 pub(super) fn render_template(
@@ -81,14 +82,8 @@ fn document_template_context(
     ctx
 }
 
-/// Neutralize Obsidian active markup in untrusted exported values so a saved
-/// title / author / tag / highlight can't transclude vault files (`![[file]]`),
-/// inject wikilinks (`[[file]]`), hide content with comments (`%%...%%`), or
-/// break out of YAML frontmatter via control characters. Doubled brackets are
-/// split so they no longer form links/embeds. When `allow_newlines` is false
-/// (inline fields like title/author/tags/url) newlines collapse to spaces,
-/// closing the frontmatter-breakout vector; body fields (highlight text/note)
-/// keep their line structure.
+/// Without `allow_newlines`, newlines collapse to spaces so that an inline value cannot break
+/// out of YAML front matter.
 fn sanitize_obsidian_value(value: &str, allow_newlines: bool) -> String {
     let mut out = String::with_capacity(value.len());
     for ch in value.chars() {
@@ -98,9 +93,11 @@ fn sanitize_obsidian_value(value: &str, allow_newlines: bool) -> String {
             c => out.push(c),
         }
     }
-    out.replace("[[", "[ [")
-        .replace("]]", "] ]")
-        .replace("%%", "% %")
+    if allow_newlines {
+        neutralize_markdown(&out, RawHtml::Escape)
+    } else {
+        neutralize_inline_value(&out)
+    }
 }
 
 fn sanitize_tags(tags: &[String]) -> Vec<String> {
@@ -189,12 +186,27 @@ mod tests {
             (
                 "x]] ![[secret_note]] rest",
                 true,
-                "x] ] ![ [secret_note] ] rest",
+                "x]\u{200B}] ![\u{200B}[secret_note]\u{200B}] rest",
             ),
-            ("%%hidden%%", true, "% %hidden% %"),
+            ("%%hidden%%", true, "%\u{200B}%hidden%\u{200B}%"),
             ("Title\nmalicious: value", false, "Title malicious: value"),
             ("Line one\nLine two", true, "Line one\nLine two"),
             ("A normal title", false, "A normal title"),
+            (
+                "```dataviewjs\ndv.paragraph(1)\n```",
+                true,
+                "```\u{200B}dataviewjs\ndv.paragraph(1)\n```",
+            ),
+            (
+                "Quoted <iframe src=x> and `= this.file.name`",
+                true,
+                "Quoted <\u{200B}iframe src=x> and `\u{200B}= this.file.name`",
+            ),
+            (
+                "<% tp.date.now() %> `$= dv.current()`",
+                false,
+                "<\u{200B}% tp.date.now() %> `\u{200B}$= dv.current()`",
+            ),
         ] {
             assert_eq!(
                 sanitize_obsidian_value(input, allow_newlines),

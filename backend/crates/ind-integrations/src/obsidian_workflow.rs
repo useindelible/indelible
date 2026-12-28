@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use ind_application::AppError;
 use ind_application::export_summary::ExportSummaryProvider;
+use ind_application::handlers::document_content::load_document_content;
 use ind_application::outputs::export::{
     ObsidianArtifactDownload, ObsidianExportPreview, ObsidianRefreshResult, ObsidianRunStatus,
 };
@@ -121,12 +122,12 @@ impl ObsidianPreviewRenderer {
             .export_summary_provider
             .summary_for_document(document.document_id, document.excerpt.as_deref())
             .await?;
-        let full_document_text = self
-            .prepared_content_provider
-            .load_for_document(document.document_id)
-            .await?
-            .map(|content| content.root_text)
-            .filter(|text| !text.trim().is_empty());
+        let full_document_text = load_document_content(
+            self.prepared_content_provider.as_ref(),
+            document.document_id,
+        )
+        .await?
+        .and_then(|content| crate::obsidian::format_full_document_text(&document.title, &content));
 
         Ok(crate::obsidian::ObsidianRenderDocument {
             subject_id: document.library_entry_id.to_string(),

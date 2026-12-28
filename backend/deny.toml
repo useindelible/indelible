@@ -24,8 +24,7 @@ ignore = [
 
 [licenses]
 # Indelible ships under AGPL-3.0-or-later (the first-party workspace crates).
-# html2md is GPL-3.0, which is compatible with our AGPL license. Everything
-# else is a permissive OSI license.
+# Everything else is a permissive OSI license.
 allow = [
     "MIT",
     "MIT-0",
@@ -43,7 +42,6 @@ allow = [
     "Unlicense",
     "CDLA-Permissive-2.0",
     "AGPL-3.0-or-later",
-    "GPL-3.0-or-later",
 ]
 confidence-threshold = 0.8
 

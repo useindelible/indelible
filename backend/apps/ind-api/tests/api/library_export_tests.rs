@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::common::{assert_json_response, dispatch_pending_jobs};
 use super::mcp_support::{McpFixture, highlight};
 
-const PAGE: &str = "<html><body><p>Each value has <em>one</em> owner.</p>\
+const PAGE: &str = "<html><body><h1>Ownership: a/b</h1><p>Each value has <em>one</em> owner.</p>\
     <p>Values move.</p></body></html>";
 
 /// The path and query of a download link, which is issued as an absolute URL.
@@ -143,8 +143,8 @@ async fn a_library_is_exported_as_markdown_and_downloaded_through_its_link() {
         "{with_text}"
     );
     assert!(
-        with_text.contains("Each value has *one* owner."),
-        "{with_text}"
+        with_text.contains("\n# Ownership: a/b\n\nEach value has *one* owner."),
+        "the title is written once: {with_text}"
     );
     assert!(
         with_text.contains(
