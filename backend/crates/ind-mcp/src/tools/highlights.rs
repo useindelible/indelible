@@ -20,6 +20,7 @@ pub(crate) fn summary(item: HighlightWithNote) -> HighlightSummary {
     HighlightSummary {
         id: highlight.id.to_string(),
         document_id: highlight.document_id.to_string(),
+        document_title: None,
         text: highlight.text_content,
         note: note.map(|note| note.body),
         color: highlight.color,

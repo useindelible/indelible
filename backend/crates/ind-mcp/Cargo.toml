@@ -6,10 +6,13 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+chrono = { workspace = true }
 http = { workspace = true }
 ind-application = { workspace = true }
 ind-domain = { workspace = true }
+ind-html = { workspace = true }
 ind-mcp-types = { workspace = true }
+serde_json = { workspace = true }
 rmcp = { workspace = true, features = ["server", "macros", "schemars", "transport-streamable-http-server"] }
 tracing = { workspace = true }
 

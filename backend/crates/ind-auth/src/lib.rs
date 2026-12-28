@@ -5,6 +5,7 @@ pub mod authorization_code;
 pub mod credentials;
 pub mod crypto;
 pub mod error;
+pub mod export_link;
 pub mod integration_oauth;
 pub mod jwt;
 pub mod login;
@@ -42,6 +43,7 @@ pub use crypto::{
     generate_verification_token, hash_password, hash_token, verify_password,
 };
 pub use error::AuthError;
+pub use export_link::{EXPORT_LINK_TTL_SECS, ExportLinkSigner};
 pub use integration_oauth::{
     CompletedIntegrationFlow, IntegrationOAuthError, IntegrationOAuthFlowStore,
     IntegrationOAuthProviderAdapter, IntegrationOAuthService, ProviderTokens,

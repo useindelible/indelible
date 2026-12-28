@@ -242,7 +242,7 @@ impl MilaChatService {
         })
     }
 
-    async fn embed_query(
+    pub(super) async fn embed_query(
         &self,
         config: &MilaConfig,
         user_id: UserId,

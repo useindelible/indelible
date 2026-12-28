@@ -11,8 +11,8 @@ pub mod tts_adapter;
 
 pub use crate::services::tts::TtsResolvedChunk;
 pub use ai::{
-    CreateMilaPromptPresetRequest, CreateMilaSessionRequest, MilaActionRetryPort, MilaChatPort,
-    MilaConfigPort, MilaPromptPresetPort, MilaProviderTestResult, MilaSessionPort,
+    CreateMilaPromptPresetRequest, CreateMilaSessionRequest, LibrarySearch, MilaActionRetryPort,
+    MilaChatPort, MilaConfigPort, MilaPromptPresetPort, MilaProviderTestResult, MilaSessionPort,
     MilaStreamOutputStream, MilaStreamRequest, RetryMilaDocumentAction, TestMilaConfigRequest,
     TtsOperations, UpdateMilaConfigRequest, UpdateMilaPromptPresetRequest,
     UpsertPlaybackStateInput,
@@ -29,14 +29,15 @@ pub use content::{
     ArticleTocOperations, ArticleTocReadOutput, CollectionOperations, CreateCollectionRequest,
     CreateHighlightRequest, CreateSmartListRequest, CreateTagRequest, DocumentContent,
     DocumentContentFormat, DocumentContentOperations, DocumentReaderOperations, DocumentReaderView,
-    DocumentReprocessOutput, EntityOperations, EpubTocAsset, ExtensionSaveOperations,
+    DocumentReprocessOutput, EntityOperations, EpubTocAsset, ExportLinks, ExtensionSaveOperations,
     FeedDeliveryOperations, FeedOperations, FeedOpmlImportResult, FeedPreparationOperations,
     FeedSubscribeResult, FileUploadProcessor, HighlightCreation, HighlightOperations,
-    HomeOperations, LibraryOperations, LibraryUploadOperations, LibraryUrlCheckResult,
+    HomeOperations, LibraryExportFile, LibraryExportOperations, LibraryExportRequested,
+    LibraryExportView, LibraryOperations, LibraryUploadOperations, LibraryUrlCheckResult,
     PatchExtensionEntryRequest, PrepareDeliveryOutcome, ProcessedUpload, ProcessedUploadAsset,
-    ReadAheadOutcome, SaveUrlRequest, SearchOperations, SettingsOperations, SmartListOperations,
-    TagOperations, UpdateCollectionRequest, UpdateEntityRequest, UpdateSmartListRequest,
-    UpdateTagRequest, UploadFileProcessRequest, UploadFileRequest,
+    QuotePresence, ReadAheadOutcome, SaveUrlRequest, SearchOperations, SettingsOperations,
+    SmartListOperations, TagOperations, UpdateCollectionRequest, UpdateEntityRequest,
+    UpdateSmartListRequest, UpdateTagRequest, UploadFileProcessRequest, UploadFileRequest,
 };
 pub use egress::{OutboundUrlGuard, UrlGuardError};
 pub use feed_parser::{

@@ -1,0 +1,123 @@
+//! Highlights across the whole library, as opposed to those of one document.
+
+use chrono::{DateTime, Utc};
+use uuid::Uuid;
+
+use ind_application::AppError;
+use ind_application::repos::highlight::{HighlightFilter, LibraryHighlight};
+use ind_application::repos::{Cursor, Page};
+use ind_domain::{Highlight, UserId};
+
+use super::{HighlightRow, PgHighlightRepository, map_sqlx_error};
+use crate::cursor::{clamp_limit, decode_cursor_ts, encode_cursor_ts};
+
+struct LibraryHighlightRow {
+    id: Uuid,
+    document_id: Uuid,
+    user_id: Uuid,
+    color: String,
+    text_content: String,
+    locator: Option<serde_json::Value>,
+    source_locator: Option<serde_json::Value>,
+    created_at: DateTime<Utc>,
+    updated_at: DateTime<Utc>,
+    document_title: String,
+}
+
+impl PgHighlightRepository {
+    pub(super) async fn list_library_page_impl(
+        &self,
+        user_id: UserId,
+        filter: &HighlightFilter,
+        cursor: Option<Cursor>,
+        limit: u32,
+    ) -> Result<Page<LibraryHighlight>, AppError> {
+        let limit = clamp_limit(limit);
+        let (cursor_at, cursor_id) = match cursor.as_ref() {
+            Some(cursor) => {
+                let (at, id) = decode_cursor_ts(cursor)?;
+                (Some(at), Some(id))
+            }
+            None => (None, None),
+        };
+
+        // The words are matched with the `simple` configuration, which neither stems nor
+        // drops stop words: a highlight is a quote, and a quote is searched for verbatim.
+        let rows = sqlx::query_as!(
+            LibraryHighlightRow,
+            r#"SELECT h.id, h.document_id AS "document_id!", h.user_id, h.color, h.text_content,
+                      h.locator, h.source_locator, h.created_at, h.updated_at,
+                      d.title AS document_title
+               FROM highlights h
+               JOIN documents d ON d.id = h.document_id AND d.user_id = h.user_id
+               WHERE h.user_id = $1
+                 AND EXISTS (
+                     SELECT 1 FROM library_entries le
+                     WHERE le.document_id = h.document_id
+                       AND le.user_id = h.user_id
+                       AND le.deleted_at IS NULL
+                 )
+                 AND ($2::uuid IS NULL OR h.document_id = $2)
+                 AND ($3::text IS NULL OR EXISTS (
+                     SELECT 1 FROM highlight_tags ht
+                     JOIN tags t ON t.id = ht.tag_id
+                     WHERE ht.highlight_id = h.id AND lower(t.name) = lower($3)
+                 ))
+                 AND ($4::timestamptz IS NULL OR h.updated_at >= $4)
+                 AND ($5::text IS NULL
+                      OR to_tsvector('simple', h.text_content)
+                         @@ websearch_to_tsquery('simple', $5)
+                      OR EXISTS (
+                          SELECT 1 FROM highlight_notes n
+                          WHERE n.highlight_id = h.id
+                            AND to_tsvector('simple', n.body)
+                                @@ websearch_to_tsquery('simple', $5)
+                      ))
+                 AND ($6::timestamptz IS NULL OR (h.created_at, h.id) < ($6, $7))
+               ORDER BY h.created_at DESC, h.id DESC
+               LIMIT $8"#,
+            user_id.into_uuid(),
+            filter.document_id.map(|id| id.into_uuid()),
+            filter.tag.as_deref(),
+            filter.updated_since,
+            filter.query.as_deref(),
+            cursor_at,
+            cursor_id,
+            limit + 1,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_sqlx_error)?;
+
+        let has_more = rows.len() as i64 > limit;
+        let items: Vec<LibraryHighlight> = rows
+            .into_iter()
+            .take(limit as usize)
+            .map(|row| {
+                let document_title = row.document_title;
+                let highlight = Highlight::try_from(HighlightRow {
+                    id: row.id,
+                    document_id: row.document_id,
+                    user_id: row.user_id,
+                    color: row.color,
+                    text_content: row.text_content,
+                    locator: row.locator,
+                    source_locator: row.source_locator,
+                    created_at: row.created_at,
+                    updated_at: row.updated_at,
+                })?;
+                Ok(LibraryHighlight {
+                    highlight,
+                    document_title,
+                })
+            })
+            .collect::<Result<_, AppError>>()?;
+
+        let next_cursor = has_more
+            .then(|| items.last())
+            .flatten()
+            .map(|last| encode_cursor_ts(last.highlight.created_at, last.highlight.id.into_uuid()));
+
+        Ok(Page { items, next_cursor })
+    }
+}

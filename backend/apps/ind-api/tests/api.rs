@@ -34,11 +34,18 @@ mod api {
     mod jwt_only_route_permission_tests;
     mod knowledge_settings_journey_tests;
     mod library_counts_journey_tests;
+    mod library_export_tests;
     mod library_ingest_failure_tests;
     mod library_read_state_tests;
     mod library_route_permission_tests;
     mod mark_unread_tests;
     mod mcp_document_tests;
+    mod mcp_edit_tests;
+    mod mcp_export_tests;
+    mod mcp_highlight_list_tests;
+    mod mcp_highlight_write_tests;
+    mod mcp_save_tests;
+    mod mcp_search_tests;
     mod mcp_support;
     mod mcp_tag_tests;
     mod mcp_tests;

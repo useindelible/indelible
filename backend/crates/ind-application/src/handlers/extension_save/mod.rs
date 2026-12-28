@@ -9,7 +9,7 @@ use crate::repos::document_asset::DocumentAssetRepository;
 use crate::repos::document_lifecycle::DocumentLifecycle;
 use crate::repos::user_preferences::UserPreferencesRepository;
 use crate::storage::ObjectStorage;
-use ind_domain::{DocumentId, ItemType, LibraryEntryId, UserId};
+use ind_domain::{ContentSource, DocumentId, ItemType, LibraryEntryId, UserId};
 
 mod archive;
 mod assets;
@@ -50,6 +50,8 @@ pub struct ReaderSaveInput {
     pub language: Option<String>,
     pub lead_image_url: Option<String>,
     pub item_type: Option<ItemType>,
+    /// Which client the save came through.
+    pub source: ContentSource,
 }
 
 pub struct FullArchiveInput {
@@ -71,6 +73,8 @@ pub struct SaveResult {
     pub library_entry_id: LibraryEntryId,
     pub document_id: DocumentId,
     pub status: &'static str,
+    /// The document was already in the library, so this save added nothing.
+    pub already_saved: bool,
 }
 
 impl ExtensionSaveService {

@@ -58,6 +58,7 @@ impl ExtensionSaveService {
         super::SaveResult {
             library_entry_id: outcome.entry.id,
             document_id: outcome.document.id,
+            already_saved: outcome.already_active,
             status: if outcome.already_active {
                 "exists"
             } else {

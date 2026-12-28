@@ -13,10 +13,12 @@ use crate::handlers::extension_save::{
     FullArchiveInput, QuickSaveInput, ReaderSaveInput, SaveResult,
 };
 use crate::repos::Page;
+use crate::repos::highlight::HighlightFilter;
+use crate::repos::library::LibraryFlag;
 use crate::repos::tag::TagChange;
 use crate::{
-    AppError, CollectionWithCount, HighlightWithNote, HomeDashboardData, PreferencesSection,
-    TagWithMeta, TaggedHighlight, UpdateSubscriptionInput,
+    AppError, CollectionWithCount, HighlightWithNote, HomeDashboardData, LibraryHighlightItem,
+    PreferencesSection, TagWithMeta, TaggedHighlight, UpdateSubscriptionInput,
 };
 
 mod article_toc;
@@ -30,6 +32,7 @@ mod feed_preparation;
 mod feeds;
 mod highlights;
 mod library;
+mod library_export;
 mod search;
 mod settings;
 mod smart_lists;
@@ -46,6 +49,7 @@ pub use feed_preparation::*;
 pub use feeds::*;
 pub use highlights::*;
 pub use library::*;
+pub use library_export::*;
 pub use search::*;
 pub use settings::*;
 pub use smart_lists::*;

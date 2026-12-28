@@ -40,6 +40,7 @@ pub mod integration_connection;
 pub mod integration_oauth_token;
 pub mod integrity;
 pub mod library;
+pub mod library_export;
 pub mod lifecycle_outbox;
 pub mod maintenance;
 pub mod mila_config;

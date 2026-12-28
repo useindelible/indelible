@@ -364,6 +364,13 @@ pub async fn build_with_overrides(
         ),
     );
 
+    let library_export_ops = storage::build_library_export_ops(
+        &pool,
+        storage.as_ref(),
+        &config.server.base_url,
+        config.auth.csrf_secret.expose_secret().as_bytes(),
+    );
+
     let article_toc_ops: Option<Arc<dyn ind_application::ports::ArticleTocOperations>> =
         storage.clone().map(|storage| {
             Arc::new(
@@ -382,7 +389,7 @@ pub async fn build_with_overrides(
             ) as Arc<dyn ind_application::ports::ArticleTocOperations>
         });
 
-    let state = AppState {
+    let mut state = AppState {
         db: pool,
         config: app_config,
         jwt_secret,
@@ -390,6 +397,7 @@ pub async fn build_with_overrides(
             rate_limit_config.user_api,
         ),
         trusted_proxies: ind_http_api::middleware::ip_extract::TrustedProxies::default(),
+        optional_capabilities: Vec::new(),
         token_validator: api_token_service.clone(),
         user_lookup,
         auth_service: auth_service.clone(),
@@ -412,6 +420,7 @@ pub async fn build_with_overrides(
         highlight_ops,
         document_reader_ops,
         document_content_ops,
+        library_export_ops,
         article_toc_ops,
         home_ops,
         search_ops,
@@ -436,6 +445,12 @@ pub async fn build_with_overrides(
         event_repo: Some(event_repo),
         realtime_hub,
     };
+    if config.server.api_docs_enabled {
+        state.optional_capabilities.push("api_docs");
+    }
+    if crate::mcp::is_served(&state, config) {
+        state.optional_capabilities.push("mcp");
+    }
 
     Ok(ServiceBundle {
         state,

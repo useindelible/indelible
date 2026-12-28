@@ -1,3 +1,4 @@
+mod flags;
 mod mutations;
 mod queries;
 pub(crate) mod rows;
@@ -7,7 +8,7 @@ use sqlx::PgPool;
 
 use ind_application::AppError;
 use ind_application::repos::event::MutationSideEffects;
-use ind_application::repos::library::{LibraryRepository, LibraryScopeCounts};
+use ind_application::repos::library::{LibraryFlag, LibraryRepository, LibraryScopeCounts};
 use ind_application::repos::{Cursor, Page};
 use ind_domain::{
     DocumentId, LibraryEntry, LibraryEntryId, LibraryEntryWithDocument, TriageState, UserId,
@@ -92,6 +93,16 @@ impl LibraryRepository for PgLibraryRepository {
         effects: MutationSideEffects,
     ) -> Result<LibraryEntry, AppError> {
         self.toggle_shortlist_impl(id, user_id, effects).await
+    }
+
+    async fn set_flag(
+        &self,
+        id: LibraryEntryId,
+        user_id: UserId,
+        flag: LibraryFlag,
+        value: bool,
+    ) -> Result<LibraryEntry, AppError> {
+        self.set_flag_impl(id, user_id, flag, value).await
     }
 
     async fn soft_delete(
