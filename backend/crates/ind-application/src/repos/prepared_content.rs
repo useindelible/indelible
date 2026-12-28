@@ -1,7 +1,8 @@
 use async_trait::async_trait;
 
 use crate::AppError;
-use ind_domain::{DocumentId, PreparedItemContent};
+use crate::passages::{PassageQuery, QuoteSearch};
+use ind_domain::{DocumentId, DocumentType, PreparedItemContent};
 
 #[async_trait]
 pub trait PreparedContentProvider: Send + Sync {
@@ -25,4 +26,15 @@ pub trait PreparedContentProvider: Send + Sync {
         &self,
         document_id: DocumentId,
     ) -> Result<Option<String>, AppError>;
+}
+
+#[async_trait]
+pub trait PassageFinder: Send + Sync {
+    /// Reads the document once for all `queries`.
+    async fn find_passages(
+        &self,
+        document_id: DocumentId,
+        document_type: DocumentType,
+        queries: Vec<PassageQuery>,
+    ) -> Result<QuoteSearch, AppError>;
 }

@@ -10,21 +10,27 @@
 		HighlightWithNoteResponse
 	} from '$lib/api';
 	import type { BookSource } from './book-source';
-	import {
-		createEpubSource,
-		createPdfSource,
-		epubChapterSequence,
-		estimatePageNumber
-	} from './book-source';
+	import { bookChapters, findChapter } from './book-chapters';
 	import ReaderToolbar from '$lib/components/reader/ReaderToolbar.svelte';
 	import TypographyPopover from '$lib/components/reader/TypographyPopover.svelte';
 	import HighlightToolbar from '$lib/components/reader/HighlightToolbar.svelte';
-	import BookSidebar, { type SidebarTab } from './BookSidebar.svelte';
+	import type { SidebarTab } from './BookSidebar.svelte';
+	import BookSidebarDock from './BookSidebarDock.svelte';
+	import BookDetailDock from './BookDetailDock.svelte';
+	import BookReaderNotices from './BookReaderNotices.svelte';
 	import PdfScrollView from './PdfScrollView.svelte';
 	import EpubScrollView from './EpubScrollView.svelte';
 	import BookNavBar from './BookNavBar.svelte';
-	import BookDetailPanel from './BookDetailPanel.svelte';
-	import { findPdfSourceAsset, isImageOnlyPdf } from './book-reader-model';
+	import { isImageOnlyPdf, readingLabels } from './book-reader-model';
+	import {
+		BookAnnotations,
+		bookmarkLocator,
+		epubHighlightLocator,
+		highlightLocator,
+		type HighlightSelection,
+		type ReadingSpot
+	} from './book-annotations.svelte';
+	import { openBook } from './book-opening';
 	import { createProgressSaver } from '$lib/components/reader/progress-saver';
 	import { getReaderPreferences } from '$lib/stores/reader-preferences.svelte';
 	import { getViewport } from '$lib/stores/viewport.svelte';
@@ -48,41 +54,11 @@
 	let currentIndex = $state(0);
 	let pageLoading = $state(true);
 	let initError = $state<string | null>(null);
-	let annotationError = $state<string | null>(null);
-
-	function annotationErrorMessage(error: unknown): string {
-		if (!error || typeof error !== 'object') return $t('reader_error_save_annotation');
-		const problem = error as {
-			detail?: unknown;
-			message?: unknown;
-			errors?: Array<{ message?: unknown }>;
-		};
-		const fieldMessage = problem.errors?.find(
-			(entry) => typeof entry.message === 'string' && entry.message.trim()
-		)?.message;
-		if (typeof fieldMessage === 'string') return fieldMessage;
-		if (typeof problem.detail === 'string' && problem.detail.trim()) return problem.detail;
-		if (
-			!(error instanceof Error) &&
-			typeof problem.message === 'string' &&
-			problem.message.trim()
-		) {
-			return problem.message;
-		}
-		return $t('reader_error_save_annotation');
-	}
-
-	function showAnnotationError(error?: unknown) {
-		annotationError = annotationErrorMessage(error);
-	}
-
 	let sidebarTab = $state<SidebarTab>('contents');
 	let sidebarOpen = $state(true);
 	let detailPanelOpen = $state(true);
 
-	// Compact widths can't dock the info panel beside the book, so it becomes a
-	// slide-over (tablet) or full-screen view (mobile); on mobile the TOC sidebar
-	// becomes a left drawer. Both are session-only state.
+	// Both compact-width panels are session-only state.
 	let compactDetailOpen = $state(false);
 	let mobileTocOpen = $state(false);
 
@@ -97,10 +73,14 @@
 	}
 	let activeEntryId = $state<string | null>(null);
 	let highlights = $derived(initialHighlights);
+	const annotations = new BookAnnotations(
+		() => item.id,
+		() => highlights,
+		(next) => (highlights = next)
+	);
 
 	let aaButtonEl = $state<HTMLButtonElement | undefined>(undefined);
 	let showTypography = $state(false);
-	let chapterBodyEl = $state<HTMLDivElement | undefined>(undefined);
 	let pdfScrollContainerEl = $state<HTMLDivElement | undefined>(undefined);
 	let pdfScrollViewRef = $state<PdfScrollView | undefined>(undefined);
 	let epubScrollContainerEl = $state<HTMLDivElement | undefined>(undefined);
@@ -124,33 +104,21 @@
 	const metadata = $derived(source?.metadata ?? { totalChapters: 0 });
 	const totalPages = $derived(metadata.estimatedPages ?? metadata.totalChapters);
 
-	const currentTocEntry = $derived(toc.find((e) => e.index === currentIndex));
-	const navigableEntries = $derived(epubChapterSequence(toc));
-	const currentNavigableEntry = $derived(navigableEntries.find((e) => e.index === currentIndex));
-
-	const currentPageNumber = $derived(
-		(() => {
-			if (isPdf) return currentIndex + 1;
-			const entry = currentNavigableEntry ?? currentTocEntry;
-			if (!entry) return 1;
-			const totalChars = chapterBodyEl?.textContent?.length ?? 1;
-			return estimatePageNumber(entry, currentCharOffset, totalChars);
-		})()
-	);
-
-	const toolbarSubtitle = $derived(
-		(() => {
-			if (isPdf) return `Page ${currentIndex + 1}`;
-			const entry = currentNavigableEntry ?? currentTocEntry;
-			if (!entry) return '';
-			const idx = navigableEntries.findIndex((e) => e.index === currentIndex);
-			const chNum = idx >= 0 ? idx + 1 : currentIndex + 1;
-			return `Ch. ${chNum}: ${entry.title}`;
-		})()
-	);
-
-	const progressLabel = $derived(
-		totalPages > 0 ? `Page ${currentPageNumber} of ${totalPages}` : ''
+	const chapters = $derived(isPdf ? [] : bookChapters(toc, metadata.chapters));
+	const currentChapter = $derived(chapters.find((c) => c.index === currentIndex));
+	const chapterText = $derived(epubScrollViewRef?.chapterText(currentIndex) ?? '');
+	const labels = $derived(
+		readingLabels(
+			{
+				isPdf,
+				index: currentIndex,
+				chapters,
+				charOffset: currentCharOffset,
+				chapterChars: chapterText.length || 1,
+				totalPages
+			},
+			$t
+		)
 	);
 
 	const hideDetailPanel = $derived(sidebarTab === 'search' && sidebarOpen);
@@ -213,58 +181,11 @@
 		initError = null;
 
 		try {
-			let nextSource: BookSource | null = null;
-			let nextIndex = 0;
-			const targetLocator = initialHighlights.find((h) => h.id === targetHighlightId)?.locator;
-
-			if (item.item_type === 'book') {
-				nextSource = await createEpubSource(item.id);
-				const targetEntry =
-					targetLocator?.type === 'epub' && targetLocator.chapter
-						? nextSource.toc.find((entry) => entry.id === targetLocator.chapter)
-						: undefined;
-
-				if (targetEntry) {
-					nextIndex = targetEntry.index;
-					currentCharOffset = targetLocator?.start_offset ?? 0;
-				} else if (item.chapter_locator) {
-					const entry = nextSource.toc.find((e) => e.id === item.chapter_locator);
-					if (entry) {
-						nextIndex = entry.index;
-						currentCharOffset = item.chapter_offset ?? 0;
-					}
-				}
-			} else if (item.item_type === 'pdf') {
-				const pdfAsset = findPdfSourceAsset(assets);
-				if (!pdfAsset) throw new Error('No PDF asset found');
-
-				const { data } = await apiSdk.streamAsset({
-					path: { document_id: item.id, asset_kind: pdfAsset.asset_kind },
-					parseAs: 'blob'
-				});
-				if (!data) throw new Error('Failed to load PDF');
-				const url = URL.createObjectURL(data);
-				nextSource = await createPdfSource(url, { title: item.title, author: item.author });
-				const targetPage = targetLocator?.type === 'pdf' ? targetLocator.page : undefined;
-
-				if (
-					typeof targetPage === 'number' &&
-					Number.isInteger(targetPage) &&
-					targetPage > 0 &&
-					targetPage <= nextSource.metadata.totalChapters
-				) {
-					nextIndex = targetPage - 1;
-				} else if (item.chapter_locator?.startsWith('page:')) {
-					const pageNum = parseInt(item.chapter_locator.slice(5), 10);
-					if (!isNaN(pageNum) && pageNum > 0) {
-						const maxIndex = Math.max(0, nextSource.metadata.totalChapters - 1);
-						nextIndex = Math.min(pageNum - 1, maxIndex);
-					}
-				}
-			}
-
-			source = nextSource;
-			currentIndex = nextIndex;
+			const target = initialHighlights.find((h) => h.id === targetHighlightId)?.locator;
+			const opened = await openBook(item, assets, target);
+			source = opened?.source ?? null;
+			currentIndex = opened?.index ?? 0;
+			currentCharOffset = opened?.charOffset ?? 0;
 		} catch {
 			initError = $t('reader_error_load_book');
 		} finally {
@@ -299,11 +220,11 @@
 			}
 			return;
 		}
-		const entry = toc.find((e) => e.id === chapterId);
-		if (entry) {
-			currentIndex = entry.index;
+		const chapter = findChapter(chapters, toc, chapterId);
+		if (chapter) {
+			currentIndex = chapter.index;
 			currentCharOffset = offset;
-			epubScrollViewRef?.scrollToChapter(entry.index, offset);
+			epubScrollViewRef?.scrollToChapter(chapter.index, offset);
 		}
 	}
 
@@ -314,8 +235,8 @@
 				pdfScrollViewRef?.scrollToPage(currentIndex);
 			}
 		} else {
-			const idx = navigableEntries.findIndex((e) => e.index === currentIndex);
-			const prev = idx > 0 ? navigableEntries[idx - 1] : undefined;
+			const idx = chapters.findIndex((c) => c.index === currentIndex);
+			const prev = idx > 0 ? chapters[idx - 1] : undefined;
 			if (prev) {
 				handleNavigate(prev.index, prev.fragment);
 			}
@@ -329,9 +250,8 @@
 				pdfScrollViewRef?.scrollToPage(currentIndex);
 			}
 		} else {
-			const idx = navigableEntries.findIndex((e) => e.index === currentIndex);
-			const next =
-				idx >= 0 && idx < navigableEntries.length - 1 ? navigableEntries[idx + 1] : undefined;
+			const idx = chapters.findIndex((c) => c.index === currentIndex);
+			const next = idx >= 0 && idx < chapters.length - 1 ? chapters[idx + 1] : undefined;
 			if (next) {
 				handleNavigate(next.index, next.fragment);
 			}
@@ -364,10 +284,10 @@
 		currentIndex = chapterIndex;
 		currentCharOffset = charOffset;
 		progress = pct;
-		const entry = toc.find((e) => e.index === chapterIndex);
+		const chapter = chapters.find((c) => c.index === chapterIndex);
 		progressSaver?.update({
 			progress_percent: pct,
-			chapter_locator: entry?.id ?? null,
+			chapter_locator: chapter?.key ?? null,
 			chapter_offset: charOffset
 		});
 	}
@@ -386,188 +306,37 @@
 		showTypography = !showTypography;
 	}
 
+	const readingSpot: ReadingSpot = $derived({
+		isPdf,
+		pageIndex: currentIndex,
+		chapterId: currentChapter?.key ?? '',
+		charOffset: currentCharOffset
+	});
+
 	async function handleBookmarkCreate() {
 		if (!source) return;
-
-		const visibleText =
-			chapterBodyEl?.textContent?.slice(currentCharOffset, currentCharOffset + 150) ?? '';
-
-		const locator = isPdf
-			? {
-					type: 'pdf' as const,
-					page: currentIndex + 1,
-					x: 0,
-					y: 0,
-					width: 0.001,
-					height: 0.001,
-					text_snapshot: visibleText.trim() || `Page ${currentIndex + 1}`
-				}
-			: {
-					type: 'epub' as const,
-					chapter: currentTocEntry?.id ?? '',
-					start_offset: currentCharOffset,
-					end_offset: currentCharOffset + 1
-				};
-
-		try {
-			const { data: created, error } = await apiSdk.createHighlight({
-				path: { document_id: item.id },
-				body: {
-					text_content: visibleText.trim() || 'Bookmark',
-					color: 'bookmark',
-					locator
-				}
-			});
-			if (error) {
-				showAnnotationError(error);
-				return;
-			}
-			if (created) {
-				annotationError = null;
-				highlights = [...highlights, { ...created, note: null, tags: [] }];
-			} else {
-				showAnnotationError();
-			}
-		} catch (error) {
-			showAnnotationError(error);
-		}
+		const visibleText = chapterText.slice(currentCharOffset, currentCharOffset + 150);
+		await annotations.create({
+			text_content: visibleText.trim() || 'Bookmark',
+			color: 'bookmark',
+			locator: bookmarkLocator(readingSpot, visibleText)
+		});
 	}
 
-	async function handleHighlightCreate(data: {
-		text_content: string;
-		color: string;
-		start_offset?: number;
-		end_offset?: number;
-		chapter_id?: string;
-		page?: number;
-		pdf_rect?: {
-			x: number;
-			y: number;
-			width: number;
-			height: number;
-		};
-		pdf_rects?: Array<{
-			x: number;
-			y: number;
-			width: number;
-			height: number;
-		}>;
-	}) {
-		const locator = isPdf
-			? {
-					type: 'pdf' as const,
-					page: data.page ?? currentIndex + 1,
-					x: data.pdf_rect?.x ?? 0,
-					y: data.pdf_rect?.y ?? 0,
-					width: data.pdf_rect?.width ?? 0,
-					height: data.pdf_rect?.height ?? 0,
-					text_snapshot: data.text_content.slice(0, 100),
-					rects: data.pdf_rects
-				}
-			: {
-					type: 'epub' as const,
-					chapter: data.chapter_id ?? currentTocEntry?.id ?? '',
-					start_offset: data.start_offset ?? 0,
-					end_offset: data.end_offset ?? 0
-				};
-
-		try {
-			const { data: created, error } = await apiSdk.createHighlight({
-				path: { document_id: item.id },
-				body: {
-					text_content: data.text_content,
-					color: data.color,
-					locator
-				}
-			});
-			if (error) {
-				showAnnotationError(error);
-				return;
-			}
-			if (created) {
-				annotationError = null;
-				highlights = [...highlights, { ...created, note: null, tags: [] }];
-			} else {
-				showAnnotationError();
-			}
-		} catch (error) {
-			showAnnotationError(error);
-		}
+	async function handleHighlightCreate(selection: HighlightSelection) {
+		await annotations.create({
+			text_content: selection.text_content,
+			color: selection.color,
+			locator: highlightLocator(selection, readingSpot)
+		});
 	}
 
-	async function handleHighlightDelete(highlightId: string) {
-		try {
-			const { error } = await apiSdk.deleteHighlight({ path: { highlight_id: highlightId } });
-			if (error) {
-				showAnnotationError(error);
-				return;
-			}
-			annotationError = null;
-			highlights = highlights.filter((h) => h.id !== highlightId);
-		} catch (error) {
-			showAnnotationError(error);
-		}
-	}
-
-	async function handleHighlightColorChange(highlightId: string, color: string) {
-		try {
-			const { data: updated, error } = await apiSdk.patchHighlight({
-				path: { highlight_id: highlightId },
-				body: { color }
-			});
-			if (error) {
-				showAnnotationError(error);
-				return;
-			}
-			if (updated) {
-				annotationError = null;
-				highlights = highlights.map((h) =>
-					h.id === highlightId ? { ...h, color: updated.color } : h
-				);
-			} else {
-				showAnnotationError();
-			}
-		} catch (error) {
-			showAnnotationError(error);
-		}
-	}
-
-	function handleHighlightTagsChange(highlightId: string, tags: string[]) {
-		highlights = highlights.map((h) => (h.id === highlightId ? { ...h, tags } : h));
-	}
-
-	async function handleHighlightCreateForTag(data: {
-		text_content: string;
-		color: string;
-		start_offset: number;
-		end_offset: number;
-		chapter_id?: string;
-	}): Promise<string | null> {
-		const locator = {
-			type: 'epub' as const,
-			chapter: data.chapter_id ?? currentTocEntry?.id ?? '',
-			start_offset: data.start_offset,
-			end_offset: data.end_offset
-		};
-		try {
-			const { data: created, error } = await apiSdk.createHighlight({
-				path: { document_id: item.id },
-				body: { text_content: data.text_content, color: data.color, locator }
-			});
-			if (error) {
-				showAnnotationError(error);
-				return null;
-			}
-			if (created) {
-				annotationError = null;
-				highlights = [...highlights, { ...created, note: null, tags: [] }];
-				return created.id;
-			}
-			showAnnotationError();
-		} catch (error) {
-			showAnnotationError(error);
-		}
-		return null;
+	function handleHighlightCreateForTag(selection: HighlightSelection): Promise<string | null> {
+		return annotations.create({
+			text_content: selection.text_content,
+			color: selection.color,
+			locator: epubHighlightLocator(selection, readingSpot)
+		});
 	}
 
 	function handleEscape() {
@@ -599,32 +368,12 @@
 			>
 		</div>
 	{:else}
-		{#if vp.isMobile}
-			{#if mobileTocOpen && source}
-				<!-- svelte-ignore a11y_click_events_have_key_events -->
-				<!-- svelte-ignore a11y_no_static_element_interactions -->
-				<div class="toc-scrim" onclick={() => (mobileTocOpen = false)}></div>
-				<div class="toc-drawer">
-					<BookSidebar
-						{source}
-						{currentIndex}
-						{activeEntryId}
-						{progress}
-						{highlights}
-						activeTab={sidebarTab}
-						onTabChange={(tab) => {
-							sidebarTab = tab;
-						}}
-						onNavigate={handleNavigate}
-						onBookmarkNavigate={handleBookmarkNavigate}
-						thumbnailUrl={item.thumbnail_url}
-						{textAvailable}
-					/>
-				</div>
-			{/if}
-		{:else if sidebarOpen && source}
-			<BookSidebar
+		{#if source}
+			<BookSidebarDock
+				docked={sidebarOpen}
+				bind:mobileOpen={mobileTocOpen}
 				{source}
+				{chapters}
 				{currentIndex}
 				{activeEntryId}
 				{progress}
@@ -645,8 +394,8 @@
 				{item}
 				{progress}
 				bookMode
-				subtitle={toolbarSubtitle}
-				{progressLabel}
+				subtitle={labels.subtitle}
+				progressLabel={labels.progress}
 				onBack={handleBack}
 				bind:aaButtonEl
 				onAaClick={handleAaClick}
@@ -656,24 +405,11 @@
 				onMenuClick={vp.isMobile && source ? () => (mobileTocOpen = true) : undefined}
 				menuAriaLabel={$t('reader_open_contents')}
 			/>
-			{#if annotationError}
-				<div class="annotation-error" role="alert">
-					<span>{annotationError}</span>
-					<button
-						type="button"
-						aria-label={$t('reader_dismiss_annotation_error')}
-						onclick={() => (annotationError = null)}
-					>
-						&times;
-					</button>
-				</div>
-			{/if}
-			{#if !textAvailable}
-				<div class="image-only-pdf-note" role="status">
-					<strong>{$t('reader_pdf_no_searchable_text')}</strong>
-					<span>{$t('reader_pdf_image_only_description')}</span>
-				</div>
-			{/if}
+			<BookReaderNotices
+				annotationError={annotations.error}
+				onDismissAnnotationError={() => (annotations.error = null)}
+				{textAvailable}
+			/>
 
 			<div class="reading-progress-bar">
 				<div class="reading-progress-fill" style:width="{progress}%"></div>
@@ -724,9 +460,9 @@
 						articleBodyEl={pdfScrollContainerEl}
 						pdfScrollMode
 						onPdfHighlightCreate={handleHighlightCreate}
-						onHighlightDelete={handleHighlightDelete}
-						onHighlightColorChange={handleHighlightColorChange}
-						onHighlightTagsChange={handleHighlightTagsChange}
+						onHighlightDelete={(id) => annotations.remove(id)}
+						onHighlightColorChange={(id, color) => annotations.recolor(id, color)}
+						onHighlightTagsChange={(id, tags) => annotations.retag(id, tags)}
 						onHighlightCreateForTag={handleHighlightCreateForTag}
 					/>
 				{:else if !isPdf && epubScrollContainerEl}
@@ -736,16 +472,16 @@
 						articleBodyEl={epubScrollContainerEl}
 						epubScrollMode
 						onHighlightCreate={handleHighlightCreate}
-						onHighlightDelete={handleHighlightDelete}
-						onHighlightColorChange={handleHighlightColorChange}
-						onHighlightTagsChange={handleHighlightTagsChange}
+						onHighlightDelete={(id) => annotations.remove(id)}
+						onHighlightColorChange={(id, color) => annotations.recolor(id, color)}
+						onHighlightTagsChange={(id, tags) => annotations.retag(id, tags)}
 						onHighlightCreateForTag={handleHighlightCreateForTag}
 					/>
 				{/if}
 			</div>
 
 			<BookNavBar
-				{toc}
+				{chapters}
 				{currentIndex}
 				totalChapters={metadata.totalChapters}
 				onPrev={handlePrevChapter}
@@ -754,44 +490,15 @@
 			/>
 		</div>
 
-		{#if vp.isCompact}
-			{#if compactDetailOpen && source}
-				{#if vp.isMobile}
-					<div class="m-detail">
-						<div class="m-detailbar">
-							<button
-								type="button"
-								class="m-back"
-								onclick={() => (compactDetailOpen = false)}
-								aria-label={$t('reader_back_to_book')}
-							>
-								<svg
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<polyline points="15 18 9 12 15 6" />
-								</svg>
-							</button>
-							<span class="m-dtitle">{item.title}</span>
-						</div>
-						<BookDetailPanel {item} bookMetadata={metadata} {progress} {textAvailable} />
-					</div>
-				{:else}
-					<!-- svelte-ignore a11y_click_events_have_key_events -->
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<div class="detail-scrim" onclick={() => (compactDetailOpen = false)}></div>
-					<div class="detail-overlay">
-						<BookDetailPanel {item} bookMetadata={metadata} {progress} {textAvailable} />
-					</div>
-				{/if}
-			{/if}
-		{:else if detailPanelOpen && !hideDetailPanel && source}
-			<BookDetailPanel {item} bookMetadata={metadata} {progress} {textAvailable} />
+		{#if source}
+			<BookDetailDock
+				{item}
+				bookMetadata={metadata}
+				{progress}
+				{textAvailable}
+				docked={detailPanelOpen && !hideDetailPanel}
+				bind:compactOpen={compactDetailOpen}
+			/>
 		{/if}
 	{/if}
 </div>
@@ -816,51 +523,6 @@
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
-	}
-
-	.annotation-error {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		padding: 8px 14px;
-		border-bottom: 1px solid var(--border-primary);
-		background: var(--bg-secondary);
-		color: var(--text-primary);
-		font-size: 13px;
-		font-family: var(--font-sans);
-		flex-shrink: 0;
-	}
-
-	.annotation-error button {
-		border: 0;
-		background: transparent;
-		color: var(--text-secondary);
-		font: inherit;
-		font-size: 18px;
-		line-height: 1;
-		cursor: pointer;
-	}
-
-	.image-only-pdf-note {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 8px;
-		padding: 8px 14px;
-		border-bottom: 1px solid var(--border-primary);
-		background: var(--bg-secondary);
-		color: var(--text-secondary);
-		font-size: 12px;
-		font-family: var(--font-sans);
-		line-height: 1.4;
-		flex-shrink: 0;
-	}
-
-	.image-only-pdf-note strong {
-		color: var(--text-primary);
-		font-weight: 600;
-		white-space: nowrap;
 	}
 
 	.reading-progress-bar {
@@ -918,123 +580,5 @@
 
 	.error-back-btn:hover {
 		background: var(--fill-hover);
-	}
-
-	/* ---- Responsive: TOC drawer + info slide-over / full-screen ---- */
-
-	.toc-scrim {
-		position: absolute;
-		inset: 0;
-		background: var(--overlay-backdrop, rgba(0, 0, 0, 0.34));
-		z-index: 30;
-	}
-
-	.toc-drawer {
-		position: absolute;
-		top: 0;
-		left: 0;
-		bottom: 0;
-		width: 300px;
-		z-index: 31;
-		display: flex;
-		box-shadow: 18px 0 56px rgba(0, 0, 0, 0.28);
-	}
-
-	.toc-drawer > :global(.left-panel) {
-		width: 100%;
-		min-width: 0;
-	}
-
-	.detail-scrim {
-		position: absolute;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.1);
-		z-index: 20;
-	}
-
-	/* Opaque surface: the docked panel's vibrancy blur would let the book bleed
-	   through when it floats above it. */
-	.detail-overlay {
-		position: absolute;
-		top: 0;
-		right: 0;
-		bottom: 0;
-		width: 340px;
-		z-index: 21;
-		display: flex;
-		background: var(--bg-elevated);
-		box-shadow: -18px 0 56px rgba(0, 0, 0, 0.18);
-	}
-
-	.detail-overlay > :global(.right-panel) {
-		width: 100%;
-		min-width: 0;
-		background: var(--bg-elevated);
-		backdrop-filter: none;
-		-webkit-backdrop-filter: none;
-	}
-
-	.m-detail {
-		position: absolute;
-		inset: 0;
-		z-index: 21;
-		display: flex;
-		flex-direction: column;
-		background: var(--bg-content);
-	}
-
-	.m-detailbar {
-		height: 52px;
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		padding: 0 8px;
-		border-bottom: 0.5px solid var(--border-primary);
-		flex-shrink: 0;
-		background: var(--bg-content);
-	}
-
-	.m-back {
-		width: 34px;
-		height: 34px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		border-radius: var(--radius-sm);
-		border: none;
-		background: transparent;
-		color: var(--text-secondary);
-		cursor: pointer;
-		flex-shrink: 0;
-	}
-
-	.m-back:hover {
-		background: var(--fill-hover);
-	}
-
-	.m-back svg {
-		width: 20px;
-		height: 20px;
-	}
-
-	.m-dtitle {
-		font-size: 15px;
-		font-weight: 600;
-		letter-spacing: -0.01em;
-		color: var(--text-primary);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		min-width: 0;
-	}
-
-	.m-detail > :global(.right-panel) {
-		width: 100%;
-		min-width: 0;
-		flex: 1;
-		border-left: none;
-		background: var(--bg-content);
-		backdrop-filter: none;
-		-webkit-backdrop-filter: none;
 	}
 </style>

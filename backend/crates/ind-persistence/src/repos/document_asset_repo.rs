@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use super::highlight_placement::request_highlight_placement_tx;
 use ind_application::AppError;
 use ind_application::repos::document_asset::{DocumentAssetRepository, PreparedReadableLocation};
 use ind_domain::{
@@ -89,6 +90,7 @@ impl DocumentAssetRepository for PgDocumentAssetRepository {
         &self,
         asset: NewDocumentAsset,
     ) -> Result<DocumentAsset, AppError> {
+        let mut tx = self.pool.begin().await.map_err(map_error)?;
         // Conflict target carries the partial-index predicate (document_id IS NOT NULL); inserts
         // always set document_id, so a re-render converges onto the existing row for the kind.
         let row = sqlx::query_as!(
@@ -129,9 +131,12 @@ impl DocumentAssetRepository for PgDocumentAssetRepository {
             asset_status_to_str(asset.status),
             asset.failed_reason.as_deref(),
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await
         .map_err(map_error)?;
+        request_highlight_placement_tx(&mut tx, asset.document_id, asset.asset_kind, asset.status)
+            .await?;
+        tx.commit().await.map_err(map_error)?;
 
         DocumentAsset::try_from(row)
     }
@@ -212,7 +217,7 @@ impl DocumentAssetRepository for PgDocumentAssetRepository {
         // ToC was derived against. The swap keeps created_at untouched — it
         // changes representation (anchored copy), not content version, and the
         // already-uploaded ToC payload records that stamp as its source.
-        let guard_held = match new_readable_location {
+        let guard_held = match &new_readable_location {
             Some(location) => {
                 let result = sqlx::query!(
                     "UPDATE archive_assets \
@@ -272,6 +277,15 @@ impl DocumentAssetRepository for PgDocumentAssetRepository {
         .execute(&mut *tx)
         .await
         .map_err(map_error)?;
+        if new_readable_location.is_some() {
+            request_highlight_placement_tx(
+                &mut tx,
+                document_id,
+                ArchiveAssetKind::ReadableHtml,
+                ArchiveAssetStatus::Completed,
+            )
+            .await?;
+        }
 
         tx.commit().await.map_err(map_error)?;
         Ok(true)

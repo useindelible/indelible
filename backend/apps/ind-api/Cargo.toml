@@ -47,6 +47,7 @@ base64 = { workspace = true }
 bytes = { workspace = true }
 
 [dev-dependencies]
+ind-html = { workspace = true }
 ind-mcp-types = { workspace = true }
 ind-test-support = { workspace = true }
 ind-worker = { workspace = true, features = ["test-helpers"] }

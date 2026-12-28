@@ -193,7 +193,8 @@ pub enum HighlightsCommand {
     Add {
         /// Document id (doc_... or lib_...).
         document: String,
-        /// The passage, which must occur exactly once in the document.
+        /// The passage, which must occur exactly once in the document and lie within one
+        /// chapter of a book or one page of a PDF.
         quote: String,
         /// A note to attach to the highlight.
         #[arg(long)]

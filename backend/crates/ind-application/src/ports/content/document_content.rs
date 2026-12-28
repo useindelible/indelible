@@ -1,4 +1,5 @@
 use super::*;
+use crate::passages::QuoteSearch;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DocumentContentFormat {
@@ -12,20 +13,6 @@ pub struct DocumentContent {
     pub text: String,
 }
 
-/// Whether a quoted passage can be pinned to one place in a document's text.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum QuotePresence {
-    /// `text` is the document's wording; it can differ from the quote in spacing and punctuation.
-    Unique {
-        text: String,
-        prefix: String,
-        suffix: String,
-    },
-    Missing,
-    /// The passage occurs this many times, so the quote alone does not say which one is meant.
-    Repeated(usize),
-}
-
 /// The readable content of a document as text a person or a model can read, as opposed to
 /// the reader view, which hands out the stored assets.
 pub trait DocumentContentOperations: Send + Sync {
@@ -37,13 +24,11 @@ pub trait DocumentContentOperations: Send + Sync {
         document_id: DocumentId,
     ) -> BoxFuture<'_, Result<Option<DocumentContent>, AppError>>;
 
-    /// Looks `quote` up in the document's readable text, ignoring differences in spacing
-    /// and in typographic quotes and dashes. `None` while the document has no readable
-    /// text yet.
-    fn find_quote(
+    /// Reads the document once for all `quotes`.
+    fn find_quotes(
         &self,
         user_id: UserId,
         document_id: DocumentId,
-        quote: String,
-    ) -> BoxFuture<'_, Result<Option<QuotePresence>, AppError>>;
+        quotes: Vec<String>,
+    ) -> BoxFuture<'_, Result<QuoteSearch, AppError>>;
 }

@@ -15,6 +15,7 @@ use ind_domain::{ArchiveAssetId, ArchiveAssetKind, ArchiveAssetStatus, Document,
 use super::document_lifecycle_repo::steps::materialize_document_tx;
 use super::document_repo::rows::DocumentRow;
 use super::document_repo::tx_writes::PgTx;
+use super::highlight_placement::request_highlight_placement_tx;
 use super::library_repo::tx_writes::insert_or_restore_library_entry_tx;
 use super::write_helpers::{apply_domain_events_tx, apply_outbox_tx};
 
@@ -146,7 +147,7 @@ pub(crate) async fn upsert_staged_asset_tx(
     .execute(&mut **tx)
     .await
     .map_err(|err| super::map_sqlx_error("document_asset", "document asset conflict", err))?;
-    Ok(())
+    request_highlight_placement_tx(tx, document_id, asset.asset_kind, asset.status).await
 }
 
 pub(crate) async fn set_document_upload_metadata_tx(

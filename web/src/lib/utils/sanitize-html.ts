@@ -33,3 +33,25 @@ export function sanitizeReaderHtml(html: string): string {
 		DOMPurify.removeHook('uponSanitizeElement');
 	}
 }
+
+const FONT_FAMILY_DECLARATION = /font-family\s*:[^;}]*;?/gi;
+
+/**
+ * Sanitize EPUB chapter HTML and drop the book's font families so the reader's chosen font
+ * applies. Only style attributes and style elements change: the chapter's text, which
+ * highlight offsets are counted through, stays exactly as stored, even where it reads
+ * "font-family:".
+ */
+export function sanitizeChapterHtml(html: string): string {
+	const template = document.createElement('template');
+	template.innerHTML = sanitizeReaderHtml(html);
+	for (const element of template.content.querySelectorAll('[style]')) {
+		if (!(element instanceof HTMLElement || element instanceof SVGElement)) continue;
+		element.style.removeProperty('font-family');
+		if (!element.getAttribute('style')?.trim()) element.removeAttribute('style');
+	}
+	for (const style of template.content.querySelectorAll('style')) {
+		style.textContent = (style.textContent ?? '').replace(FONT_FAMILY_DECLARATION, '');
+	}
+	return template.innerHTML;
+}

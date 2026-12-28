@@ -77,9 +77,11 @@ Some details worth knowing:
   the token also has `ai:use` and you have Mila switched on. Otherwise it searches by
   keyword, and the query never leaves your server. The result says which was used.
 - **Highlights by quote.** The assistant highlights a passage by quoting it. The quote
-  has to occur exactly once in the document; quoting the same passage again returns
-  the existing highlight and leaves its note as it is. On a PDF or an EPUB such a
-  highlight is stored, listed and exported, but the reader does not draw it on the page.
+  has to occur exactly once in the document, and within one chapter of a book or one
+  page of a PDF. The highlight is placed where the passage is in the reader, so it
+  shows there like one you made; a quote that cannot be placed is refused and nothing
+  is stored. Quoting the same passage again returns the existing highlight and leaves
+  its note as it is.
 - **Bulk changes.** Tools that take several items accept up to 50 and report the
   outcome of each, so one bad id does not undo the rest.
 - **Export.** One export runs at a time. Each document becomes a Markdown file with its

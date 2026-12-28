@@ -10,6 +10,7 @@ pub mod feed_delivery;
 pub mod feed_identity;
 pub mod feed_preparation;
 pub mod highlight;
+pub mod highlight_placement;
 pub mod home;
 pub mod library;
 pub mod library_export;

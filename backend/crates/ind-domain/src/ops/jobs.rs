@@ -87,6 +87,12 @@ pub struct SearchReindexDocumentJob {
     pub document_id: DocumentId,
 }
 
+/// Gives a document's passage highlights the positions its reader shows their words at.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlaceDocumentHighlightsJob {
+    pub document_id: DocumentId,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SearchReindexAllJob {
     pub page_size: Option<u32>,

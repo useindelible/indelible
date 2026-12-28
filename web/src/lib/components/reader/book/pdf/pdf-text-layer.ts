@@ -8,7 +8,7 @@ export async function renderPdfTextLayer(
 	viewport: PageViewport
 ): Promise<{ hasText: boolean; cancel: () => void }> {
 	container.replaceChildren();
-	container.className = 'textLayer';
+	container.classList.add('textLayer');
 
 	const textContent = await page.getTextContent();
 

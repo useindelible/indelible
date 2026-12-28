@@ -1,58 +1,18 @@
-import { fireEvent, render } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import EpubScrollView from '$lib/components/reader/book/EpubScrollView.svelte';
-import type { BookSource } from '$lib/components/reader/book/book-source';
-
-class StubIntersectionObserver implements IntersectionObserver {
-	readonly root = null;
-	readonly rootMargin = '';
-	readonly thresholds = [];
-	disconnect = vi.fn();
-	observe = vi.fn();
-	takeRecords = vi.fn(() => []);
-	unobserve = vi.fn();
-}
-
-function source(): BookSource {
-	return {
-		metadata: { title: 'Short book', totalChapters: 2 },
-		toc: [
-			{ id: 'chapter-0', title: 'Chapter 1', depth: 1, index: 0, chapterId: 'chapter-0' },
-			{ id: 'chapter-1', title: 'Chapter 2', depth: 1, index: 1, chapterId: 'spine-1' },
-			{
-				id: 'chapter-1-section',
-				title: 'Chapter 2 section',
-				depth: 2,
-				index: 1,
-				chapterId: 'spine-1',
-				fragment: 'section'
-			}
-		],
-		loadPage: vi.fn(async (index) => ({
-			type: 'html' as const,
-			html: index === 1 ? '<h2 id="section">Section</h2>' : '<p>Opening</p>',
-			id: `chapter-${index}`,
-			title: `Chapter ${index + 1}`,
-			wordCount: 1
-		})),
-		destroy: vi.fn()
-	};
-}
-
-function setScrollMetrics(element: HTMLElement, scrollHeight: number, clientHeight: number) {
-	Object.defineProperties(element, {
-		scrollHeight: { configurable: true, value: scrollHeight },
-		clientHeight: { configurable: true, value: clientHeight }
-	});
-}
+import {
+	bookWithUnlistedChapter,
+	isObservingChapters,
+	revealChapter,
+	setScrollMetrics,
+	source,
+	stubScrollViewBrowser
+} from '../helpers/epub-scroll-view';
 
 describe('EpubScrollView.scrollToChapter', () => {
-	beforeEach(() => {
-		vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
-		vi.stubGlobal('CSS', { escape: (value: string) => value });
-		Element.prototype.scrollIntoView = vi.fn();
-	});
+	beforeEach(stubScrollViewBrowser);
 
 	it('makes an explicit fragment target authoritative when the book has no overflow', () => {
 		const onChapterChange = vi.fn();
@@ -81,7 +41,7 @@ describe('EpubScrollView.scrollToChapter', () => {
 		rendered.component.scrollToChapter(1, 0, 'section');
 
 		expect(onChapterChange).toHaveBeenCalledOnce();
-		expect(onChapterChange).toHaveBeenCalledWith(1, 'spine-1');
+		expect(onChapterChange).toHaveBeenCalledWith(1, 'chapter-1');
 		expect(onActiveEntryChange).toHaveBeenCalledOnce();
 		expect(onActiveEntryChange).toHaveBeenCalledWith('chapter-1-section');
 		expect(onProgress).toHaveBeenCalledOnce();
@@ -140,7 +100,78 @@ describe('EpubScrollView.scrollToChapter', () => {
 
 		await fireEvent.scroll(scrollContainer);
 
-		expect(onChapterChange).toHaveBeenCalledWith(1, 'spine-1');
+		expect(onChapterChange).toHaveBeenCalledWith(1, 'chapter-1');
 		expect(onProgress).toHaveBeenCalledWith(0, 1, 0);
+	});
+});
+
+describe('EpubScrollView targets in chapters not yet loaded', () => {
+	beforeEach(() => {
+		stubScrollViewBrowser();
+		Range.prototype.getBoundingClientRect = () => new DOMRect(0, 300, 0, 20);
+	});
+
+	afterEach(() => {
+		Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect');
+	});
+
+	async function openBook() {
+		const rendered = render(EpubScrollView, {
+			props: { source: bookWithUnlistedChapter(), highlights: [] }
+		});
+		const scroller = rendered.container.querySelector<HTMLElement>('.epub-scroll-container')!;
+		setScrollMetrics(scroller, 4000, 800);
+		scroller.scrollTo = vi.fn() as typeof scroller.scrollTo;
+		await waitFor(() => expect(isObservingChapters()).toBe(true));
+
+		async function load(index: number) {
+			const chapter = rendered.container.querySelector<HTMLElement>(
+				`[data-chapter-index="${index}"]`
+			)!;
+			revealChapter(chapter);
+			await waitFor(() => expect(chapter.querySelector('.book-body')?.textContent).not.toBe(''));
+		}
+
+		return { scrollToChapter: rendered.component.scrollToChapter, scroller, load };
+	}
+
+	it('goes to the bookmarked place once the chapter has loaded', async () => {
+		const book = await openBook();
+
+		book.scrollToChapter(1, 23);
+		expect(book.scroller.scrollTo).not.toHaveBeenCalled();
+		await book.load(1);
+
+		expect(book.scroller.scrollTo).toHaveBeenCalledOnce();
+	});
+
+	it('forgets the bookmarked place once the reader goes elsewhere', async () => {
+		const book = await openBook();
+
+		book.scrollToChapter(1, 23);
+		book.scrollToChapter(2);
+		await book.load(1);
+
+		expect(book.scroller.scrollTo).not.toHaveBeenCalled();
+	});
+
+	it('forgets the bookmarked place once the reader scrolls by hand', async () => {
+		const book = await openBook();
+
+		book.scrollToChapter(1, 23);
+		await fireEvent.wheel(book.scroller);
+		await book.load(1);
+
+		expect(book.scroller.scrollTo).not.toHaveBeenCalled();
+	});
+
+	it('looks for a link target only in its own chapter', async () => {
+		const book = await openBook();
+
+		book.scrollToChapter(2, 0, 'quiet');
+		await book.load(1);
+
+		const anchor = book.scroller.querySelector('#quiet');
+		expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).not.toContain(anchor);
 	});
 });

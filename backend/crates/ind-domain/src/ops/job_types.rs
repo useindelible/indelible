@@ -8,6 +8,7 @@ pub const DOCUMENT_AI_TAGS: &str = "document.ai.tags";
 pub const DOCUMENT_AI_ENTITIES: &str = "document.ai.entities";
 pub const SEARCH_REINDEX_DOCUMENT: &str = "search.reindex_document";
 pub const SEARCH_REINDEX_ALL: &str = "search.reindex_all";
+pub const HIGHLIGHT_PLACE_DOCUMENT: &str = "highlight.place_document";
 pub const FEED_AUTOSAVE: &str = "feed.autosave";
 pub const FEED_POLL: &str = "feed.poll";
 pub const FEED_PREPARE_DOCUMENT: &str = "feed.prepare_document";

@@ -31,6 +31,7 @@ mod export_cursor_repo;
 mod feed_delivery_repo;
 mod feed_repo;
 mod filter_sql;
+mod highlight_placement;
 mod highlight_repo;
 mod home_repo;
 mod import_job_repo;

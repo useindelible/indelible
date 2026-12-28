@@ -18,6 +18,7 @@ pub mod event_intents;
 pub mod export_summary;
 pub mod handlers;
 pub mod outputs;
+pub mod passages;
 pub mod ports;
 pub mod recovery_keys;
 pub mod renderer;
@@ -33,9 +34,7 @@ pub use error::AppError;
 pub use handlers::collection::{
     CollectionService, CollectionWithCount, CreateCollectionInput, UpdateCollectionInput,
 };
-pub use handlers::document_content::{
-    DocumentContentService, comparable as comparable_text, quote_reads_as,
-};
+pub use handlers::document_content::DocumentContentService;
 pub use handlers::document_reader::DocumentReaderService;
 pub use handlers::entity::{EntityOperationsService, EntityService, UpdateEntityInput};
 pub use handlers::extension_save::ExtensionSaveService;

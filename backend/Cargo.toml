@@ -138,6 +138,7 @@ lol_html = "3"
 wiremock = "0.6"
 whatlang = "0.18.0"
 isolang = { version = "2.4.0", default-features = false }
+aho-corasick = "1"
 
 [profile.dev.package.pdf_oxide]
 opt-level = 3

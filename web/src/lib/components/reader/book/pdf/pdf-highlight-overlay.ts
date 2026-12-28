@@ -169,23 +169,29 @@ function computeBoundingBox(rects: PdfRect[]): {
 }
 
 /**
- * Merge client rects that overlap vertically (same text line) into
- * single line-level rects. Coordinates are relative to the container.
+ * The page's rotation does not say which way its lines run: a landscape page is often
+ * stored as a portrait one with its text drawn sideways. A line is longer than it is tall.
  */
-function mergeLineRects(
-	clientRects: DOMRect[],
-	containerRect: DOMRect
-): Array<{ x: number; y: number; width: number; height: number }> {
+function mergeLineRects(clientRects: DOMRect[], containerRect: DOMRect): PdfRect[] {
 	const relative = clientRects.map((r) => ({
 		x: Math.max(0, r.left - containerRect.left),
 		y: Math.max(0, r.top - containerRect.top),
 		width: r.width,
 		height: r.height
 	}));
+	const total = (side: 'width' | 'height') => relative.reduce((sum, r) => sum + r[side], 0);
+	if (total('width') >= total('height')) return mergeRows(relative);
+	return mergeRows(relative.map(transpose)).map(transpose);
+}
 
+function transpose(rect: PdfRect): PdfRect {
+	return { x: rect.y, y: rect.x, width: rect.height, height: rect.width };
+}
+
+function mergeRows(relative: PdfRect[]): PdfRect[] {
 	relative.sort((a, b) => a.y - b.y || a.x - b.x);
 
-	const lines: Array<{ x: number; y: number; width: number; height: number }> = [];
+	const lines: PdfRect[] = [];
 
 	for (const rect of relative) {
 		const last = lines[lines.length - 1];

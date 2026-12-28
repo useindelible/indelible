@@ -147,7 +147,7 @@ impl PreparedContentProvider for AssetBackedPreparedContentProvider {
     }
 }
 
-mod assets;
+pub(crate) mod assets;
 mod epub;
 mod pdf;
 mod root;

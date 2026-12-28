@@ -63,4 +63,12 @@ pub trait HighlightOperations: Send + Sync {
         tag_names: Vec<String>,
         change: TagChange,
     ) -> BoxFuture<'_, Result<Vec<Tag>, AppError>>;
+
+    /// A highlight that has a position by now keeps it.
+    fn place_unplaced_highlight(
+        &self,
+        user_id: UserId,
+        highlight_id: HighlightId,
+        locator: HighlightLocator,
+    ) -> BoxFuture<'_, Result<(), AppError>>;
 }
