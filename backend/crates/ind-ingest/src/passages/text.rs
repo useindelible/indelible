@@ -83,12 +83,7 @@ fn search_section_text(
 
 fn placed_at(sections: &[ReaderText], found: &Found, locator: HighlightLocator) -> QuoteLookup {
     match sections.get(found.section) {
-        Some(section) => QuoteLookup::Placed(placement(
-            &section.text,
-            found,
-            locator,
-            Some(reach(&section.text, found)),
-        )),
+        Some(section) => QuoteLookup::Placed(placement(&section.text, found, locator)),
         None => QuoteLookup::Missing,
     }
 }
@@ -108,12 +103,7 @@ pub(super) fn lookup(located: Located) -> QuoteLookup {
 }
 
 /// The passage at `locator`, with the text around it.
-pub(super) fn placement(
-    section: &str,
-    found: &Found,
-    locator: HighlightLocator,
-    reach: Option<(i64, i64)>,
-) -> QuotePlacement {
+pub(super) fn placement(section: &str, found: &Found, locator: HighlightLocator) -> QuotePlacement {
     let before = &section[..found.start];
     let prefix_from = before
         .char_indices()
@@ -125,22 +115,5 @@ pub(super) fn placement(
         prefix: before[prefix_from..].to_owned(),
         suffix: section[found.end..].chars().take(CONTEXT_CHARS).collect(),
         locator,
-        reach,
     }
-}
-
-/// The passage's UTF-16 bounds widened over the whitespace on either side of it.
-fn reach(section: &str, found: &Found) -> (i64, i64) {
-    let spaces = |chars: &mut dyn Iterator<Item = char>| -> usize {
-        chars
-            .take_while(|ch| ch.is_whitespace())
-            .map(char::len_utf16)
-            .sum()
-    };
-    let before = spaces(&mut section[..found.start].chars().rev());
-    let after = spaces(&mut section[found.end..].chars());
-    (
-        (found.start_utf16 - before) as i64,
-        (found.end_utf16 + after) as i64,
-    )
 }

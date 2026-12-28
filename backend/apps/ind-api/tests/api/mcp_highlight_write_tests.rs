@@ -239,7 +239,7 @@ async fn several_passages_are_highlighted_and_a_highlight_is_updated() {
 async fn words_apart_and_run_together_are_different_passages() {
     const PLACES: &str = "<html><body><p>It is nowhere; now here we are.</p>\
         <p>Set in <b>bold</b>face type.</p>\
-        <p>Read <a href=\"https://example.com/docs\">the docs</a> first.</p></body></html>";
+        <h2>Reading order</h2><p>Read <a href=\"https://example.com/docs\">the docs</a> first.</p></body></html>";
     let fixture = McpFixture::new().await;
     let saved = fixture.readable_document("Places", PLACES).await;
     let key = fixture.key(&["library:read", "library:write"]).await;
@@ -272,20 +272,25 @@ async fn words_apart_and_run_together_are_different_passages() {
     let parted = highlight_quote("bold face").await.unwrap_err();
     assert!(parted.contains("not in the document"), "{parted}");
 
-    // A highlight made in the reader of the same words, its selection taking in the space
-    // after them, is the same passage.
+    // A selection in the reader can take in a space after the words, and parts two blocks
+    // the page's text runs together.
     let text = ind_html::reader_text(PLACES).text;
-    let start = text.find("boldface").unwrap();
-    let in_reader = highlight_at(
-        &fixture.web_client(),
-        &saved.document_id,
-        "boldface",
-        (start, start + "boldface ".len()),
-    )
-    .await;
-    let found = highlight_quote("boldface").await.unwrap();
-    assert_eq!(found["created"], false);
-    assert_eq!(found["highlight_id"], in_reader.as_str());
+    for (selected, in_page, quote) in [
+        ("boldface", "boldface ", "boldface"),
+        ("order\n\nRead", "orderRead", "order Read"),
+    ] {
+        let start = text.find(in_page).unwrap();
+        let in_reader = highlight_at(
+            &fixture.web_client(),
+            &saved.document_id,
+            selected,
+            (start, start + in_page.len()),
+        )
+        .await;
+        let found = highlight_quote(quote).await.unwrap();
+        assert_eq!(found["created"], false, "{quote}");
+        assert_eq!(found["highlight_id"], in_reader.as_str(), "{quote}");
+    }
 
     // A quote taken from the Markdown the document is offered as is read as the text it
     // renders to.

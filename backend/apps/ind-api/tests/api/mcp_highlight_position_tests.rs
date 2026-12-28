@@ -237,6 +237,26 @@ async fn a_quote_in_a_pdf_is_placed_on_its_page() {
         "{column:?}"
     );
 
+    let in_reader = assert_json_response(
+        web.post_json(
+            &format!("/api/v1/documents/{document}/highlights"),
+            &json!({"color": "green", "text_content": "ques-\ntions every",
+                "locator": {"type": "pdf", "page": 4, "x": 0.1, "y": 0.1, "width": 0.3,
+                    "height": 0.04, "text_snapshot": "ques-\ntions every"}}),
+        )
+        .await,
+        StatusCode::CREATED,
+    )
+    .await;
+    let quoted = mcp
+        .mcp_call(
+            tool::CREATE_HIGHLIGHT,
+            json!({"document": document, "quote": "questions every"}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(quoted["highlight_id"], in_reader["id"]);
+
     let scan = upload(
         &web,
         build_pdf(&[PdfPage::letter(vec![])]),

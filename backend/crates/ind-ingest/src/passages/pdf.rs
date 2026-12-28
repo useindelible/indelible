@@ -87,7 +87,7 @@ pub(super) fn search(bytes: &[u8], queries: &[PassageQuery]) -> QuoteSearch {
                 text_snapshot: passage.trim().chars().take(SNAPSHOT_CHARS).collect(),
                 rects: Some(boxes.lines),
             };
-            QuoteLookup::Placed(placement(&page.text, &found, locator, None))
+            QuoteLookup::Placed(placement(&page.text, &found, locator))
         })
         .collect();
     QuoteSearch::Searched(lookups)

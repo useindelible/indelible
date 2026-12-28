@@ -2,8 +2,8 @@ use ind_application::passages::{QuoteLookup, QuotePlacement, QuoteSearch, compar
 use ind_application::ports::CreateHighlightRequest;
 use ind_application::{AppError, HighlightWithNote, TagChange};
 use ind_domain::{
-    DocumentId, DocumentType, DomainError, HighlightId, HighlightSourceLocator, UserId,
-    normalize_tag_names,
+    DocumentId, DocumentType, DomainError, HighlightId, HighlightLocator, HighlightSourceLocator,
+    UserId, normalize_tag_names,
 };
 use ind_mcp_types::{HighlightColor, HighlightDraft};
 
@@ -26,7 +26,6 @@ pub(super) struct Highlighted {
     pub(super) created: bool,
 }
 
-/// A draft whose quote and tags are well formed and whose document is the caller's.
 struct Checked {
     index: usize,
     quote: String,
@@ -35,7 +34,6 @@ struct Checked {
     tags: Option<Vec<String>>,
 }
 
-/// The drafts quoting one document, which is read once for all of them.
 struct DocumentDrafts {
     document_id: DocumentId,
     document_type: DocumentType,
@@ -43,14 +41,8 @@ struct DocumentDrafts {
 }
 
 impl McpServer {
-    /// Highlights each draft's passage, or finds the highlight its document already has of
-    /// it, so that repeating a call never stacks a second highlight on the same words.
-    /// Outcomes are in the drafts' order.
-    ///
-    /// A passage is stored only once its place in the reader is known, so every highlight
-    /// made here is drawn where the reader shows its words. A highlight that already
-    /// exists keeps the note it has: the caller asked to highlight a passage, not to
-    /// rewrite what someone wrote about it. Tags are only ever added.
+    /// Outcomes are in the drafts' order. A highlight that already exists keeps the note it
+    /// has, and tags are only ever added.
     pub(super) async fn highlight_quotes(
         &self,
         user_id: UserId,
@@ -162,8 +154,6 @@ impl McpServer {
         outcomes
     }
 
-    /// Where each draft's quote is in the document, and the highlights the document
-    /// already has of passages.
     async fn read_document(
         &self,
         user_id: UserId,
@@ -183,8 +173,7 @@ impl McpServer {
             QuoteSearch::Searched(lookups) => lookups,
             unreadable => return Err(unreadable_document(&unreadable)),
         };
-        // A bookmark is stored as a highlight of a whole page. It marks a place and is
-        // never the highlight of a quoted passage, whatever text it holds.
+        // A bookmark marks a place, whatever text it holds.
         let existing = self
             .ports
             .reader
@@ -206,10 +195,9 @@ impl McpServer {
     ) -> Result<Highlighted, AppError> {
         let (highlight_id, created, has_note) = match existing
             .iter()
-            .find(|item| marks_same_passage(item, &placement))
+            .find(|item| marks_same_passage(&item.highlight.text_content, &draft.quote, &placement))
         {
             Some(item) => {
-                // A highlight stored before positions were known is drawn from now on.
                 if item.highlight.locator.is_none() {
                     self.ports
                         .highlights
@@ -246,8 +234,7 @@ impl McpServer {
         })
     }
 
-    /// Highlights a passage no highlight marks yet, answering with the highlight's id,
-    /// whether this call created it and whether it may already have a note.
+    /// The highlight's id, whether this call created it and whether it may have a note.
     async fn highlight_passage(
         &self,
         user_id: UserId,
@@ -255,8 +242,6 @@ impl McpServer {
         placement: QuotePlacement,
         color: HighlightColor,
     ) -> Result<(HighlightId, bool, bool), AppError> {
-        // The id comes from the passage's text, so every spelling of a quote that finds
-        // this passage names the same highlight.
         let highlight_id =
             HighlightId::for_passage(user_id, document_id, &comparable(&placement.text));
         let has_context =
@@ -278,23 +263,22 @@ impl McpServer {
             .await
         {
             Ok(creation) => Ok((creation.highlight.id, creation.created, false)),
-            // The id is derived from the passage, so it being taken with other content
-            // means a request for the same passage got there first with a different
-            // colour. That highlight is the one this call is about; whether it has a note
-            // is unknown, so none is written.
+            // A request for the same passage in another colour got there first. Whether it
+            // has a note is unknown, so none is written.
             Err(AppError::Domain(DomainError::Conflict { .. })) => Ok((highlight_id, false, true)),
             Err(error) => Err(error),
         }
     }
 }
 
-/// A highlight with a position marks the passage if it covers the same place; one stored
-/// before positions were known marks it if it holds the same words.
-fn marks_same_passage(item: &HighlightWithNote, placement: &QuotePlacement) -> bool {
-    match &item.highlight.locator {
-        Some(locator) => placement.marks_same_passage(locator),
-        None => comparable(&item.highlight.text_content) == comparable(&placement.text),
-    }
+/// The passage occurs once in the document, so a highlight of the same words marks it.
+fn marks_same_passage(held: &str, quote: &str, placement: &QuotePlacement) -> bool {
+    // The document's text runs two blocks together where a quote or a selection parts them.
+    let passage = [comparable(quote), comparable(&placement.text)];
+    // A PDF's text joins a word hyphenated across lines, and a selection does not.
+    let in_pdf = matches!(placement.locator, HighlightLocator::Pdf { .. });
+    passage.contains(&comparable(held))
+        || (in_pdf && passage.contains(&comparable(&held.replace("-\n", ""))))
 }
 
 fn placed(lookup: QuoteLookup, document_type: DocumentType) -> Result<QuotePlacement, AppError> {
@@ -330,8 +314,6 @@ fn placed(lookup: QuoteLookup, document_type: DocumentType) -> Result<QuotePlace
     }
 }
 
-/// The same failure again for another draft of the document that failed. What the caller
-/// can act on is kept word for word; anything else is reported as the failure it is.
 fn copy_of(error: &AppError) -> AppError {
     match error {
         AppError::Domain(DomainError::Validation { field, message }) => {
