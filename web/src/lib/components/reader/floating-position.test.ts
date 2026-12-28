@@ -22,14 +22,13 @@ describe('placeFloating', () => {
 	it('sits just above the selection, centred on it', () => {
 		const selection = { left: 300, top: 200, right: 500, bottom: 222 };
 		const position = placeFloating(selection, bar, area);
-		expect(position).toEqual({ left: 280, top: 158, side: 'above' });
+		expect(position).toEqual({ left: 280, top: 158 });
 		expect(overlaps(barBox(position), selection)).toBe(false);
 	});
 
 	it('goes below the selection when there is no room above', () => {
 		const selection = { left: 300, top: 20, right: 500, bottom: 42 };
 		const position = placeFloating(selection, bar, area);
-		expect(position.side).toBe('below');
 		expect(position.top).toBe(50);
 		expect(overlaps(barBox(position), selection)).toBe(false);
 	});

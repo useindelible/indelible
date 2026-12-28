@@ -13,7 +13,6 @@ export interface Size {
 export interface FloatingPosition {
 	left: number;
 	top: number;
-	side: 'above' | 'below';
 }
 
 const GAP = 8;
@@ -33,14 +32,14 @@ export function placeFloating(anchor: Box, size: Size, bounds: Box): FloatingPos
 	const minTop = bounds.top + MARGIN;
 	const maxTop = bounds.bottom - MARGIN - size.height;
 	const above = anchor.top - GAP - size.height;
-	if (above >= minTop) return { left, top: above, side: 'above' };
+	if (above >= minTop) return { left, top: above };
 
 	const below = anchor.bottom + GAP;
-	if (below <= maxTop) return { left, top: below, side: 'below' };
+	if (below <= maxTop) return { left, top: below };
 
 	// The anchor fills the area, so the bar has to cover part of it; the top edge
 	// keeps it nearest to where the selection starts.
-	return { left, top: Math.max(minTop, Math.min(above, maxTop)), side: 'above' };
+	return { left, top: Math.max(minTop, Math.min(above, maxTop)) };
 }
 
 /** `box` moved into the space of a container whose own box is `origin`. */
