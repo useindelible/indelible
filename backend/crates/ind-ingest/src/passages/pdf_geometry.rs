@@ -24,7 +24,8 @@ const ASCENT: f64 = 0.8;
 const BASELINE_DRIFT: f64 = 0.5;
 /// In font sizes: past a wider gap lies another column or cell.
 const LINE_GAP: f64 = 1.0;
-const SQUARE: f32 = 1e-3;
+/// A crooked scan drifts a third of a line's height across the page at most, and stays on it.
+const SQUARE: f32 = 1e-2;
 
 /// A rectangle in unrotated page space, as corners.
 #[derive(Clone, Copy)]

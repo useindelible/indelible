@@ -74,6 +74,7 @@ async fn a_quote_is_boxed_where_it_shows_however_its_page_and_line_are_turned() 
     pages.push(PdfPage::letter(vec![
         PdfLine::new("Slanted words", 300.0, 400.0).turned(45),
         PdfLine::new("Leaning words", 72.0, 600.0).turned(3),
+        PdfLine::new("Scanned words", 72.0, 200.0).turned(0.4),
     ]));
     let document = upload(&web, build_pdf(&pages), "turns.pdf", "application/pdf").await;
 
@@ -83,9 +84,10 @@ async fn a_quote_is_boxed_where_it_shows_however_its_page_and_line_are_turned() 
         ("Hidden words", ""),
         ("Slanted words", "could not be worked out"),
         ("Leaning words", "could not be worked out"),
+        ("Scanned words", ""),
     ]);
     let highlights = quote((&mcp, &web), &document, &asked).await;
-    assert_eq!(highlights.len(), 17, "{highlights:?}");
+    assert_eq!(highlights.len(), 18, "{highlights:?}");
     let on_page = |page: usize| {
         highlights
             .iter()
