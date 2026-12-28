@@ -75,9 +75,7 @@ impl DocumentContentService {
     }
 }
 
-/// The document's text as a reader or an export should see it: Markdown where the document
-/// has rendered HTML, and the stored plain text otherwise, which is all a PDF or an EPUB has
-/// to offer. Never checks ownership; callers that serve a user settle that first.
+/// Never checks ownership; callers that serve a user settle that first.
 pub async fn load_document_content(
     content: &dyn PreparedContentProvider,
     document_id: DocumentId,

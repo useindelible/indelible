@@ -16,8 +16,7 @@ if [[ ! -f "$binary" ]]; then
 fi
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# Names carry the target and no version, so that a stable link to the latest
-# release's file keeps working from one release to the next.
+# No version in the name, so a link to the latest release's file keeps working.
 name="ind-$target"
 
 mkdir -p "$output_dir"
@@ -33,8 +32,7 @@ if [[ "$target" == *windows* ]]; then
 else
   cp "$binary" "$staging/$name/ind"
   archive="$name.tar.gz"
-  # macOS tar would otherwise add ._ resource files and extended attributes
-  # that GNU tar on Linux unpacks as clutter or warns about.
+  # Keeps macOS resource files and attributes out, which GNU tar warns about.
   COPYFILE_DISABLE=1 tar --no-xattrs -C "$staging" -czf "$staging/$archive" "$name"
 fi
 mv "$staging/$archive" "$output_dir/"

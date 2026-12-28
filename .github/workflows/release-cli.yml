@@ -1,10 +1,7 @@
 name: Release CLI Binaries
 
-# Builds the `ind` command line for each platform and runs it where the runner
-# can. A pull request that could change the binary gets the same build with no
-# release attached, so a platform that stopped building is found then and not
-# on release day. Started by hand with the tag of a draft release, it builds
-# that tag and attaches the archives. Kept apart from Prepare Release so that a
+# A pull request only builds; started by hand with the tag of a draft release,
+# it also attaches the archives. Kept apart from Prepare Release so that a
 # platform that fails to build cannot hold up the release itself.
 on:
   workflow_dispatch:
