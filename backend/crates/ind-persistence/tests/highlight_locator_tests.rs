@@ -75,14 +75,13 @@ async fn a_position_is_written_only_where_there_is_none() {
         unplaced.iter().map(|item| item.id).collect::<Vec<_>>(),
         [highlight.id]
     );
-    let documents = || repo.documents_with_unplaced_highlights(None, 10);
-    assert_eq!(documents().await.unwrap(), [document.id]);
 
     assert!(place(at(0)).await);
     let placed = read().await;
     assert_eq!(placed.0, Some(at(0)));
     assert_eq!(events().await, 1);
-    assert!(documents().await.unwrap().is_empty());
+    let unplaced = repo.list_unplaced_on_document(document.id).await.unwrap();
+    assert!(unplaced.is_empty());
 
     assert!(!place(at(8)).await);
     assert_eq!(read().await, placed);

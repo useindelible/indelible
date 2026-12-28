@@ -15,7 +15,7 @@ const PAGE: &str = "<article><h1>Two Rules</h1>\
     <p>The rule is simple, and it holds.</p></article>";
 
 /// A page saved from the extension, with the copy the reader shows.
-pub(super) async fn saved_page(scenario: &SaveScenario) -> (String, String, String) {
+async fn saved_page(scenario: &SaveScenario) -> (String, String, String) {
     let client = scenario.extension_client();
     let saved = assert_json_response(
         client
@@ -51,7 +51,7 @@ pub(super) async fn saved_page(scenario: &SaveScenario) -> (String, String, Stri
     (entry, document_id_from_response(&saved), copy)
 }
 
-pub(super) async fn highlight(scenario: &SaveScenario, entry: &str, body: Value) -> Value {
+async fn highlight(scenario: &SaveScenario, entry: &str, body: Value) -> Value {
     assert_json_response(
         scenario
             .extension_client()

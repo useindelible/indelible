@@ -148,10 +148,4 @@ pub trait HighlightRepository: Send + Sync {
         locator: &HighlightLocator,
         effects: MutationSideEffects,
     ) -> Result<bool, AppError>;
-
-    async fn documents_with_unplaced_highlights(
-        &self,
-        after: Option<DocumentId>,
-        limit: i64,
-    ) -> Result<Vec<DocumentId>, AppError>;
 }

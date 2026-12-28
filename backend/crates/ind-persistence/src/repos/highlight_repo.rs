@@ -314,13 +314,4 @@ impl HighlightRepository for PgHighlightRepository {
     ) -> Result<bool, AppError> {
         self.set_locator_impl(id, user_id, locator, effects).await
     }
-
-    async fn documents_with_unplaced_highlights(
-        &self,
-        after: Option<DocumentId>,
-        limit: i64,
-    ) -> Result<Vec<DocumentId>, AppError> {
-        self.documents_with_unplaced_highlights_impl(after, limit)
-            .await
-    }
 }

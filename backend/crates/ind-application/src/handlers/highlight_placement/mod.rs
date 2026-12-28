@@ -1,5 +1,3 @@
-mod backfill;
-
 #[cfg(test)]
 mod tests;
 
@@ -16,8 +14,6 @@ use crate::repos::event::MutationSideEffects;
 use crate::repos::highlight::HighlightRepository;
 use crate::repos::lifecycle_outbox::search_reindex_document_outbox;
 use crate::repos::prepared_content::PassageFinder;
-
-pub use backfill::{HighlightPlacementBackfill, PlacementBackfillStats};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct PlacementReport {

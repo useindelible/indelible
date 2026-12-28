@@ -8,17 +8,13 @@ use ind_domain::{
 };
 use ind_persistence::repos::{PgDocumentAssetRepository, PgHighlightRepository};
 use ind_test_support::{DocumentFactory, build_epub};
-use ind_worker::jobs::highlight_placement::run_highlight_placement_backfill;
 use reqwest::StatusCode;
 use reqwest::multipart::{Form, Part};
 use serde_json::json;
 
-use super::common::{
-    SaveScenario, assert_json_response, build_worker_context, dispatch_pending_jobs,
-};
-use super::highlight_placement_tests::{highlight, saved_page};
+use super::common::{SaveScenario, assert_json_response, dispatch_pending_jobs};
 use super::mcp_support::McpFixture;
-use super::placement_support::{by_id, place_again, slice, synced_highlights, unplaced, updates};
+use super::placement_support::{place_again, slice, synced_highlights, updates};
 
 #[tokio::test]
 async fn a_book_made_again_leaves_a_highlight_with_a_position_as_it_is() {
@@ -72,41 +68,6 @@ async fn a_book_made_again_leaves_a_highlight_with_a_position_as_it_is() {
 
     assert_eq!(synced_highlights(&web, document).await, before);
     assert_eq!(updates(&scenario.app, &stored).await, 0);
-}
-
-#[tokio::test]
-async fn the_one_pass_places_a_highlight_stored_before_positions_were_filled_in() {
-    let scenario = SaveScenario::new().await;
-    let (entry, document, copy) = saved_page(&scenario).await;
-    let old = highlight(&scenario, &entry, unplaced("has one owner", None, None)).await;
-    sqlx::query("DELETE FROM job_outbox WHERE job_type = $1")
-        .bind(HIGHLIGHT_PLACE_DOCUMENT)
-        .execute(scenario.app.pool())
-        .await
-        .unwrap();
-    let ctx = build_worker_context(&scenario.app);
-    let pass = || {
-        run_highlight_placement_backfill(
-            ctx.highlight_placement.clone().unwrap(),
-            ctx.highlight_repo.clone().unwrap(),
-            ctx.maintenance_task_repo.clone(),
-            "test-worker",
-        )
-    };
-
-    let stats = pass().await.unwrap().expect("the pass runs once");
-    assert_eq!((stats.documents, stats.placed, stats.failed), (1, 1, 0));
-    let web = scenario.web_client();
-    let placed = synced_highlights(&web, &document).await;
-    assert_eq!(slice(&copy, by_id(&placed, &old["id"])), "has one owner");
-
-    assert_eq!(
-        pass().await.unwrap(),
-        None,
-        "a finished pass does not run again"
-    );
-    assert_eq!(synced_highlights(&web, &document).await, placed);
-    assert_eq!(updates(&scenario.app, &old).await, 1);
 }
 
 #[tokio::test]

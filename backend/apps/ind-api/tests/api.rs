@@ -27,7 +27,7 @@ mod api {
     mod feed_route_permission_tests;
     mod feed_subscription_journey_tests;
     mod highlight_idempotency_tests;
-    mod highlight_placement_pass_tests;
+    mod highlight_placement_reprocess_tests;
     mod highlight_placement_tests;
     mod highlight_text_quote_tests;
     mod integration_availability_tests;
