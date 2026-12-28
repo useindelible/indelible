@@ -19,6 +19,7 @@ ignore = [
     "RUSTSEC-2026-0370", # zvariant unmaintained
     "RUSTSEC-2026-0371", # zbus_names unmaintained
     "RUSTSEC-2026-0372", # zvariant_derive unmaintained
+    "RUSTSEC-2026-0724", # zbus drops its connection on an unknown header; fixed in 6.9, which needs keyring 5 (alpha)
 ]
 
 [licenses]

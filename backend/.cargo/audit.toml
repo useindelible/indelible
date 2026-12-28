@@ -19,4 +19,8 @@ ignore = [
     # it is never compiled; cargo-deny, which follows the resolved graph, does
     # not report it. sqlx 0.8 pins 0.30, the fix is in 0.39.
     "RUSTSEC-2026-0459",
+    # zbus closes its connection on a message header it does not know. Only the
+    # `ind` command line uses it, for one keychain call on Linux. The fix is in
+    # 6.9, which needs keyring 5, still an alpha.
+    "RUSTSEC-2026-0724",
 ]
