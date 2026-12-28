@@ -92,6 +92,22 @@ fn a_letter_matches_however_either_side_stores_it_and_other_letters_do_not() {
             "caf\u{e9}",
             "cafe\u{ad}\u{301}",
         ),
+        (
+            &plain("\u{1112}\u{1161}\u{11ab} geul"),
+            "\u{d55c}",
+            "\u{1112}\u{1161}\u{11ab}",
+        ),
+        (
+            &plain("\u{915}\u{94d}\u{937}\u{92e}"),
+            "\u{937}",
+            "\u{915}\u{94d}\u{937}",
+        ),
+        (
+            &plain("\u{1f469}\u{200d}\u{1f467}"),
+            "\u{1f467}",
+            "\u{1f467}",
+        ),
+        (&plain("one\r\ntwo"), "one two", "one\r\ntwo"),
         (&parted, "caf\u{e9}", "missing"),
         (&parted, "cafe", "cafe"),
     ] {

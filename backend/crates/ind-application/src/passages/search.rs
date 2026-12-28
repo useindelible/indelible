@@ -66,7 +66,7 @@ impl ReadableText {
         // the same characters of the text, and they come out one after another.
         matches.dedup_by_key(|&mut found| {
             self.units_of(found)
-                .map(|(first, last)| (first.section, first.origin, last.origin + last.len))
+                .map(|(first, last)| (first.section, first.place.start, last.place.end))
         });
         let chosen = match matches.as_slice() {
             [] => return Located::Missing,
@@ -137,10 +137,10 @@ impl ReadableText {
         }
         Located::Once(Found {
             section: first.section as usize,
-            start: first.origin as usize,
-            end: last.origin as usize + last.len as usize,
-            start_utf16: first.utf16 as usize,
-            end_utf16: last.utf16 as usize + last.len_utf16 as usize,
+            start: first.place.start as usize,
+            end: last.place.end as usize,
+            start_utf16: first.place.start_utf16 as usize,
+            end_utf16: last.place.end_utf16 as usize,
         })
     }
 }

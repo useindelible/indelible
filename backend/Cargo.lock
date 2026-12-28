@@ -3452,6 +3452,7 @@ dependencies = [
  "tokio",
  "tracing",
  "unicode-normalization",
+ "unicode-segmentation",
  "url",
  "uuid",
  "whatlang",

@@ -26,6 +26,7 @@ whatlang = { workspace = true }
 isolang = { workspace = true }
 aho-corasick = { workspace = true }
 unicode-normalization = { workspace = true }
+unicode-segmentation = { workspace = true }
 
 [dev-dependencies]
 base64 = { workspace = true }
