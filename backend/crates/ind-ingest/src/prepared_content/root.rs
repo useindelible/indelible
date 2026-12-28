@@ -66,7 +66,6 @@ pub(super) async fn try_readable_html(
     )))
 }
 
-/// The document's rendered HTML as plain text, when it has any.
 pub(super) async fn readable_html_text(
     assets: &[DocumentAsset],
     object_storage: Option<&Arc<dyn ObjectStorage>>,

@@ -33,10 +33,7 @@ pub const MAX_TAGS_PER_TARGET: usize = 20;
 /// The stored form of a set of tag names: trimmed, lowercased, blanks dropped
 /// and duplicates removed in first-seen order. The limit applies to what is
 /// left, so repeating a name never pushes a request over it.
-///
-/// The limit is enforced as names arrive, which bounds the duplicate scan: a
-/// request carrying far more names than the limit is refused after the first
-/// name past it instead of being deduplicated in full first.
+/// It is checked as names arrive, which bounds the duplicate scan.
 pub fn normalize_tag_names<I, S>(names: I) -> Result<Vec<String>, DomainError>
 where
     I: IntoIterator<Item = S>,
@@ -64,9 +61,7 @@ pub fn too_many_tags() -> DomainError {
     }
 }
 
-/// Whether adding `adding` to a target that carries `existing` would leave it
-/// over the limit. Names the target already has are free: repeating an add is
-/// allowed even on a target that an import left above the limit.
+/// Names the target already has are free, even on one an import left over the limit.
 pub fn tags_would_exceed_limit<'a>(
     existing: impl IntoIterator<Item = &'a str>,
     adding: &[String],

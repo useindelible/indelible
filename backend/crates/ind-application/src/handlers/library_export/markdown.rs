@@ -1,7 +1,3 @@
-//! One saved document as a Markdown file: YAML front matter, the document's text, the
-//! reader's note on it, then its highlights. Plain Markdown, so the file reads the same in
-//! any editor.
-
 use std::fmt::Write;
 
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -11,10 +7,7 @@ pub struct ExportedDocument<'a> {
     pub document: &'a Document,
     pub entry: &'a LibraryEntry,
     pub tags: Vec<String>,
-    /// The document's text, as Markdown where the document has it and as plain text
-    /// otherwise; `None` for a document that has none to offer.
     pub body: Option<String>,
-    /// The reader's own note on the document.
     pub note: Option<String>,
     pub highlights: Vec<ExportedHighlight>,
 }

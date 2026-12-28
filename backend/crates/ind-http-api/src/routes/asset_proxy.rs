@@ -220,8 +220,7 @@ pub async fn download_library_export(
         .map_err(ApiError::from)?;
 
     if state.config.asset_serving_mode == AssetServingMode::Presigned {
-        // The storage link is a second credential for the same file, so it must not
-        // outlive the signed link that led to it.
+        // The storage link is a second credential, so it must not outlive the signed link.
         let remaining = link
             .expires
             .saturating_sub(chrono::Utc::now().timestamp().max(0) as u64)

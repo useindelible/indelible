@@ -77,8 +77,7 @@ pub trait LibraryRepository: Send + Sync {
 
     /// Targeted triage transition (no whole-row write). Errors if the entry is missing or
     /// soft-deleted. Builds and commits `library_entry.triaged`/`.archived` from the returned row
-    /// in-tx; `effects` appends any extra caller-supplied events/outbox. An entry already in
-    /// `state` is returned unchanged and nothing is committed, `effects` included.
+    /// in-tx; `effects` appends any extra caller-supplied events/outbox. A repeat commits nothing.
     async fn set_triage_state(
         &self,
         id: LibraryEntryId,

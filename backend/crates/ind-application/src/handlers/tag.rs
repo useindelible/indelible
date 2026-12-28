@@ -475,9 +475,8 @@ impl TagOperations for TagService {
     }
 }
 
-/// Refuses an add the target has no room for before any tag is created for it, so a refused
-/// request leaves no unused tags behind. The repository repeats the check under a row lock,
-/// which is what holds when two requests race.
+/// Runs before any tag is created, so a refused add leaves no unused tags. The repository
+/// repeats the check under a row lock, which holds when two requests race.
 pub(crate) fn ensure_room_for(existing: &[Tag], adding: &[String]) -> Result<(), AppError> {
     if tags_would_exceed_limit(existing.iter().map(|tag| tag.name.as_str()), adding) {
         return Err(AppError::Domain(too_many_tags()));

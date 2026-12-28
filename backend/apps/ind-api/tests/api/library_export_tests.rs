@@ -207,7 +207,6 @@ async fn an_export_covers_only_what_changed_and_does_not_outlive_its_retention()
     assert_eq!(exported.len(), 1);
     assert_eq!(exported[0].0, "New.md");
 
-    // Highlighting an old document is a change to it, though its own row is untouched.
     highlight(&fixture.web_client(), &old.document_id, "body").await;
     let again = start(
         &fixture,
@@ -240,9 +239,7 @@ async fn an_export_covers_only_what_changed_and_does_not_outlive_its_retention()
     );
     assert_eq!(status(&fixture, &stalled_id).await["status"], "failed");
 
-    // The deadline runs from when a worker picked the export up, so time spent queued does
-    // not count against the build. A ZIP that finishes after its export was failed is not
-    // recorded, which is the worker's cue to delete it.
+    // The deadline runs from pickup, so time spent queued does not count against the build.
     let slow = start(&fixture, json!({}), StatusCode::ACCEPTED).await;
     let slow_id = slow["id"].as_str().unwrap().to_owned();
     sqlx::query(

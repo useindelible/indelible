@@ -176,9 +176,8 @@ impl PgTagRepository {
 }
 
 /// Rejects an add that would leave the target over the tag limit, and commits `effects` only
-/// when the membership changed so that repeating a call emits nothing. An add that changed
-/// nothing is never rejected: a target an import left over the limit can still be re-tagged
-/// with what it already has.
+/// when the membership changed so that repeating a call emits nothing. A repeated add is allowed
+/// even on a target that an import left over the limit.
 async fn finish(
     mut tx: Transaction<'_, Postgres>,
     change: TagChange,

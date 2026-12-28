@@ -235,8 +235,7 @@ impl McpServer {
 
         let limit = page_size(input.limit, 20, 50);
         // A cursor continues a keyword listing; the hybrid ranking has no pages to continue.
-        // Filters such as `tag:rust` are keyword search syntax that the hybrid ranking would
-        // read as plain words, so a query that carries one stays a keyword search.
+        // Hybrid ranking would read filters such as `tag:rust` as plain words.
         if may_use_ai
             && input.cursor.is_none()
             && !query.contains(':')
@@ -262,8 +261,7 @@ impl McpServer {
     }
 }
 
-/// The embedding provider is the user's own and can be slow or unreachable. A search waits
-/// this long for it before answering by keyword instead.
+/// The embedding provider is the user's own and can be slow or unreachable.
 const HYBRID_SEARCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
 fn search_result(hit: SearchHit) -> Option<SearchResult> {
@@ -306,9 +304,7 @@ impl McpServer {
         Ok(Some(self.saved_only(user_id, found.hits, limit).await?))
     }
 
-    /// Both search indexes cover every prepared document, including ones that only passed
-    /// through the feed and previews that are not documents yet. Only saved documents are
-    /// something the other tools can act on, so only those are returned.
+    /// The indexes also hold feed items and previews, which the other tools cannot act on.
     async fn saved_only(
         &self,
         user_id: UserId,

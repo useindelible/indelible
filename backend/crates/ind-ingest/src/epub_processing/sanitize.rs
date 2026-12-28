@@ -216,16 +216,13 @@ pub(super) fn sanitize_chapter_html(
     result
 }
 
-/// Copies an allowed element's attributes, decoded and escaped exactly once.
-/// Images referenced by `src` or `xlink:href` are inlined by `inline_image`.
+/// Values are decoded and escaped exactly once.
 fn push_attributes(
     out: &mut String,
     element: &BytesStart<'_>,
     mut inline_image: impl FnMut(&str) -> Option<String>,
 ) {
     for attr in element.attributes().flatten() {
-        // A value whose references cannot be resolved is dropped rather than
-        // copied through undecoded.
         let Some(value) = attr_value(&attr) else {
             continue;
         };
@@ -315,8 +312,7 @@ fn escape_attr(text: &str) -> String {
 }
 
 fn is_safe_uri(val: &str, attr_name: &str) -> bool {
-    // Browsers ignore leading and trailing C0 controls and spaces and drop tab,
-    // CR and LF anywhere in a URL, so `java\tscript:` still runs as script.
+    // Browsers trim C0 controls and drop tab, CR and LF, so `java\tscript:` still runs.
     let url: String = val
         .trim_matches(|c: char| c <= ' ')
         .chars()

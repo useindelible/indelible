@@ -42,8 +42,6 @@ pub(super) async fn load_text_asset(
     String::from_utf8(bytes).map_err(|err| AppError::Repository(Box::new(err)))
 }
 
-/// The document's extracted text, when its asset is in one of the `usable` states and
-/// holds any text.
 pub(super) async fn load_extracted_text(
     assets: &[DocumentAsset],
     object_storage: Option<&Arc<dyn ObjectStorage>>,

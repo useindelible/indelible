@@ -19,7 +19,6 @@ const CLIENT_ID: &str = "indelible";
 const NONCE: &str = "nonce-from-the-authorization-request";
 const ACCESS_TOKEN: &str = "provider-access-token";
 
-/// A fresh Ed25519 key, wrapped as the PKCS#8 PEM openidconnect accepts.
 fn ed25519_key(kid: &str) -> CoreEdDsaPrivateSigningKey {
     const PKCS8_ED25519_PREFIX: [u8; 16] = [
         0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04,
@@ -67,8 +66,6 @@ fn id_token(issuer: &str, key: &CoreEdDsaPrivateSigningKey) -> String {
         .to_owned()
 }
 
-/// Mounts discovery and JWKS for `published`, and a token endpoint that
-/// answers each authorization code with the ID token mapped to it.
 async fn mount_provider(
     server: &MockServer,
     published: &CoreEdDsaPrivateSigningKey,
@@ -123,8 +120,7 @@ fn flow(nonce: &str) -> OidcFlow {
 #[tokio::test]
 async fn id_tokens_are_accepted_only_when_signed_by_the_published_key_for_this_nonce() {
     let published = ed25519_key("signing-key");
-    // Same key id as the published key, so verification reaches the signature
-    // check instead of failing to find a key.
+    // The published key id, so verification fails on the signature, not on a missing key.
     let stranger = ed25519_key("signing-key");
     let server = MockServer::start().await;
     let issuer = server.uri();

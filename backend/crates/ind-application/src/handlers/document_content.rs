@@ -101,8 +101,7 @@ impl DocumentContentOperations for DocumentContentService {
 
 const CONTEXT_CHARS: usize = 32;
 
-/// One compared character: where it sits in the folded characters and in the original
-/// text, and whether a space between two words comes before it.
+/// `at` indexes the folded characters, `origin` the original text.
 #[derive(Clone, Copy)]
 struct Unit {
     at: usize,
@@ -110,12 +109,8 @@ struct Unit {
     spaced: bool,
 }
 
-/// Text as quotes are compared. A quote copied out of a rendered page differs from the
-/// stored text at line breaks, in typographic quotes and dashes, and in the spaces the
-/// stored text has around inline markup ("one owner ." for `one <b>owner</b>.`). So
-/// whitespace runs count as one space, typographic quotes and dashes fold to their plain
-/// forms, and a space is kept only where it separates two words: next to punctuation it
-/// says nothing.
+/// Quotes copied from a rendered page differ from the stored text in line breaks, typographic
+/// marks and spaces around inline markup, so only spaces between two words are kept.
 struct Folded {
     letters: String,
     units: Vec<Unit>,
@@ -153,8 +148,6 @@ fn fold(text: &str) -> Folded {
     Folded { letters, units }
 }
 
-/// The text in its compared form, with the spaces that separate words. Two spellings of
-/// one passage that differ only in what comparison ignores give the same string.
 pub fn comparable(text: &str) -> String {
     let folded = fold(text);
     let mut comparable = String::with_capacity(text.len());
@@ -169,13 +162,11 @@ pub fn comparable(text: &str) -> String {
 
 enum Fit {
     Exact,
-    /// The text separates words the quote runs together, as the stored text does around
-    /// inline markup the quote was copied across.
+    /// The text has a space the quote lacks, as the stored text does around inline markup.
     Loose,
 }
 
-/// How a stretch of text with the quote's characters fits the quote's spacing. A space
-/// the quote puts between two words must be in the text: "now here" is not "nowhere".
+/// A space the quote has must be in the text: "now here" is not "nowhere".
 fn fit(text: &[Unit], quote: &[Unit]) -> Option<Fit> {
     let mut fit = Fit::Exact;
     for (text, quote) in text.iter().zip(quote).skip(1) {
@@ -188,8 +179,6 @@ fn fit(text: &[Unit], quote: &[Unit]) -> Option<Fit> {
     Some(fit)
 }
 
-/// Whether `quote` reads as `passage`: the same characters, every space the quote puts
-/// between two words also in the passage.
 pub fn quote_reads_as(quote: &str, passage: &str) -> bool {
     let (quote, passage) = (fold(quote), fold(passage));
     quote.letters == passage.letters && fit(&passage.units, &quote.units).is_some()
@@ -221,8 +210,7 @@ fn quote_presence(text: &str, quote: &str) -> QuotePresence {
                 .map_or(1, char::len_utf8);
     }
 
-    // A loose match only counts when there is no exact one, so a quote of "nowhere"
-    // finds the document's "nowhere" rather than its "now here".
+    // A quote of "nowhere" finds the document's "nowhere" rather than its "now here".
     let matches = if exact.is_empty() { loose } else { exact };
     match matches.as_slice() {
         [] => QuotePresence::Missing,

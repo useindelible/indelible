@@ -52,8 +52,6 @@ impl Passage {
     }
 }
 
-/// What a quote resolves to: the highlight the document already has of its passage, or
-/// the passage, not highlighted yet.
 enum Quoted {
     Highlighted {
         highlight_id: HighlightId,
@@ -71,10 +69,7 @@ struct Highlighted {
 impl McpServer {
     /// Highlights the quoted passage, or finds the highlight the document already has of
     /// it, so that repeating a call never stacks a second highlight on the same words.
-    ///
-    /// A highlight that already exists keeps the note it has: the caller asked to
-    /// highlight a passage, not to rewrite what someone wrote about it. Tags are only
-    /// ever added.
+    /// An existing highlight keeps its note: the caller asked to highlight, not to rewrite it.
     async fn highlight_quote(
         &self,
         user_id: UserId,
@@ -128,8 +123,7 @@ impl McpServer {
         })
     }
 
-    /// Highlights a passage no highlight covers yet, answering with the highlight's id,
-    /// whether this call created it and whether it may already have a note.
+    /// Returns the id, whether it was created, and whether it may already have a note.
     async fn highlight_passage(
         &self,
         user_id: UserId,
@@ -137,11 +131,8 @@ impl McpServer {
         passage: Passage,
         color: HighlightColor,
     ) -> Result<(HighlightId, bool, bool), AppError> {
-        // The passage and the words around it are the anchor: the reader finds it by its
-        // text when it renders the document, the way it re-places any highlight whose
-        // offsets have gone stale. The stored text is the document's own, since that is
-        // what the reader will be looking for, and the id comes from it too, so every
-        // spelling of the quote that finds this passage names the same highlight.
+        // The reader finds the passage by the stored text and its context. The id comes from the
+        // stored text too, so every spelling of the quote names the same highlight.
         let highlight_id =
             HighlightId::for_passage(user_id, document_id, &comparable_text(&passage.text));
         let request = CreateHighlightRequest {
@@ -161,21 +152,14 @@ impl McpServer {
             .await
         {
             Ok(creation) => Ok((creation.highlight.id, creation.created, false)),
-            // The id is derived from the passage, so it being taken with other content
-            // means a request for the same passage got there first with a different
-            // colour. That highlight is the one this call is about; whether it has a note
-            // is unknown, so none is written.
+            // Another request highlighted this passage first, in a different colour. Whether it has
+            // a note is unknown, so none is written.
             Err(AppError::Domain(DomainError::Conflict { .. })) => Ok((highlight_id, false, true)),
             Err(error) => Err(error),
         }
     }
 
-    /// The highlight the document already has of the quoted passage, or else the passage.
-    ///
-    /// A highlight whose text compares alike with the quote is that highlight, whether or
-    /// not the document's text can be read. Otherwise the quote is found in the document
-    /// first, since the same words can be spelled with or without the spaces the stored
-    /// text puts around inline markup.
+    /// A matching highlight is found even when the document's text cannot be read.
     async fn resolve_quote(
         &self,
         user_id: UserId,
@@ -188,8 +172,7 @@ impl McpServer {
             .list_highlights(user_id, document_id)
             .await?
             .into_iter()
-            // A bookmark is stored as a highlight of a whole page. It marks a place and is
-            // never the highlight of a quoted passage, whatever text it holds.
+            // A bookmark is stored as a highlight of a whole page, whatever text it holds.
             .filter(|item| item.highlight.color != BOOKMARK_COLOR)
             .collect();
         let highlighted = |item: &HighlightWithNote| Quoted::Highlighted {
@@ -212,9 +195,8 @@ impl McpServer {
             if comparable_text(text) == wanted {
                 return Ok(highlighted(item));
             }
-            // A highlight made in the reader holds the page's text, which runs together
-            // words the stored text separates around inline markup. Its text names this
-            // passage only if it leads to this passage and not to other words.
+            // The page's text can run together words the stored text separates, so it must also
+            // lead to this passage and not to other words.
             if quote_reads_as(text, &passage.text)
                 && passage.is(self
                     .ports
@@ -228,8 +210,6 @@ impl McpServer {
         Ok(Quoted::Passage(passage))
     }
 
-    /// The passage as the document has it, with the text just before and after it, once
-    /// the quote is known to occur exactly once.
     async fn quote_context(
         &self,
         user_id: UserId,

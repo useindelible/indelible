@@ -98,9 +98,7 @@ fn retain_token_methods(item: &mut Map<String, Value>) {
     }
 }
 
-/// States the permissions an operation needs in its description. They are carried in an
-/// extension field that reference renderers do not show, and a reader choosing what to
-/// grant a token has to be able to see them.
+/// Reference renderers do not show the extension field that carries the permissions.
 fn describe_permissions(operation: &mut Map<String, Value>) {
     let permissions: Vec<String> = operation
         .get(PERMISSIONS_EXTENSION)

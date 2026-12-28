@@ -48,8 +48,7 @@ pub(super) async fn download_zip(
             continue;
         }
 
-        // An entry name zip cannot decode is read lossily rather than failing
-        // the whole import, matching how zip 2 decoded names.
+        // An undecodable entry name is read lossily rather than failing the whole import.
         let path = match file.name() {
             Ok(name) => name.into_owned(),
             Err(_) => String::from_utf8_lossy(file.name_raw()).into_owned(),

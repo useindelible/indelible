@@ -5,9 +5,8 @@ pub(super) const MISSING_ENTRY_ID_SENTINEL: &str = "indelible:missing-entry-id";
 
 const NANOS_PER_SECOND: i128 = 1_000_000_000;
 
-/// feed-rs lists an item's `<comments>` and `wfw:commentRss` URLs among its
-/// links. They are dropped before ids are generated and before any caller
-/// reads `links.first()`, so an entry keeps the id and URL of its article.
+/// feed-rs lists `<comments>` and `wfw:commentRss` URLs among an item's links. They are
+/// dropped before ids are generated, so an entry keeps the id and URL of its article.
 pub(super) fn parse_feed(body: &[u8]) -> Result<Feed, String> {
     let parser = feed_rs::parser::Builder::new()
         .id_generator(|links, title, uri| {

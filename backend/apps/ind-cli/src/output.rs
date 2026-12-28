@@ -23,8 +23,7 @@ pub fn emit<T: Serialize>(json: bool, value: &T, text: impl FnOnce(&T) -> String
     }
 }
 
-/// `println!` panics when standard output is a pipe whose reader has gone, as in
-/// `ind list | head -1`. The reader has what it wanted, so that is a normal end.
+/// `println!` panics when the pipe's reader has gone, as in `ind list | head -1`.
 fn print_line(line: &str) -> Result<()> {
     match writeln!(std::io::stdout().lock(), "{line}") {
         Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {

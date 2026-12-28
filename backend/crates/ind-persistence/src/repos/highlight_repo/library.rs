@@ -43,9 +43,8 @@ impl PgHighlightRepository {
 
         // The words are matched with the `simple` configuration, which neither stems nor
         // drops stop words: a highlight is a quote, and a quote is searched for verbatim.
-        // A highlight and its note are searched as one text, so a query can match with
-        // some of its words in the quote and the rest in the note. A highlight counts as
-        // changed when its note did. Bookmarks share the table and are not highlights.
+        // Searched as one text, so a query can match partly in the quote and partly in the note.
+        // Bookmarks share the table and are not highlights.
         let rows = sqlx::query_as!(
             LibraryHighlightRow,
             r#"SELECT h.id, h.document_id AS "document_id!", h.user_id, h.color, h.text_content,

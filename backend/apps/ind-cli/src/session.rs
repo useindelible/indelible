@@ -24,7 +24,6 @@ impl Session {
     pub async fn connect(target: &Target) -> Result<Self> {
         let config = StreamableHttpClientTransportConfig::with_uri(format!("{}/mcp", target.url))
             .auth_header(target.key.clone());
-        // Without limits a server that stops answering hangs the command for good.
         // Redirects are not followed: the key is for this address and no other.
         let http = reqwest::Client::builder()
             .connect_timeout(CONNECT_TIMEOUT)

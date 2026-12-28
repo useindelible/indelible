@@ -46,8 +46,7 @@ impl PgLibraryRepository {
     ) -> Result<LibraryEntry, AppError> {
         let mut tx = self.pool.begin().await.map_err(map_library_error)?;
 
-        // Reading under a row lock tells a move from a repeat: an entry already in the
-        // requested state is returned as it is, with no `updated_at` bump and no event.
+        // A row lock tells a move from a repeat, which must not bump `updated_at` or emit events.
         let current = sqlx::query_as!(
             LibraryEntryRow,
             "SELECT id, user_id, document_id, saved_at, triage_state, is_favorite, \

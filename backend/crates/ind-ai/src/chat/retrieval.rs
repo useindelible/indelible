@@ -296,8 +296,6 @@ impl MilaChatService {
             })
     }
 
-    /// Plain text for single-document chat: the prepared text, or the text already stored for
-    /// the document when preparing it yields none.
     pub(super) async fn load_document_plain_text(
         &self,
         document_id: DocumentId,

@@ -98,8 +98,7 @@ impl McpServer {
         title: Option<String>,
         author: Option<String>,
     ) -> Result<Saved, ToolError> {
-        // Checked before the save, so a refused author never leaves a document behind that
-        // a retry would then find already saved and leave without one.
+        // Checked before the save, so a refused author leaves no document behind.
         let author_edit = author
             .map(|author| {
                 DocumentMetadataEdit {

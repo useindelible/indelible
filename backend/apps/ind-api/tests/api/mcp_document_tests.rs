@@ -125,7 +125,6 @@ async fn a_document_without_readable_content_or_owned_by_someone_else() {
     assert!(unknown.contains("no saved document"), "{unknown}");
 }
 
-/// Every asset row of the documents, each with the bytes its object holds.
 async fn stored_assets(fixture: &McpFixture, documents: &[DocumentId]) -> Vec<String> {
     let assets = PgDocumentAssetRepository::new(fixture.app.pool().clone());
     let storage = fixture.app.storage().await;
@@ -172,8 +171,7 @@ async fn reading_a_book_or_an_unextractable_pdf_writes_nothing() {
     )
     .await;
     let book: DocumentId = uploaded["document_id"].as_str().unwrap().parse().unwrap();
-    // A partial extraction holding text the chapters do not contain, so a read that
-    // re-extracts them shows, and a degraded extraction still counts as text.
+    // Text the chapters do not contain, so a read that re-extracts them shows.
     let extracted = assets
         .find_by_document_and_kind(book, ArchiveAssetKind::ExtractedText)
         .await

@@ -246,8 +246,7 @@ async fn words_apart_and_run_together_are_different_passages() {
         together["highlight_id"]
     );
 
-    // The reader's highlight holds the page's text, without the space the stored text
-    // has where the bold ends.
+    // The page's text has no space where the bold ends; the stored text does.
     let in_reader = highlight(&fixture.web_client(), &saved.document_id, "boldface").await;
     for quote in ["bold face", "boldface"] {
         let found = highlight_quote(quote).await;

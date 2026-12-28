@@ -104,8 +104,7 @@ pub async fn handle_library_export(
         )
         .await?;
     if !recorded {
-        // The export was failed as stalled while this ZIP was being built, so no row
-        // points at it and nothing would ever serve or expire it.
+        // The export was failed as stalled meanwhile, so nothing would ever serve or expire it.
         storage.delete(&object_key).await?;
     }
     Ok(())
@@ -170,20 +169,16 @@ async fn build_archive(ctx: &WorkerContext, export: &LibraryExport) -> Result<Ar
     Ok(Archive { bytes, documents })
 }
 
-/// What a reader has added to a document, and when the document or any of it last changed.
 struct Annotations {
     note: Option<String>,
     highlights: Vec<ExportedHighlight>,
     last_change: DateTime<Utc>,
 }
 
-/// Bookmarks are stored as highlights of a whole page; they mark a place and quote nothing,
-/// so they are not exported as highlights.
+/// Bookmarks are stored as highlights of a whole page but quote nothing, so they are left out.
 const BOOKMARK_COLOR: &str = "bookmark";
 
-/// A document counts as changed when it, its place in the library, its note, or any of its
-/// highlights or their notes changed. Highlighting an old article is a change to it, even
-/// though the article's own row is untouched.
+/// `last_change` covers the note and highlights, which leave the article's own row untouched.
 async fn annotations(
     ctx: &WorkerContext,
     highlights: &dyn HighlightRepository,
@@ -235,8 +230,7 @@ async fn annotations(
     })
 }
 
-/// File systems that fold case would let `Notes.md` overwrite `notes.md` on extraction, so
-/// names are compared without case.
+/// Compared without case: some file systems would let `Notes.md` overwrite `notes.md`.
 fn unique_name(taken: &mut HashSet<String>, title: &str) -> String {
     let stem = file_stem(title);
     let mut name = format!("{stem}.md");
@@ -272,11 +266,7 @@ async fn document_markdown(
     }))
 }
 
-/// Markdown where the document has readable HTML, and the extracted plain text otherwise,
-/// which is all a PDF or an EPUB has to offer.
-///
-/// A document whose stored text cannot be read is still worth exporting for its metadata
-/// and highlights; refusing the whole library over one bad asset is not.
+/// An unreadable asset costs the document its text, not the whole library its export.
 async fn document_text(
     content: &AssetBackedPreparedContentProvider,
     item: &LibraryEntryWithDocument,
@@ -323,10 +313,8 @@ pub async fn run_export_cleanup_loop(
     }
 }
 
-/// Removes exports past their retention: the ZIP first, then the row, so a failed delete
-/// leaves the row behind to be tried again instead of an object nothing points at. The ZIP
-/// is removed by its derived key whether or not the row recorded one, which also clears an
-/// upload whose worker died before it could record it.
+/// Deletes the ZIP before the row, so a failed delete is retried. The derived key also clears
+/// an upload whose worker died before recording it.
 pub async fn remove_expired_exports(
     exports: &dyn LibraryExportRepository,
     storage: &dyn ObjectStorage,

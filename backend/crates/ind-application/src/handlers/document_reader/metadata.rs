@@ -31,9 +31,6 @@ impl DocumentReaderService {
 
 impl DocumentMetadataEdit {
     /// Trims both fields. A blank title is refused; a blank author clears the author.
-    ///
-    /// Public so that a caller with other writes to make first can refuse a bad edit
-    /// before any of them is committed.
     pub fn normalized(self) -> Result<Self, AppError> {
         let edit = self;
         if edit.title.is_none() && edit.author.is_none() {

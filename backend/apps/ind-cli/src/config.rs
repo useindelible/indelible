@@ -60,8 +60,7 @@ pub fn normalize_url(raw: &str) -> Result<String> {
     }
 }
 
-/// Whether an API key sent to this address crosses a network unencrypted. Plain HTTP to
-/// the same machine never leaves it, which is how a local instance is normally reached.
+/// Plain HTTP to the same machine never leaves it, so it does not count.
 pub fn sends_key_in_the_clear(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("http://") else {
         return false;
@@ -77,8 +76,7 @@ pub fn sends_key_in_the_clear(url: &str) -> bool {
         || host.starts_with("127."))
 }
 
-/// The address in use, for commands that work without a key. The environment wins over
-/// what `ind login` remembered, so a script can point one run at another instance.
+/// The environment wins, so a script can point one run at another instance.
 fn chosen_url(
     from_environment: Option<String>,
     remembered: impl FnOnce() -> Result<Option<String>>,

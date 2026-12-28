@@ -9,11 +9,8 @@ pub(super) fn local_name(name: &str) -> &str {
     name.split_once(':').map_or(name, |(_, local)| local)
 }
 
-/// The reader reports `&amp;` and `&#38;` as their own events between the
-/// surrounding text, so text collectors must append them explicitly. EPUB
-/// chapters are XHTML written by HTML tools, so named references resolve
-/// against the HTML5 entity set (`&nbsp;`, `&mdash;`), as a browser would; a
-/// name outside it is dropped rather than failing the whole run of text.
+/// The reader reports references as events of their own, between the surrounding text. EPUBs
+/// use HTML5 names (`&nbsp;`); an unknown one is dropped rather than failing the whole text.
 pub(super) fn push_reference(out: &mut String, reference: &BytesRef<'_>) {
     match reference.resolve_char_ref() {
         Ok(Some(ch)) => out.push(ch),
@@ -26,10 +23,7 @@ pub(super) fn push_reference(out: &mut String, reference: &BytesRef<'_>) {
     }
 }
 
-/// An attribute value with its references resolved, HTML5 named entities
-/// included. A value holding a reference that cannot be resolved yields
-/// `None`, so callers skip it rather than use the still-escaped text as a path
-/// or URL.
+/// `None` when a reference cannot be resolved, so escaped text never serves as a path or URL.
 pub(super) fn attr_value(attr: &Attribute<'_>) -> Option<String> {
     attr.normalized_value(XmlVersion::Implicit1_0)
         .ok()
