@@ -5,4 +5,5 @@ mod search_document_fts_tests {
     mod common;
     mod cursor_pagination;
     mod podcast_preview;
+    mod text_limits;
 }

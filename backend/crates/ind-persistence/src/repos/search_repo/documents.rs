@@ -14,7 +14,7 @@ async fn insert_search_document(
         )
         VALUES (
             $1, $2, $3, $4, $5, $6, $7,
-            public.search_document_body_within(($11::text)::regconfig, $7, $6, $9, $10, $8),
+            public.indexable_body(($11::text)::regconfig, $8, $7, $6, $9, $10),
             $9, $10, ($11::text)::regconfig, $12, $13
         )
         "#,
@@ -54,7 +54,7 @@ impl PgSearchRepository {
             )
             VALUES (
                 $1, $2, $3, $4, $5, $6, $7,
-                public.search_document_body_within(($11::text)::regconfig, $7, $6, $9, $10, $8),
+                public.indexable_body(($11::text)::regconfig, $8, $7, $6, $9, $10),
                 $9, $10, ($11::text)::regconfig, $12, $13
             )
             ON CONFLICT (document_id, section_key) WHERE document_id IS NOT NULL DO UPDATE SET
