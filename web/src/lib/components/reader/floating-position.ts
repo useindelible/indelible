@@ -18,11 +18,6 @@ export interface FloatingPosition {
 const GAP = 8;
 const MARGIN = 8;
 
-/**
- * Top-left corner for a floating bar of `size` that points at `anchor`: centred on it,
- * just above it, or just below it when there is no room above, and always inside
- * `bounds`. All boxes share one coordinate space.
- */
 export function placeFloating(anchor: Box, size: Size, bounds: Box): FloatingPosition {
 	const minLeft = bounds.left + MARGIN;
 	const maxLeft = bounds.right - MARGIN - size.width;
@@ -37,12 +32,10 @@ export function placeFloating(anchor: Box, size: Size, bounds: Box): FloatingPos
 	const below = anchor.bottom + GAP;
 	if (below <= maxTop) return { left, top: below };
 
-	// The anchor fills the area, so the bar has to cover part of it; the top edge
-	// keeps it nearest to where the selection starts.
+	// The anchor fills the area; the top edge is nearest to where the selection starts.
 	return { left, top: Math.max(minTop, Math.min(above, maxTop)) };
 }
 
-/** `box` moved into the space of a container whose own box is `origin`. */
 export function relativeTo(box: Box, origin: Box): Box {
 	return {
 		left: box.left - origin.left,
@@ -52,7 +45,6 @@ export function relativeTo(box: Box, origin: Box): Box {
 	};
 }
 
-/** The part of `box` inside the window, where a fixed bar can be seen. */
 export function visiblePart(box: Box, viewport: Size): Box {
 	return {
 		left: Math.max(box.left, 0),

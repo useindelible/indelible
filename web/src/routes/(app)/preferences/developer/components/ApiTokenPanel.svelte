@@ -134,8 +134,7 @@
 					{$t('prefs_developer_no_tokens')}
 				</div>
 			{:else}
-				<!-- Narrow cards lay this table out as a grid, and some screen readers drop a
-				     table's meaning once its display changes, so each part states its role. -->
+				<!-- Some screen readers drop a table's meaning once its display changes. -->
 				<!-- svelte-ignore a11y_no_redundant_roles -->
 				<table class="table" role="table">
 					<!-- svelte-ignore a11y_no_redundant_roles -->
@@ -493,8 +492,6 @@
 		}
 	}
 
-	/* Five columns stop fitting here, and a table that pans hides Revoke off to the
-	   side. Each token becomes a card instead, with Revoke beside its name. */
 	@container settings-card (max-width: 639px) {
 		.table,
 		tbody {
@@ -553,8 +550,7 @@
 			width: auto;
 		}
 
-		/* The column headers stay in the table for screen readers; the visible label
-		   is decoration, so it carries empty alternative text. */
+		/* Screen readers already get the column headers, so the label reads as empty. */
 		td[data-label]::before {
 			content: attr(data-label) / '';
 			display: block;

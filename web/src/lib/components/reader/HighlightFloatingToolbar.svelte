@@ -4,9 +4,7 @@
 	import { t } from '$lib/i18n';
 
 	interface Props {
-		/** The selection, in the space of the toolbar's positioned parent. */
 		anchor: Box;
-		/** The reading area, in the same space. */
 		bounds: Box;
 		colors: HighlightColorOption[];
 		showTagAction: boolean;

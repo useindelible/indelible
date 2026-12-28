@@ -4,24 +4,16 @@ const BLOCK_ELEMENTS: ReadonlySet<string> = new Set(blockElements);
 const COLLAPSIBLE_WHITESPACE = /^[ \t\n\r\f]*$/;
 
 export interface LayoutRules {
-	/** Whether the element is laid out as a block. */
 	isBlock: (element: Element) => boolean;
-	/** Whether text inside the element keeps its whitespace, as in `pre`. */
 	keepsWhitespace: (element: Element) => boolean;
 }
 
-/** Layout as the HTML defaults give it, read from the markup alone. */
 export const DEFAULT_LAYOUT: LayoutRules = {
 	isBlock: (element) => BLOCK_ELEMENTS.has(element.localName),
 	keepsWhitespace: (element) => element.closest('pre, textarea') !== null
 };
 
-/**
- * Whitespace-only text the browser does not draw: it sits at the start or end of a
- * block, between a block and anything else, or after a line break. A highlight mark
- * around it would paint an empty line, so highlighters leave it unwrapped; it still
- * counts in the text index, so offsets do not move.
- */
+/** A mark around whitespace the page does not draw would paint a bar in the gap. */
 export function isCollapsedWhitespace(node: Text, layout: LayoutRules = DEFAULT_LAYOUT): boolean {
 	if (!COLLAPSIBLE_WHITESPACE.test(node.data)) return false;
 	const parent = node.parentElement;

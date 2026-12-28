@@ -4,19 +4,12 @@ export interface HighlightHover {
 	highlightId: string;
 	clientX: number;
 	clientY: number;
-	/** The hovered line of the highlight, in window coordinates. */
 	anchor: Box;
-	/** The part of the reading area inside the window. */
 	bounds: Box;
 }
 
 const MENUS = '.highlight-context-menu, .highlight-tag-picker';
 
-/**
- * Calls `onEnter` when the pointer moves onto a highlight in `container`, and `onLeave`
- * when it moves off one to anything but another highlight or the highlight menus.
- * Returns the function that stops watching.
- */
 export function watchHighlightHover(
 	container: HTMLElement,
 	onEnter: (hover: HighlightHover) => void,

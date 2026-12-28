@@ -1,10 +1,6 @@
-/**
- * Moves focus to a card that just appeared and scrolls it into view. The scroll waits
- * for running CSS transitions, because the form collapsing above the card moves it
- * while the transition plays.
- */
 export async function revealIntoView(node: HTMLElement): Promise<void> {
 	node.focus({ preventScroll: true });
+	// The form collapsing above the card moves it until its transition ends.
 	await Promise.allSettled(runningTransitions(node.ownerDocument).map((t) => t.finished));
 	if (!node.isConnected) return;
 	const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;

@@ -4,9 +4,7 @@
 	import { t } from '$lib/i18n';
 
 	interface Props {
-		/** The hovered line of the highlight, in window coordinates. */
 		anchor: Box;
-		/** The visible reading area, in window coordinates. */
 		bounds: Box;
 		colors: HighlightColorOption[];
 		activeColor: string | null;

@@ -26,8 +26,6 @@ class ReaderBlockElementsTest {
         assertContains(READER_BRIDGE_JS, "if (isCollapsedWhitespace(node)) continue;")
     }
 
-    // Gradle runs JVM tests from the module directory; walking up finds the repository
-    // root however deep the module sits.
     private fun sharedBlockElementsFile(): File =
         generateSequence(File("").absoluteFile) { it.parentFile }
             .map { File(it, "shared/block-elements.json") }

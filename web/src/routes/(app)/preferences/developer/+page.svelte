@@ -102,8 +102,7 @@
 	}
 
 	async function refreshTokens() {
-		// Only the first load shows the loading row; a reload after a change keeps the
-		// table in place so the page does not jump under the user.
+		// A reload keeps the table in place so the page does not jump.
 		tokensLoading = tokens.length === 0;
 		tokensError = null;
 		const res = await loadApiTokens();
@@ -430,8 +429,7 @@
 		margin: 0 auto;
 	}
 
-	/* The settings pane is a size container: its width, not the window's, decides,
-	   since the app sidebar and settings nav take room on wide windows too. */
+	/* The app sidebar and settings nav make this pane narrow on wide windows too. */
 	@container (max-width: 720px) {
 		.settings-body {
 			padding: 24px 20px 16px;

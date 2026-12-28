@@ -134,8 +134,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* Too narrow for one line: the event and its outcome stay on the first line, the
-	   target and latency move under them. */
 	@container delivery-list (max-width: 479px) {
 		.delivery {
 			grid-template-columns: auto minmax(0, 1fr) auto;

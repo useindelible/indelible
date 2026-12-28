@@ -133,8 +133,6 @@
 </div>
 
 <style>
-	/* The ledger answers to its own width: in the settings pane it is narrow on wide
-	   windows too, where the app sidebar and settings nav take the room. */
 	.perm {
 		display: flex;
 		flex-direction: column;

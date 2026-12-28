@@ -178,8 +178,7 @@ function wrapRange(containerEl: HTMLElement, hl: HighlightRange): void {
 	}
 }
 
-// Tailwind's preflight lays out media and embeds as blocks too, so whitespace beside
-// them collapses as it does beside a paragraph.
+// Tailwind's preflight lays out media and embeds as blocks too.
 const PREFLIGHT_BLOCKS: ReadonlySet<string> = new Set([
 	'audio',
 	'canvas',

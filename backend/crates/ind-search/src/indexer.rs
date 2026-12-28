@@ -92,9 +92,7 @@ impl SearchIndexer {
                 let chapter_highlights = chapter_highlights_by_section
                     .remove(&parent.key)
                     .unwrap_or_default();
-                // A chapter matches on its own words only. The book's title and author live on
-                // the whole-book row, so a search for them finds the book once, not once per
-                // chapter; results take their title from the document itself.
+                // Title and author stay on the whole-book row, so they find the book only once.
                 documents.push(cap_search_document(SearchDocument {
                     id: SearchDocumentId::new(),
                     source: SearchDocumentSource::Document { document_id },

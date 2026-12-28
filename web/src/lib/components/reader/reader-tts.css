@@ -1,5 +1,4 @@
-/* Classes tts-dom puts on the element being read aloud. The .reader-content prefix
-   keeps these rules above the reader's own paragraph margins, which they override. */
+/* The .reader-content prefix outranks the reader's own paragraph margins. */
 .reader-content .article-body .tts-active {
 	position: relative;
 	background: var(--tts-element-bg);

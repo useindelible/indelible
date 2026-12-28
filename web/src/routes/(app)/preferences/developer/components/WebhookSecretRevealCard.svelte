@@ -19,7 +19,7 @@
 </script>
 
 {#if secret}
-	<!-- A rotated secret replaces the shown one; the card takes focus again for it. -->
+	<!-- A rotated secret takes focus again. -->
 	{#key secret.raw_secret}
 		<div
 			class="reveal"

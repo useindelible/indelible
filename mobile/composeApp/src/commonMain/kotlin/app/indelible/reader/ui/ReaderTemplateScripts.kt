@@ -1,9 +1,6 @@
 package app.indelible.reader.ui
 
-/**
- * Elements laid out as blocks, in step with `shared/block-elements.json`, which the web
- * reader and the extension read; a JVM test fails when the two differ.
- */
+/** A JVM test keeps this in step with `shared/block-elements.json`. */
 internal val READER_BLOCK_ELEMENTS: List<String> =
     listOf(
         "address",
@@ -373,9 +370,7 @@ internal val READER_BRIDGE_JS: String =
   var BLOCK_ELEMENTS = $READER_BLOCK_ELEMENTS_JS;
   var COLLAPSIBLE_WHITESPACE = /^[ \t\n\r\f]*$/;
 
-  // Whitespace-only text the page does not draw: at the start or end of a block,
-  // beside a block or after a line break. A mark around it would paint an empty line
-  // between paragraphs; it stays in nodeMap, so offsets do not move.
+  // A mark around whitespace the page does not draw would paint a bar in the gap.
   function isCollapsedWhitespace(node) {
     if (!COLLAPSIBLE_WHITESPACE.test(node.data)) return false;
     var parent = node.parentElement;

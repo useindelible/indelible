@@ -489,8 +489,6 @@
 		left: 19px;
 	}
 
-	/* Too narrow for one line: the event count, status and delivery rail move under
-	   the address instead of squeezing it to nothing. */
 	@container webhook-endpoint (max-width: 560px) {
 		.endpoint-row {
 			grid-template-columns: 24px auto auto minmax(0, 1fr);

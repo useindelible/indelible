@@ -94,8 +94,7 @@
 </div>
 
 <style>
-	/* clip, not hidden: a hidden box can still be scrolled by focus or scrollIntoView,
-	   which slid the whole app sideways over the overhanging blobs. */
+	/* clip, not hidden: focus or scrollIntoView can still scroll a hidden box. */
 	.library-shell {
 		display: flex;
 		width: 100%;

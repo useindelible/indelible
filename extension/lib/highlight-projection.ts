@@ -29,8 +29,7 @@ export interface ProjectionResult {
 const MARK_ATTR = 'data-indelible-highlight-id'
 const STYLE_ID = 'indelible-highlight-projection-style'
 
-// A site may lay out any element as a block, so on a live page the decision reads the
-// computed style; the markup defaults apply only where there is no window to ask.
+// A site may lay out any element as a block, so its computed style decides.
 const PAGE_LAYOUT: LayoutRules = {
   isBlock: (element) => {
     const display = element.ownerDocument.defaultView?.getComputedStyle(element).display
