@@ -42,3 +42,26 @@ EXCEPTION WHEN program_limit_exceeded THEN
     RETURN left(body, 36000);
 END;
 $$;
+
+CREATE OR REPLACE FUNCTION public.sync_document_search_configs() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    target_config regconfig;
+BEGIN
+    target_config := public.fts_config_for_language(NEW.language);
+    UPDATE public.content_vectors
+    SET search_config = target_config,
+        content = public.indexable_body(target_config, content)
+    WHERE document_id = NEW.id
+      AND search_config IS DISTINCT FROM target_config;
+    UPDATE public.search_documents
+    SET search_config = target_config,
+        body_text = public.indexable_body(
+            target_config, body_text, title, section_title, highlight_text, metadata_text
+        )
+    WHERE document_id = NEW.id
+      AND search_config IS DISTINCT FROM target_config;
+    RETURN NEW;
+END;
+$$;

@@ -111,3 +111,48 @@ async fn an_ordinary_book_is_searchable_to_its_last_word() {
         .unwrap();
     assert_eq!(hits.len(), 1);
 }
+
+#[tokio::test]
+async fn text_that_outgrows_the_limit_in_another_language_does_not_block_the_change() {
+    let db = TestDb::new().await;
+    let pool = db.pool().clone();
+    let user = UserFactory::default().insert(&pool).await;
+    let search = PgSearchRepository::new(pool.clone());
+    let saved = SavedDocumentFactory::new(user.id).insert(&pool).await;
+    // English stems each trio to one word; other languages keep all three.
+    let letter = |n: u32| char::from(b'a' + (n % 26) as u8);
+    let trios: String = (0..45_000_u32)
+        .map(|n| {
+            let stem: String = [n, n / 26, n / 676, n / 17_576]
+                .map(letter)
+                .iter()
+                .collect();
+            format!("ba{stem}ks ba{stem}ked ba{stem}king ")
+        })
+        .collect();
+    search
+        .replace_search_documents_for_document(
+            saved.document_id,
+            &[search_document(
+                user.id,
+                saved.document_id,
+                "Logbook",
+                &format!("lighthouse {trios}"),
+                "english",
+            )],
+        )
+        .await
+        .unwrap();
+
+    sqlx::query("UPDATE documents SET language = 'fr' WHERE id = $1")
+        .bind(saved.document_id.into_uuid())
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let hits = search
+        .search_fts(&query(user.id, "lighthouse"))
+        .await
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+}
