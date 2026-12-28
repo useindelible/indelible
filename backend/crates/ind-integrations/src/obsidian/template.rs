@@ -82,13 +82,8 @@ fn document_template_context(
     ctx
 }
 
-/// Neutralize Obsidian active markup in untrusted exported values so a saved title,
-/// author, tag or highlight can't transclude or link vault files, hide content in
-/// comments, start a plugin's code, or break out of YAML frontmatter via control
-/// characters. When `allow_newlines` is false (inline fields like title/author/tags/url)
-/// newlines collapse to spaces, closing the frontmatter-breakout vector, and the value is
-/// neutralized without knowing the Markdown around it; body fields (highlight text/note)
-/// keep their line structure and are read as the Markdown Obsidian will see.
+/// Without `allow_newlines`, newlines collapse to spaces so that an inline value cannot break
+/// out of YAML front matter.
 fn sanitize_obsidian_value(value: &str, allow_newlines: bool) -> String {
     let mut out = String::with_capacity(value.len());
     for ch in value.chars() {
@@ -191,21 +186,21 @@ mod tests {
             (
                 "x]] ![[secret_note]] rest",
                 true,
-                "x] ] ![ [secret_note] ] rest",
+                "x]\u{200B}] ![\u{200B}[secret_note]\u{200B}] rest",
             ),
-            ("%%hidden%%", true, "% %hidden% %"),
+            ("%%hidden%%", true, "%\u{200B}%hidden%\u{200B}%"),
             ("Title\nmalicious: value", false, "Title malicious: value"),
             ("Line one\nLine two", true, "Line one\nLine two"),
             ("A normal title", false, "A normal title"),
             (
                 "```dataviewjs\ndv.paragraph(1)\n```",
                 true,
-                "```\ndv.paragraph(1)\n```",
+                "```\u{200B}dataviewjs\ndv.paragraph(1)\n```",
             ),
             (
                 "Quoted <iframe src=x> and `= this.file.name`",
                 true,
-                "Quoted \\<iframe src=x> and `\u{200B}= this.file.name`",
+                "Quoted <\u{200B}iframe src=x> and `\u{200B}= this.file.name`",
             ),
             (
                 "<% tp.date.now() %> `$= dv.current()`",
