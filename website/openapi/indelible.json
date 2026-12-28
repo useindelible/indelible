@@ -413,10 +413,10 @@
           "source_locator": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
               },
               {
-                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
+                "type": "null"
               }
             ]
           },
@@ -942,10 +942,10 @@
           "position": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ReadingPositionSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingPositionSchema"
+                "type": "null"
               }
             ]
           },
@@ -1211,10 +1211,10 @@
           "routing_default": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/DestinationDto"
               },
               {
-                "$ref": "#/components/schemas/DestinationDto"
+                "type": "null"
               }
             ]
           }
@@ -2124,10 +2124,10 @@
           "source_locator": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
               },
               {
-                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
+                "type": "null"
               }
             ]
           },
@@ -2206,20 +2206,20 @@
           "note": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/HighlightNoteResponse"
               },
               {
-                "$ref": "#/components/schemas/HighlightNoteResponse"
+                "type": "null"
               }
             ]
           },
           "source_locator": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
               },
               {
-                "$ref": "#/components/schemas/SourceLocatorSchemaFlat"
+                "type": "null"
               }
             ]
           },
@@ -2365,10 +2365,10 @@
           "readwise_report": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ReadwiseImportReportDto"
               },
               {
-                "$ref": "#/components/schemas/ReadwiseImportReportDto"
+                "type": "null"
               }
             ]
           },
@@ -2939,10 +2939,10 @@
           "filter_expression": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/FilterExpressionNode"
               },
               {
-                "$ref": "#/components/schemas/FilterExpressionNode"
+                "type": "null"
               }
             ]
           },
@@ -3514,10 +3514,10 @@
           "provenance": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/MilaDocumentProvenanceResponse"
               },
               {
-                "$ref": "#/components/schemas/MilaDocumentProvenanceResponse"
+                "type": "null"
               }
             ]
           },
@@ -3733,10 +3733,10 @@
           "settings": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ObsidianSettingsDto"
               },
               {
-                "$ref": "#/components/schemas/ObsidianSettingsDto"
+                "type": "null"
               }
             ]
           }
@@ -4420,10 +4420,10 @@
           "position": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ReadingPositionSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingPositionSchema"
+                "type": "null"
               }
             ]
           },
@@ -4467,10 +4467,10 @@
           "anchor": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ReadingAnchorSchemaFlat"
               },
               {
-                "$ref": "#/components/schemas/ReadingAnchorSchemaFlat"
+                "type": "null"
               }
             ]
           },
@@ -4922,20 +4922,20 @@
           "section": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SearchSectionResponse"
               },
               {
-                "$ref": "#/components/schemas/SearchSectionResponse"
+                "type": "null"
               }
             ]
           },
           "sender": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SearchEmbeddedSenderResponse"
               },
               {
-                "$ref": "#/components/schemas/SearchEmbeddedSenderResponse"
+                "type": "null"
               }
             ]
           },
@@ -4985,10 +4985,10 @@
           "entity_card": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SearchEntityCardResponse"
               },
               {
-                "$ref": "#/components/schemas/SearchEntityCardResponse"
+                "type": "null"
               }
             ]
           },
@@ -5665,20 +5665,20 @@
           "render_default": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/RenderDefaultDto"
               },
               {
-                "$ref": "#/components/schemas/RenderDefaultDto"
+                "type": "null"
               }
             ]
           },
           "routing_default": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/DestinationDto"
               },
               {
-                "$ref": "#/components/schemas/DestinationDto"
+                "type": "null"
               }
             ]
           }
@@ -5846,10 +5846,10 @@
           "filter_expression": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/FilterExpressionNode"
               },
               {
-                "$ref": "#/components/schemas/FilterExpressionNode"
+                "type": "null"
               }
             ]
           },
@@ -6437,7 +6437,7 @@
   "paths": {
     "/api/v1/assets/documents/{document_id}/tts/{session_id}/{chunk_file}": {
       "get": {
-        "description": "The URL is scoped by document, session, and stable chunk id so the same\n`chunk_id` can safely exist for multiple voices, formats, and speeds.",
+        "description": "The URL is scoped by document, session, and stable chunk id so the same\n`chunk_id` can safely exist for multiple voices, formats, and speeds.\n\nRequires the `ai:read` and `library:read` permissions.",
         "operationId": "stream_session_chunk_audio",
         "parameters": [
           {
@@ -6508,6 +6508,7 @@
     },
     "/api/v1/assets/documents/{document_id}/{asset_kind}": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "stream_document_asset",
         "parameters": [
           {
@@ -6568,6 +6569,7 @@
     },
     "/api/v1/collections": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_collections",
         "parameters": [
           {
@@ -6624,6 +6626,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "create_collection",
         "requestBody": {
           "content": {
@@ -6669,6 +6672,7 @@
     },
     "/api/v1/collections/{id}": {
       "delete": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "delete_collection",
         "parameters": [
           {
@@ -6706,6 +6710,7 @@
         ]
       },
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_collection",
         "parameters": [
           {
@@ -6750,6 +6755,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "update_collection",
         "parameters": [
           {
@@ -6809,6 +6815,7 @@
     },
     "/api/v1/collections/{id}/children": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_children",
         "parameters": [
           {
@@ -6876,6 +6883,7 @@
     },
     "/api/v1/collections/{id}/entries": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_collection_entries",
         "parameters": [
           {
@@ -6944,6 +6952,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "add_entry_to_collection",
         "parameters": [
           {
@@ -6996,6 +7005,7 @@
     },
     "/api/v1/collections/{id}/entries/{library_entry_id}": {
       "delete": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "remove_entry_from_collection",
         "parameters": [
           {
@@ -7044,6 +7054,7 @@
     },
     "/api/v1/documents/{document_id}": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_document_reader",
         "parameters": [
           {
@@ -7091,6 +7102,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "update_document_metadata",
         "parameters": [
           {
@@ -7153,6 +7165,7 @@
     },
     "/api/v1/documents/{document_id}/assets/{asset_kind}": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_document_asset",
         "parameters": [
           {
@@ -7211,6 +7224,7 @@
     },
     "/api/v1/documents/{document_id}/entities": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_document_entities",
         "parameters": [
           {
@@ -7260,7 +7274,7 @@
     },
     "/api/v1/documents/{document_id}/epub/chapters/{chapter_index}": {
       "get": {
-        "description": "Reads `epub_ch_{index}.html` from S3. The S3 key prefix is derived\nfrom the Epub asset record's key by stripping the `epub_toc.json` suffix.",
+        "description": "Reads `epub_ch_{index}.html` from S3. The S3 key prefix is derived\nfrom the Epub asset record's key by stripping the `epub_toc.json` suffix.\n\nRequires the `library:read` permission.",
         "operationId": "get_epub_chapter",
         "parameters": [
           {
@@ -7320,7 +7334,7 @@
     },
     "/api/v1/documents/{document_id}/epub/toc": {
       "get": {
-        "description": "Reads `epub_toc.json` from S3 via the Epub asset record.",
+        "description": "Reads `epub_toc.json` from S3 via the Epub asset record.\n\nRequires the `library:read` permission.",
         "operationId": "get_epub_toc",
         "parameters": [
           {
@@ -7373,6 +7387,7 @@
     },
     "/api/v1/documents/{document_id}/highlights": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_document_highlights",
         "parameters": [
           {
@@ -7420,6 +7435,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "create_document_highlight",
         "parameters": [
           {
@@ -7498,6 +7514,7 @@
     },
     "/api/v1/documents/{document_id}/mark-unread": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "mark_document_unread",
         "parameters": [
           {
@@ -7540,6 +7557,7 @@
     },
     "/api/v1/documents/{document_id}/note": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_document_note",
         "parameters": [
           {
@@ -7587,6 +7605,7 @@
         ]
       },
       "put": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "upsert_document_note",
         "parameters": [
           {
@@ -7659,6 +7678,7 @@
     },
     "/api/v1/documents/{document_id}/playback": {
       "get": {
+        "description": "Requires the `ai:read` permission.",
         "operationId": "get_document_playback_state",
         "parameters": [
           {
@@ -7708,6 +7728,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `ai:write` permission.",
         "operationId": "upsert_document_playback_state",
         "parameters": [
           {
@@ -7756,6 +7777,7 @@
     },
     "/api/v1/documents/{document_id}/progress": {
       "patch": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "update_document_progress",
         "parameters": [
           {
@@ -7811,6 +7833,7 @@
     },
     "/api/v1/documents/{document_id}/reading-events": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "append_reading_events",
         "parameters": [
           {
@@ -7876,6 +7899,7 @@
     },
     "/api/v1/documents/{document_id}/reprocess": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "reprocess_document",
         "parameters": [
           {
@@ -7928,7 +7952,7 @@
     },
     "/api/v1/documents/{document_id}/toc": {
       "get": {
-        "description": "Returns the derived outline for the document's readable content. `pending`\nmeans the outline is being derived (or the content is not readable yet);\nclients poll until `ready` or `none`.",
+        "description": "Returns the derived outline for the document's readable content. `pending`\nmeans the outline is being derived (or the content is not readable yet);\nclients poll until `ready` or `none`.\n\nRequires the `library:read` permission.",
         "operationId": "get_article_toc",
         "parameters": [
           {
@@ -7981,6 +8005,7 @@
     },
     "/api/v1/documents/{document_id}/tts/chunks/{chunk_id}": {
       "get": {
+        "description": "Requires the `ai:read` and `library:read` permissions.",
         "operationId": "resolve_document_tts_chunk",
         "parameters": [
           {
@@ -8043,6 +8068,7 @@
     },
     "/api/v1/documents/{document_id}/tts/sessions": {
       "post": {
+        "description": "Requires the `ai:use` and `library:read` permissions.",
         "operationId": "start_document_tts_session",
         "parameters": [
           {
@@ -8102,6 +8128,7 @@
     },
     "/api/v1/documents/{document_id}/tts/timestamp": {
       "get": {
+        "description": "Requires the `ai:read` and `library:read` permissions.",
         "operationId": "resolve_document_tts_timestamp",
         "parameters": [
           {
@@ -8171,6 +8198,7 @@
     },
     "/api/v1/email-aliases": {
       "get": {
+        "description": "Requires the `feeds:read` permission.",
         "operationId": "list_email_aliases",
         "responses": {
           "200": {
@@ -8204,6 +8232,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "create_email_alias",
         "requestBody": {
           "content": {
@@ -8255,6 +8284,7 @@
     },
     "/api/v1/email-aliases/{id}": {
       "delete": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "delete_email_alias",
         "parameters": [
           {
@@ -8297,6 +8327,7 @@
     },
     "/api/v1/email-senders": {
       "get": {
+        "description": "Requires the `feeds:read` permission.",
         "operationId": "list_email_senders",
         "parameters": [
           {
@@ -8358,6 +8389,7 @@
     },
     "/api/v1/email-senders/{id}": {
       "patch": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "update_email_sender",
         "parameters": [
           {
@@ -8420,6 +8452,7 @@
     },
     "/api/v1/email-senders/{id}/unsubscribe": {
       "post": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "unsubscribe_email_sender",
         "parameters": [
           {
@@ -8469,6 +8502,7 @@
     },
     "/api/v1/entities": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_entities",
         "parameters": [
           {
@@ -8541,6 +8575,7 @@
     },
     "/api/v1/entities/{id}": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_entity",
         "parameters": [
           {
@@ -8585,6 +8620,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "update_entity",
         "parameters": [
           {
@@ -8647,6 +8683,7 @@
     },
     "/api/v1/entities/{id}/documents": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_entity_documents",
         "parameters": [
           {
@@ -8717,6 +8754,7 @@
     },
     "/api/v1/entities/{id}/merge": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "merge_entity",
         "parameters": [
           {
@@ -8776,6 +8814,7 @@
     },
     "/api/v1/export/markdown": {
       "post": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "start_library_export",
         "requestBody": {
           "content": {
@@ -8837,6 +8876,7 @@
     },
     "/api/v1/export/markdown/{export_id}": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_library_export",
         "parameters": [
           {
@@ -8889,6 +8929,7 @@
     },
     "/api/v1/export/obsidian/artifacts/{artifact_id}": {
       "get": {
+        "description": "Requires the `obsidian:sync` permission.",
         "operationId": "download_obsidian_artifact",
         "parameters": [
           {
@@ -8934,6 +8975,7 @@
     },
     "/api/v1/export/obsidian/refresh": {
       "post": {
+        "description": "Requires the `obsidian:sync` permission.",
         "operationId": "refresh_obsidian_subjects",
         "requestBody": {
           "content": {
@@ -8979,6 +9021,7 @@
     },
     "/api/v1/export/obsidian/rename": {
       "post": {
+        "description": "Requires the `obsidian:sync` permission.",
         "operationId": "record_obsidian_rename",
         "requestBody": {
           "content": {
@@ -9027,6 +9070,7 @@
     },
     "/api/v1/export/obsidian/runs": {
       "post": {
+        "description": "Requires the `obsidian:sync` permission.",
         "operationId": "create_obsidian_run",
         "requestBody": {
           "content": {
@@ -9072,6 +9116,7 @@
     },
     "/api/v1/export/obsidian/runs/{run_id}": {
       "get": {
+        "description": "Requires the `obsidian:sync` permission.",
         "operationId": "get_obsidian_run",
         "parameters": [
           {
@@ -9121,6 +9166,7 @@
     },
     "/api/v1/export/obsidian/runs/{run_id}/ack": {
       "post": {
+        "description": "Requires the `obsidian:sync` permission.",
         "operationId": "ack_obsidian_run",
         "parameters": [
           {
@@ -9180,6 +9226,7 @@
     },
     "/api/v1/feeds/deliveries": {
       "get": {
+        "description": "Requires the `feeds:read` permission.",
         "operationId": "list_feed_deliveries",
         "parameters": [
           {
@@ -9265,6 +9312,7 @@
     },
     "/api/v1/feeds/deliveries/mark-all-seen": {
       "post": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "mark_all_deliveries_seen",
         "requestBody": {
           "content": {
@@ -9310,6 +9358,7 @@
     },
     "/api/v1/feeds/deliveries/read-ahead": {
       "post": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "prepare_feed_read_ahead",
         "requestBody": {
           "content": {
@@ -9358,6 +9407,7 @@
     },
     "/api/v1/feeds/deliveries/stats": {
       "get": {
+        "description": "Requires the `feeds:read` permission.",
         "operationId": "get_feed_delivery_stats",
         "responses": {
           "200": {
@@ -9390,6 +9440,7 @@
     },
     "/api/v1/feeds/deliveries/{delivery_id}": {
       "get": {
+        "description": "Requires the `feeds:read` permission.",
         "operationId": "get_feed_delivery",
         "parameters": [
           {
@@ -9436,6 +9487,7 @@
     },
     "/api/v1/feeds/deliveries/{delivery_id}/dismiss": {
       "post": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "dismiss_delivery",
         "parameters": [
           {
@@ -9482,6 +9534,7 @@
     },
     "/api/v1/feeds/deliveries/{delivery_id}/prepare": {
       "post": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "prepare_feed_delivery",
         "parameters": [
           {
@@ -9534,6 +9587,7 @@
     },
     "/api/v1/feeds/deliveries/{delivery_id}/seen": {
       "post": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "mark_delivery_seen",
         "parameters": [
           {
@@ -9580,6 +9634,7 @@
     },
     "/api/v1/feeds/search": {
       "get": {
+        "description": "Requires the `feeds:read` permission.",
         "operationId": "search_sources",
         "parameters": [
           {
@@ -9649,6 +9704,7 @@
     },
     "/api/v1/feeds/subscriptions": {
       "get": {
+        "description": "Requires the `feeds:read` permission.",
         "operationId": "list_subscriptions",
         "parameters": [
           {
@@ -9705,6 +9761,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "subscribe",
         "requestBody": {
           "content": {
@@ -9760,6 +9817,7 @@
     },
     "/api/v1/feeds/subscriptions/opml": {
       "post": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "import_opml",
         "requestBody": {
           "content": {
@@ -9813,6 +9871,7 @@
     },
     "/api/v1/feeds/subscriptions/{id}": {
       "delete": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "unsubscribe",
         "parameters": [
           {
@@ -9850,6 +9909,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "update_subscription",
         "parameters": [
           {
@@ -9909,6 +9969,7 @@
     },
     "/api/v1/feeds/subscriptions/{id}/retry": {
       "post": {
+        "description": "Requires the `feeds:write` permission.",
         "operationId": "retry_subscription",
         "parameters": [
           {
@@ -9955,6 +10016,7 @@
     },
     "/api/v1/highlights/recent": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_recent_highlights",
         "parameters": [
           {
@@ -9999,6 +10061,7 @@
     },
     "/api/v1/highlights/{highlight_id}": {
       "delete": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "delete_highlight",
         "parameters": [
           {
@@ -10036,6 +10099,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "patch_highlight",
         "parameters": [
           {
@@ -10095,6 +10159,7 @@
     },
     "/api/v1/highlights/{highlight_id}/note": {
       "delete": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "delete_note",
         "parameters": [
           {
@@ -10132,6 +10197,7 @@
         ]
       },
       "put": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "upsert_note",
         "parameters": [
           {
@@ -10191,6 +10257,7 @@
     },
     "/api/v1/highlights/{highlight_id}/tags": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_highlight_tags",
         "parameters": [
           {
@@ -10235,6 +10302,7 @@
         ]
       },
       "put": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "set_highlight_tags",
         "parameters": [
           {
@@ -10294,6 +10362,7 @@
     },
     "/api/v1/imports": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_imports",
         "parameters": [
           {
@@ -10338,6 +10407,7 @@
     },
     "/api/v1/imports/{slug}": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_import",
         "parameters": [
           {
@@ -10382,6 +10452,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "upload_import",
         "parameters": [
           {
@@ -10431,6 +10502,7 @@
     },
     "/api/v1/imports/{slug}/rollback": {
       "delete": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "rollback_import",
         "parameters": [
           {
@@ -10470,6 +10542,7 @@
     },
     "/api/v1/integrations": {
       "get": {
+        "description": "Requires the `integrations:read` permission.",
         "operationId": "list_integrations",
         "responses": {
           "200": {
@@ -10502,6 +10575,7 @@
     },
     "/api/v1/integrations/obsidian/setup": {
       "post": {
+        "description": "Requires the `integrations:write` permission.",
         "operationId": "setup_obsidian_connection",
         "responses": {
           "200": {
@@ -10534,6 +10608,7 @@
     },
     "/api/v1/integrations/{id}": {
       "delete": {
+        "description": "Requires the `integrations:write` permission.",
         "operationId": "delete_integration",
         "parameters": [
           {
@@ -10573,6 +10648,7 @@
     },
     "/api/v1/integrations/{id}/notion/export-entries": {
       "get": {
+        "description": "Requires the `integrations:read` permission.",
         "operationId": "list_notion_export_items",
         "parameters": [
           {
@@ -10640,6 +10716,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `integrations:write` permission.",
         "operationId": "update_notion_export_items",
         "parameters": [
           {
@@ -10683,6 +10760,7 @@
     },
     "/api/v1/integrations/{id}/notion/export-entries/{library_entry_id}/refresh": {
       "post": {
+        "description": "Requires the `integrations:write` permission.",
         "operationId": "refresh_notion_export_item",
         "parameters": [
           {
@@ -10732,6 +10810,7 @@
     },
     "/api/v1/integrations/{id}/notion/settings": {
       "get": {
+        "description": "Requires the `integrations:read` permission.",
         "operationId": "get_notion_settings",
         "parameters": [
           {
@@ -10770,6 +10849,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `integrations:write` permission.",
         "operationId": "update_notion_settings",
         "parameters": [
           {
@@ -10820,6 +10900,7 @@
     },
     "/api/v1/integrations/{id}/obsidian/preview": {
       "post": {
+        "description": "Requires the `integrations:read` permission.",
         "operationId": "preview_obsidian_export",
         "parameters": [
           {
@@ -10879,6 +10960,7 @@
     },
     "/api/v1/integrations/{id}/obsidian/settings": {
       "get": {
+        "description": "Requires the `integrations:read` permission.",
         "operationId": "get_obsidian_settings",
         "parameters": [
           {
@@ -10923,6 +11005,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `integrations:write` permission.",
         "operationId": "update_obsidian_settings",
         "parameters": [
           {
@@ -10979,6 +11062,7 @@
     },
     "/api/v1/integrations/{id}/sync": {
       "post": {
+        "description": "Requires the `integrations:write` permission.",
         "operationId": "sync_integration",
         "parameters": [
           {
@@ -11025,6 +11109,7 @@
     },
     "/api/v1/integrations/{provider}/authorize": {
       "post": {
+        "description": "Requires the `integrations:write` permission.",
         "operationId": "authorize_integration",
         "parameters": [
           {
@@ -11081,6 +11166,7 @@
     },
     "/api/v1/library": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_library",
         "parameters": [
           {
@@ -11152,6 +11238,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "save_url",
         "requestBody": {
           "content": {
@@ -11197,6 +11284,7 @@
     },
     "/api/v1/library/count": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "count_library",
         "responses": {
           "200": {
@@ -11229,6 +11317,7 @@
     },
     "/api/v1/library/counts": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "library_counts",
         "parameters": [
           {
@@ -11278,6 +11367,7 @@
     },
     "/api/v1/library/from-delivery": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "save_from_delivery",
         "requestBody": {
           "content": {
@@ -11326,6 +11416,7 @@
     },
     "/api/v1/library/query": {
       "post": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "query_library",
         "requestBody": {
           "content": {
@@ -11374,6 +11465,7 @@
     },
     "/api/v1/library/trash": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_library_trash",
         "parameters": [
           {
@@ -11444,6 +11536,7 @@
     },
     "/api/v1/library/trash/empty": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "empty_library_trash",
         "responses": {
           "200": {
@@ -11476,6 +11569,7 @@
     },
     "/api/v1/library/uploads": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "upload_file",
         "requestBody": {
           "content": {
@@ -11544,6 +11638,7 @@
     },
     "/api/v1/library/uploads/limits": {
       "get": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "upload_limits",
         "responses": {
           "200": {
@@ -11576,6 +11671,7 @@
     },
     "/api/v1/library/{library_entry_id}": {
       "delete": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "delete_library_entry",
         "parameters": [
           {
@@ -11613,6 +11709,7 @@
         ]
       },
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_library_entry",
         "parameters": [
           {
@@ -11659,6 +11756,7 @@
     },
     "/api/v1/library/{library_entry_id}/favorite": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "toggle_library_favorite",
         "parameters": [
           {
@@ -11705,6 +11803,7 @@
     },
     "/api/v1/library/{library_entry_id}/purge": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "purge_entry",
         "parameters": [
           {
@@ -11744,6 +11843,7 @@
     },
     "/api/v1/library/{library_entry_id}/restore": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "restore_entry",
         "parameters": [
           {
@@ -11790,6 +11890,7 @@
     },
     "/api/v1/library/{library_entry_id}/shortlist": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "toggle_library_shortlist",
         "parameters": [
           {
@@ -11836,6 +11937,7 @@
     },
     "/api/v1/library/{library_entry_id}/tags": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_entry_tags",
         "parameters": [
           {
@@ -11880,6 +11982,7 @@
         ]
       },
       "put": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "set_entry_tags",
         "parameters": [
           {
@@ -11939,6 +12042,7 @@
     },
     "/api/v1/library/{library_entry_id}/triage": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "triage_entry",
         "parameters": [
           {
@@ -11998,6 +12102,7 @@
     },
     "/api/v1/mila/config": {
       "get": {
+        "description": "Requires the `ai:read` permission.",
         "operationId": "get_config",
         "responses": {
           "200": {
@@ -12025,6 +12130,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `ai:write` permission.",
         "operationId": "upsert_config",
         "requestBody": {
           "content": {
@@ -12070,6 +12176,7 @@
     },
     "/api/v1/mila/config/reindex": {
       "post": {
+        "description": "Requires the `ai:write`, `ai:use` and `library:read` permissions.",
         "operationId": "reindex_config",
         "requestBody": {
           "content": {
@@ -12117,6 +12224,7 @@
     },
     "/api/v1/mila/config/test": {
       "post": {
+        "description": "Requires the `ai:use` permission.",
         "operationId": "test_config",
         "requestBody": {
           "content": {
@@ -12162,6 +12270,7 @@
     },
     "/api/v1/mila/documents/{document_id}/actions/{action}/retry": {
       "post": {
+        "description": "Requires the `ai:use` and `library:read` permissions.",
         "operationId": "retry_mila_document_action",
         "parameters": [
           {
@@ -12227,6 +12336,7 @@
     },
     "/api/v1/mila/presets": {
       "get": {
+        "description": "Requires the `ai:read` permission.",
         "operationId": "list_prompt_presets",
         "responses": {
           "200": {
@@ -12254,6 +12364,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `ai:write` permission.",
         "operationId": "create_prompt_preset",
         "requestBody": {
           "content": {
@@ -12299,6 +12410,7 @@
     },
     "/api/v1/mila/presets/{preset_id}": {
       "delete": {
+        "description": "Requires the `ai:write` permission.",
         "operationId": "delete_prompt_preset",
         "parameters": [
           {
@@ -12336,6 +12448,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `ai:write` permission.",
         "operationId": "update_prompt_preset",
         "parameters": [
           {
@@ -12395,6 +12508,7 @@
     },
     "/api/v1/mila/sessions": {
       "get": {
+        "description": "Requires the `ai:read` permission.",
         "operationId": "list_sessions",
         "parameters": [
           {
@@ -12436,6 +12550,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `ai:write` permission.",
         "operationId": "create_session",
         "requestBody": {
           "content": {
@@ -12484,6 +12599,7 @@
     },
     "/api/v1/mila/sessions/{session_id}": {
       "delete": {
+        "description": "Requires the `ai:write` permission.",
         "operationId": "delete_session",
         "parameters": [
           {
@@ -12523,6 +12639,7 @@
     },
     "/api/v1/mila/sessions/{session_id}/messages": {
       "get": {
+        "description": "Requires the `ai:read` permission.",
         "operationId": "get_session_messages",
         "parameters": [
           {
@@ -12569,6 +12686,7 @@
     },
     "/api/v1/mila/status": {
       "get": {
+        "description": "Requires the `ai:read` permission.",
         "operationId": "get_status",
         "responses": {
           "200": {
@@ -12598,6 +12716,7 @@
     },
     "/api/v1/mila/stream": {
       "get": {
+        "description": "Requires the `ai:use` and `library:read` permissions.",
         "operationId": "stream_chat",
         "parameters": [
           {
@@ -12681,6 +12800,7 @@
     },
     "/api/v1/search": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "search",
         "parameters": [
           {
@@ -12753,6 +12873,7 @@
     },
     "/api/v1/search/recent": {
       "delete": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "clear_recent_searches",
         "responses": {
           "204": {
@@ -12776,6 +12897,7 @@
         ]
       },
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_recent_searches",
         "parameters": [
           {
@@ -12823,6 +12945,7 @@
     },
     "/api/v1/search/recent/{recent_search_id}": {
       "delete": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "delete_recent_search",
         "parameters": [
           {
@@ -12862,6 +12985,7 @@
     },
     "/api/v1/search/suggestions": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "suggestions",
         "parameters": [
           {
@@ -12923,6 +13047,7 @@
     },
     "/api/v1/smart-lists": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_smart_lists",
         "parameters": [
           {
@@ -12979,6 +13104,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "create_smart_list",
         "requestBody": {
           "content": {
@@ -13024,6 +13150,7 @@
     },
     "/api/v1/smart-lists/{id}": {
       "delete": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "delete_smart_list",
         "parameters": [
           {
@@ -13061,6 +13188,7 @@
         ]
       },
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_smart_list",
         "parameters": [
           {
@@ -13105,6 +13233,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "update_smart_list",
         "parameters": [
           {
@@ -13164,6 +13293,7 @@
     },
     "/api/v1/smart-lists/{id}/entries": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "evaluate_smart_list_entries",
         "parameters": [
           {
@@ -13234,6 +13364,7 @@
     },
     "/api/v1/smart-lists/{id}/pin": {
       "patch": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "pin_smart_list",
         "parameters": [
           {
@@ -13290,6 +13421,7 @@
     },
     "/api/v1/tags": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_tags",
         "parameters": [
           {
@@ -13357,6 +13489,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "create_tag",
         "requestBody": {
           "content": {
@@ -13405,6 +13538,7 @@
     },
     "/api/v1/tags/merge": {
       "post": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "merge_tags",
         "requestBody": {
           "content": {
@@ -13453,6 +13587,7 @@
     },
     "/api/v1/tags/{id}": {
       "delete": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "delete_tag",
         "parameters": [
           {
@@ -13490,6 +13625,7 @@
         ]
       },
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "get_tag",
         "parameters": [
           {
@@ -13534,6 +13670,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `library:write` permission.",
         "operationId": "update_tag",
         "parameters": [
           {
@@ -13596,6 +13733,7 @@
     },
     "/api/v1/tags/{id}/entries": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_tag_entries",
         "parameters": [
           {
@@ -13677,6 +13815,7 @@
     },
     "/api/v1/tags/{id}/highlights": {
       "get": {
+        "description": "Requires the `library:read` permission.",
         "operationId": "list_tag_highlights",
         "parameters": [
           {
@@ -13790,6 +13929,7 @@
     },
     "/api/v1/tts/voice-personas": {
       "get": {
+        "description": "Requires the `ai:read` permission.",
         "operationId": "list_personas",
         "responses": {
           "200": {
@@ -13820,6 +13960,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `ai:write` and `ai:use` permissions.",
         "operationId": "create_persona",
         "requestBody": {
           "content": {
@@ -13863,6 +14004,7 @@
     },
     "/api/v1/webhooks": {
       "get": {
+        "description": "Requires the `webhooks:read` permission.",
         "operationId": "list_webhook_endpoints",
         "responses": {
           "200": {
@@ -13896,6 +14038,7 @@
         ]
       },
       "post": {
+        "description": "Requires the `webhooks:write` permission.",
         "operationId": "create_webhook_endpoint",
         "requestBody": {
           "content": {
@@ -13944,6 +14087,7 @@
     },
     "/api/v1/webhooks/{webhook_id}": {
       "delete": {
+        "description": "Requires the `webhooks:write` permission.",
         "operationId": "delete_webhook_endpoint",
         "parameters": [
           {
@@ -13984,6 +14128,7 @@
         ]
       },
       "patch": {
+        "description": "Requires the `webhooks:write` permission.",
         "operationId": "update_webhook_endpoint",
         "parameters": [
           {
@@ -14046,6 +14191,7 @@
     },
     "/api/v1/webhooks/{webhook_id}/deliveries": {
       "get": {
+        "description": "Requires the `webhooks:read` permission.",
         "operationId": "list_webhook_deliveries",
         "parameters": [
           {
@@ -14095,6 +14241,7 @@
     },
     "/api/v1/webhooks/{webhook_id}/rotate-secret": {
       "post": {
+        "description": "Requires the `webhooks:write` permission.",
         "operationId": "rotate_webhook_secret",
         "parameters": [
           {
@@ -14144,6 +14291,7 @@
     },
     "/api/v1/webhooks/{webhook_id}/test": {
       "post": {
+        "description": "Requires the `webhooks:write` permission.",
         "operationId": "test_webhook_endpoint",
         "parameters": [
           {

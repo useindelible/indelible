@@ -1,6 +1,7 @@
 mod autosave;
 mod dispatch;
 mod http_client;
+mod parse;
 mod poll;
 mod prepare;
 mod util;

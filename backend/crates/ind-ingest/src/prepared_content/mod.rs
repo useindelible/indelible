@@ -97,14 +97,25 @@ impl PreparedContentProvider for AssetBackedPreparedContentProvider {
         Ok(None)
     }
 
-    async fn load_readable_text_for_document(
+    async fn load_stored_text_for_document(
         &self,
         document_id: DocumentId,
     ) -> Result<Option<String>, AppError> {
-        let content = self.load_for_document(document_id).await?;
-        Ok(content.and_then(|content| {
-            (!content.root_text.trim().is_empty()).then_some(content.root_text)
-        }))
+        let assets = self
+            .document_asset_repo
+            .find_by_document(document_id)
+            .await?;
+        let storage = self.object_storage.as_ref();
+        if let Some(text) = readable_html_text(&assets, storage).await? {
+            return Ok(Some(text));
+        }
+        // A degraded extraction stored the text of the chapters it could read.
+        load_extracted_text(
+            &assets,
+            storage,
+            &[ArchiveAssetStatus::Completed, ArchiveAssetStatus::Degraded],
+        )
+        .await
     }
 
     async fn load_markdown_for_document(
@@ -141,10 +152,10 @@ mod epub;
 mod pdf;
 mod root;
 
-use assets::load_text_asset;
+use assets::{load_extracted_text, load_text_asset};
 use epub::try_epub;
 use pdf::try_pdf;
-use root::try_readable_html;
+use root::{readable_html_text, try_readable_html};
 
 pub(super) async fn upsert_extracted_text_asset(
     ctx: &HandlerContext<'_>,

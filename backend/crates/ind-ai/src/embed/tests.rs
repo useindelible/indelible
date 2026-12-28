@@ -14,7 +14,7 @@ use crate::test_support::ScriptedAiProvider;
 
 struct EmbedHarness {
     prepared: Mutex<Option<PreparedItemContent>>,
-    readable: Mutex<Option<String>>,
+    stored: Mutex<Option<String>>,
     document: Mutex<Document>,
     config: Mutex<MilaConfig>,
     replacements: Mutex<Vec<Vec<ContentVector>>>,
@@ -26,7 +26,7 @@ impl EmbedHarness {
         let user_id = UserId::new();
         Arc::new(Self {
             prepared: Mutex::new(Some(prepared(document_id, user_id))),
-            readable: Mutex::new(None),
+            stored: Mutex::new(None),
             document: Mutex::new(document(document_id, user_id)),
             config: Mutex::new(config(user_id)),
             replacements: Mutex::new(Vec::new()),
@@ -156,8 +156,8 @@ impl EmbeddingContent for EmbedHarness {
     async fn prepared(&self, _: DocumentId) -> Result<Option<PreparedItemContent>, AppError> {
         Ok(self.prepared.lock().unwrap().clone())
     }
-    async fn readable_text(&self, _: DocumentId) -> Result<Option<String>, AppError> {
-        Ok(self.readable.lock().unwrap().clone())
+    async fn stored_text(&self, _: DocumentId) -> Result<Option<String>, AppError> {
+        Ok(self.stored.lock().unwrap().clone())
     }
 }
 #[async_trait]
@@ -261,11 +261,11 @@ async fn later_provider_failure_leaves_vectors_untouched_and_retry_restarts_dete
 }
 
 #[tokio::test]
-async fn readable_fallback_chunks_and_recursively_splits_context_failures() {
+async fn stored_text_fallback_chunks_and_recursively_splits_context_failures() {
     let document_id = DocumentId::new();
     let harness = EmbedHarness::new(document_id);
     *harness.prepared.lock().unwrap() = None;
-    *harness.readable.lock().unwrap() = Some("one two three four five six seven eight".into());
+    *harness.stored.lock().unwrap() = Some("one two three four five six seven eight".into());
     *harness.provider.embedding_context_limit.lock().unwrap() = Some(2);
     harness.indexer().embed_document(document_id).await.unwrap();
     assert!(harness.provider.embedding_inputs.lock().unwrap().len() > 2);

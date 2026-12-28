@@ -43,14 +43,20 @@ impl PgHighlightRepository {
 
         // The words are matched with the `simple` configuration, which neither stems nor
         // drops stop words: a highlight is a quote, and a quote is searched for verbatim.
+        // Searched as one text, so a query can match partly in the quote and partly in the note.
+        // Bookmarks share the table and are not highlights.
         let rows = sqlx::query_as!(
             LibraryHighlightRow,
             r#"SELECT h.id, h.document_id AS "document_id!", h.user_id, h.color, h.text_content,
-                      h.locator, h.source_locator, h.created_at, h.updated_at,
+                      h.locator, h.source_locator, h.created_at,
+                      GREATEST(h.updated_at, COALESCE(n.updated_at, h.updated_at))
+                          AS "updated_at!",
                       d.title AS document_title
                FROM highlights h
                JOIN documents d ON d.id = h.document_id AND d.user_id = h.user_id
+               LEFT JOIN highlight_notes n ON n.highlight_id = h.id
                WHERE h.user_id = $1
+                 AND h.color <> 'bookmark'
                  AND EXISTS (
                      SELECT 1 FROM library_entries le
                      WHERE le.document_id = h.document_id
@@ -63,16 +69,11 @@ impl PgHighlightRepository {
                      JOIN tags t ON t.id = ht.tag_id
                      WHERE ht.highlight_id = h.id AND lower(t.name) = lower($3)
                  ))
-                 AND ($4::timestamptz IS NULL OR h.updated_at >= $4)
+                 AND ($4::timestamptz IS NULL
+                      OR GREATEST(h.updated_at, COALESCE(n.updated_at, h.updated_at)) >= $4)
                  AND ($5::text IS NULL
-                      OR to_tsvector('simple', h.text_content)
-                         @@ websearch_to_tsquery('simple', $5)
-                      OR EXISTS (
-                          SELECT 1 FROM highlight_notes n
-                          WHERE n.highlight_id = h.id
-                            AND to_tsvector('simple', n.body)
-                                @@ websearch_to_tsquery('simple', $5)
-                      ))
+                      OR to_tsvector('simple', h.text_content || ' ' || COALESCE(n.body, ''))
+                         @@ websearch_to_tsquery('simple', $5))
                  AND ($6::timestamptz IS NULL OR (h.created_at, h.id) < ($6, $7))
                ORDER BY h.created_at DESC, h.id DESC
                LIMIT $8"#,

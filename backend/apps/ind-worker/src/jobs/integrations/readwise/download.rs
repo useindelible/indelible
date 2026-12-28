@@ -48,7 +48,11 @@ pub(super) async fn download_zip(
             continue;
         }
 
-        let path = file.name().to_string();
+        // An undecodable entry name is read lossily rather than failing the whole import.
+        let path = match file.name() {
+            Ok(name) => name.into_owned(),
+            Err(_) => String::from_utf8_lossy(file.name_raw()).into_owned(),
+        };
         let ulid =
             extract_ulid_from_filename(&path).unwrap_or_else(|| stable_zip_external_id(&path));
         let ext = std::path::Path::new(&path)

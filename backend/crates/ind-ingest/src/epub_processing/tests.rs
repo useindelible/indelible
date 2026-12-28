@@ -1,6 +1,7 @@
 use super::opf::looks_like_isbn;
 use super::paths::normalize_path;
 use super::text::count_words;
+use super::toc::parse_nav_html;
 use super::*;
 use std::io::Write;
 
@@ -146,6 +147,50 @@ fn process_minimal_epub() {
 }
 
 #[test]
+fn entity_and_cdata_text_survives_metadata_toc_and_chapter_html() {
+    let chapters = &[(
+        "Part &amp; Parcel&#160;<![CDATA[<One>]]>",
+        "Cats &amp; mice &#8212; <![CDATA[a <chase> & more]]> word&nbsp;word&mdash;it&rsquo;s",
+    )];
+    let data = create_epub_with_chapters(
+        "Tom &amp; Jerry&#8217;s <![CDATA[<Tales>]]>",
+        "Hanna &#38; Barbera &unknown;Studio",
+        chapters,
+    );
+    let result = process_epub(&data).unwrap();
+
+    assert_eq!(
+        result.metadata.title.as_deref(),
+        Some("Tom & Jerry\u{2019}s <Tales>")
+    );
+    assert_eq!(
+        result.metadata.author.as_deref(),
+        Some("Hanna & Barbera Studio")
+    );
+    assert_eq!(result.toc[0].title, "Part & Parcel\u{a0}<One>");
+    assert!(
+        result.chapters[0]
+            .html
+            .contains("<p>Cats &amp; mice \u{2014} a &lt;chase&gt; &amp; more word\u{a0}word\u{2014}it\u{2019}s</p>"),
+        "{}",
+        result.chapters[0].html
+    );
+}
+
+#[test]
+fn nav_document_labels_keep_entity_and_cdata_text() {
+    let nav = r#"<html xmlns:epub="http://www.idpf.org/2007/ops"><body>
+<nav epub:type="toc"><ol>
+<li><a href="ch1.xhtml">Tom &amp; Jerry&#8217;s <![CDATA[<Start>]]></a></li>
+</ol></nav></body></html>"#;
+    let points = parse_nav_html(nav);
+
+    assert_eq!(points.len(), 1);
+    assert_eq!(points[0].label, "Tom & Jerry\u{2019}s <Start>");
+    assert_eq!(points[0].content_src, "ch1.xhtml");
+}
+
+#[test]
 fn chapter_list_names_every_stored_chapter_with_its_href_and_title() {
     let items = [
         Spine::Listed("One", "First chapter."),
@@ -229,4 +274,62 @@ fn normalize_path_handles_relative() {
 #[test]
 fn count_words_strips_tags() {
     assert!(count_words("<h1>Title</h1><p>Some body text here</p>") >= 5);
+}
+
+fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for (name, bytes) in files {
+        zip.start_file(*name, options).unwrap();
+        zip.write_all(bytes).unwrap();
+    }
+    zip.finish().unwrap().into_inner()
+}
+
+#[test]
+fn attribute_references_find_archive_entries_and_never_unlock_a_scheme() {
+    let opf = br#"<package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata/>
+<manifest><item id="c1" href="text/tom&amp;jerry.xhtml" media-type="application/xhtml+xml"/>
+<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/></manifest>
+<spine toc="ncx"><itemref idref="c1"/></spine></package>"#;
+    let ncx = br#"<ncx><navMap><navPoint id="n1"><navLabel><text>Start</text></navLabel>
+<content src="text/tom&amp;jerry.xhtml#top"/></navPoint></navMap></ncx>"#;
+    let chapter = br#"<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<img src="../images/cat&amp;mouse.png" alt="Cat&nbsp;&amp; mouse"/>
+<a href="?a=1&amp;b=2">query</a>
+<a href="&#106;avascript:alert(1)">1</a>
+<a href="java&#9;script:alert(1)">2</a>
+<a href="&#1;javascript:alert(1)">3</a>
+<a href="data&colon;text/html,x">4</a>
+<a href="data:image/svg&#43;xml,x">5</a>
+</body></html>"#;
+    let data = zip_of(&[
+        (
+            "META-INF/container.xml",
+            br#"<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>"#,
+        ),
+        ("OEBPS/content.opf", opf),
+        ("OEBPS/toc.ncx", ncx),
+        ("OEBPS/text/tom&jerry.xhtml", chapter),
+        ("OEBPS/images/cat&mouse.png", b"png"),
+    ]);
+
+    let result = process_epub(&data).unwrap();
+
+    assert_eq!(result.chapters.len(), 1);
+    assert_eq!(result.toc.len(), 1);
+    assert_eq!(result.toc[0].title, "Start");
+    let html = &result.chapters[0].html;
+    assert!(
+        html.contains("<img src=\"data:image/png;base64,cG5n\" alt=\"Cat\u{a0}&amp; mouse\" />"),
+        "{html}"
+    );
+    assert!(
+        html.contains(r#"<a href="?a=1&amp;b=2">query</a>"#),
+        "{html}"
+    );
+    for label in 1..=5 {
+        assert!(html.contains(&format!("<a>{label}</a>")), "{html}");
+    }
 }

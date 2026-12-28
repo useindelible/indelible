@@ -41,6 +41,7 @@ pub trait LibraryExportRepository: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<Option<LibraryExport>, AppError>;
 
+    /// `false` when the export was no longer running: the caller must then delete the ZIP.
     async fn mark_completed(
         &self,
         id: LibraryExportId,
@@ -48,7 +49,7 @@ pub trait LibraryExportRepository: Send + Sync {
         document_count: i32,
         size_bytes: i64,
         now: DateTime<Utc>,
-    ) -> Result<(), AppError>;
+    ) -> Result<bool, AppError>;
 
     async fn mark_failed(
         &self,

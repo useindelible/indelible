@@ -58,7 +58,8 @@ async fn a_read_only_key_exports_the_library_and_downloads_it() {
     assert_eq!(download.status(), StatusCode::OK);
     let bytes = download.bytes().await.unwrap();
     let archive = zip::ZipArchive::new(Cursor::new(bytes.as_ref())).unwrap();
-    assert_eq!(archive.file_names().collect::<Vec<_>>(), ["Ownership.md"]);
+    let names: Vec<_> = archive.file_names().map(Result::unwrap).collect();
+    assert_eq!(names, ["Ownership.md"]);
 
     let stranger_session = fixture.app.create_web_session().await;
     let stranger_key =

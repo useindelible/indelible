@@ -15,9 +15,9 @@ pub struct DocumentContent {
 /// Whether a quoted passage can be pinned to one place in a document's text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QuotePresence {
-    /// The passage occurs once. `prefix` and `suffix` are the text just before and after
-    /// it, which is what lets a reader find the same place again.
+    /// `text` is the document's wording; it can differ from the quote in spacing and punctuation.
     Unique {
+        text: String,
         prefix: String,
         suffix: String,
     },

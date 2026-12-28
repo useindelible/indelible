@@ -11,7 +11,7 @@ use ind_html::html_to_text;
 use tracing::warn;
 
 use super::HandlerContext;
-use super::assets::{find_asset, load_asset_bytes, load_text_asset};
+use super::assets::{find_asset, load_asset_bytes, load_extracted_text, load_text_asset};
 use super::root::build_root_prepared;
 use super::upsert_extracted_text_asset;
 
@@ -34,7 +34,13 @@ pub(super) async fn try_epub(
     match toc_result {
         Ok(toc) if !toc.toc.is_empty() => extract_epub_from_toc(ctx, &toc, &prefix).await,
         _ => {
-            if let Some(text) = load_reusable_extracted_text(ctx).await? {
+            if let Some(text) = load_extracted_text(
+                ctx.assets,
+                ctx.object_storage,
+                &[ArchiveAssetStatus::Completed],
+            )
+            .await?
+            {
                 return Ok(Some(build_root_prepared(
                     ctx.document,
                     PreparedContentKind::Epub,
@@ -49,22 +55,6 @@ pub(super) async fn try_epub(
             extract_epub_fallback(ctx, &prefix).await
         }
     }
-}
-
-async fn load_reusable_extracted_text(
-    ctx: &HandlerContext<'_>,
-) -> Result<Option<String>, AppError> {
-    let Some(extracted) = ctx.assets.iter().find(|asset| {
-        asset.asset_kind == ArchiveAssetKind::ExtractedText
-            && asset.status == ArchiveAssetStatus::Completed
-            && asset.content_type == "text/plain"
-            && !asset.s3_key.is_empty()
-    }) else {
-        return Ok(None);
-    };
-
-    let text = load_text_asset(ctx.object_storage, &extracted.s3_key).await?;
-    Ok((!text.trim().is_empty()).then_some(text))
 }
 
 async fn extract_epub_from_toc(

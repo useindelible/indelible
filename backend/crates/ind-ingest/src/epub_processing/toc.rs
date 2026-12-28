@@ -8,7 +8,7 @@ use zip::ZipArchive;
 use super::io::read_zip_text;
 use super::paths::resolve_path;
 use super::types::{ManifestItem, NavPoint, ParsedOpf};
-use super::xml::local_name;
+use super::xml::{attr_value, local_name, push_reference};
 use crate::archive_limits::ArchiveReadBudget;
 
 pub(super) fn extract_toc(
@@ -77,36 +77,37 @@ fn parse_ncx(ncx_xml: &str) -> Vec<NavPoint> {
             Ok(Event::Start(e)) => {
                 let name = e.name();
                 let local = local_name(name.as_ref());
-                if local == b"navPoint" {
+                if local == "navPoint" {
                     let depth = stack.len() as u32 + 1;
                     stack.push((String::new(), depth));
-                } else if local == b"text" && !stack.is_empty() {
+                } else if local == "text" && !stack.is_empty() {
                     in_text = true;
                 }
             }
             Ok(Event::End(e)) => {
                 let name = e.name();
                 let local = local_name(name.as_ref());
-                if local == b"navPoint" {
+                if local == "navPoint" {
                     stack.pop();
-                } else if local == b"text" {
+                } else if local == "text" {
                     in_text = false;
                 }
             }
             Ok(Event::Empty(ref e)) => {
                 let name = e.name();
                 let local = local_name(name.as_ref());
-                if local == b"content" {
+                if local == "content" {
                     let frame = stack.last().map(|(l, d)| (l.clone(), *d));
                     if let Some((label, depth)) = frame
                         && !label.is_empty()
                     {
                         for attr in e.attributes().flatten() {
-                            if attr.key.as_ref() == b"src" {
-                                let src = String::from_utf8_lossy(&attr.value).into_owned();
+                            if attr.key.as_ref() == "src"
+                                && let Some(content_src) = attr_value(&attr)
+                            {
                                 points.push(NavPoint {
                                     label,
-                                    content_src: src,
+                                    content_src,
                                     depth,
                                 });
                                 break;
@@ -115,12 +116,19 @@ fn parse_ncx(ncx_xml: &str) -> Vec<NavPoint> {
                     }
                 }
             }
-            Ok(Event::Text(e)) => {
-                if in_text
-                    && let Some((label, _)) = stack.last_mut()
-                    && let Ok(t) = e.unescape()
-                {
-                    label.push_str(&t);
+            Ok(Event::Text(e)) if in_text => {
+                if let Some((label, _)) = stack.last_mut() {
+                    label.push_str(&e.xml10_content());
+                }
+            }
+            Ok(Event::CData(e)) if in_text => {
+                if let Some((label, _)) = stack.last_mut() {
+                    label.push_str(&e.xml10_content());
+                }
+            }
+            Ok(Event::GeneralRef(e)) if in_text => {
+                if let Some((label, _)) = stack.last_mut() {
+                    push_reference(label, &e);
                 }
             }
             Ok(Event::Eof) => break,
@@ -133,7 +141,7 @@ fn parse_ncx(ncx_xml: &str) -> Vec<NavPoint> {
     points
 }
 
-fn parse_nav_html(nav_html: &str) -> Vec<NavPoint> {
+pub(super) fn parse_nav_html(nav_html: &str) -> Vec<NavPoint> {
     let mut points = Vec::new();
     // Simple extraction: find <a href="...">text</a> within <nav> <ol> <li> structure
     // This is a lightweight approach that handles most EPUB3 nav documents
@@ -150,23 +158,23 @@ fn parse_nav_html(nav_html: &str) -> Vec<NavPoint> {
             Ok(Event::Start(e)) => {
                 let name = e.name();
                 let local = local_name(name.as_ref());
-                if local == b"nav" {
+                if local == "nav" {
                     let is_toc = e.attributes().flatten().any(|a| {
-                        a.key.as_ref() == b"epub:type"
-                            && String::from_utf8_lossy(&a.value).contains("toc")
+                        a.key.as_ref() == "epub:type"
+                            && attr_value(&a).is_some_and(|value| value.contains("toc"))
                     });
                     if is_toc {
                         in_nav = true;
                     }
-                } else if local == b"li" && in_nav {
+                } else if local == "li" && in_nav {
                     li_depth += 1;
-                } else if local == b"a" && in_nav && li_depth > 0 {
+                } else if local == "a" && in_nav && li_depth > 0 {
                     in_a = true;
                     current_text.clear();
                     current_href.clear();
                     for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == b"href" {
-                            current_href = String::from_utf8_lossy(&attr.value).into_owned();
+                        if attr.key.as_ref() == "href" {
+                            current_href = attr_value(&attr).unwrap_or_default();
                         }
                     }
                 }
@@ -174,11 +182,11 @@ fn parse_nav_html(nav_html: &str) -> Vec<NavPoint> {
             Ok(Event::End(e)) => {
                 let name = e.name();
                 let local = local_name(name.as_ref());
-                if local == b"nav" && in_nav {
+                if local == "nav" && in_nav {
                     in_nav = false;
-                } else if local == b"li" && in_nav {
+                } else if local == "li" && in_nav {
                     li_depth = li_depth.saturating_sub(1);
-                } else if local == b"a" && in_a {
+                } else if local == "a" && in_a {
                     let label = current_text.trim().to_string();
                     if !label.is_empty() && !current_href.is_empty() {
                         points.push(NavPoint {
@@ -190,11 +198,9 @@ fn parse_nav_html(nav_html: &str) -> Vec<NavPoint> {
                     in_a = false;
                 }
             }
-            Ok(Event::Text(e)) => {
-                if in_a && let Ok(t) = e.unescape() {
-                    current_text.push_str(&t);
-                }
-            }
+            Ok(Event::Text(e)) if in_a => current_text.push_str(&e.xml10_content()),
+            Ok(Event::CData(e)) if in_a => current_text.push_str(&e.xml10_content()),
+            Ok(Event::GeneralRef(e)) if in_a => push_reference(&mut current_text, &e),
             Ok(Event::Eof) => break,
             Err(_) => break,
             _ => {}

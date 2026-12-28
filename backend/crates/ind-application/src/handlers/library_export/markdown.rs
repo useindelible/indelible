@@ -1,6 +1,3 @@
-//! One saved document as a Markdown file: YAML front matter, the document's text, then
-//! its highlights. Plain Markdown, so the file reads the same in any editor.
-
 use std::fmt::Write;
 
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -10,8 +7,8 @@ pub struct ExportedDocument<'a> {
     pub document: &'a Document,
     pub entry: &'a LibraryEntry,
     pub tags: Vec<String>,
-    /// The document's text as Markdown; `None` for a document that has none to offer.
     pub body: Option<String>,
+    pub note: Option<String>,
     pub highlights: Vec<ExportedHighlight>,
 }
 
@@ -69,6 +66,14 @@ pub fn render(exported: &ExportedDocument<'_>) -> String {
     }
     if !body.is_empty() {
         out.push_str(body);
+        out.push_str("\n\n");
+    }
+
+    if let Some(note) = exported.note.as_deref().map(str::trim)
+        && !note.is_empty()
+    {
+        out.push_str("## Note\n\n");
+        out.push_str(note);
         out.push_str("\n\n");
     }
 
@@ -186,6 +191,7 @@ mod tests {
             entry: &entry,
             tags: vec!["history".into(), "a: b".into()],
             body: Some("First paragraph.\n\nSecond.".into()),
+            note: Some("Read this twice.".into()),
             highlights: vec![ExportedHighlight {
                 text: "line one\nline two".into(),
                 note: Some("worth keeping".into()),
@@ -210,6 +216,8 @@ mod tests {
              ---\n\n\
              # Notes: on \"engines\"\n\n\
              First paragraph.\n\nSecond.\n\n\
+             ## Note\n\n\
+             Read this twice.\n\n\
              ## Highlights\n\n\
              > line one\n> line two\n\n\
              Note: worth keeping\n\n\
@@ -227,6 +235,7 @@ mod tests {
             entry: &entry,
             tags: Vec::new(),
             body: None,
+            note: None,
             highlights: Vec::new(),
         });
         assert!(
@@ -239,6 +248,7 @@ mod tests {
             entry: &entry,
             tags: Vec::new(),
             body: Some("# Bare\n\nText.".into()),
+            note: None,
             highlights: Vec::new(),
         });
         assert_eq!(titled.matches("# Bare").count(), 1, "{titled}");

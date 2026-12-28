@@ -9,6 +9,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use super::common::{assert_json_response, dispatch_pending_jobs};
+use super::mcp_support::issue_key;
 
 async fn search(client: &AuthedClient<'_>, text: &str) -> Value {
     assert_json_response(
@@ -120,6 +121,14 @@ async fn unprepared_delivery_is_preview_searchable_then_document_after_prepare()
     assert_eq!(hits["results"][0]["document_id"], document_id);
     let body_hits = search(&client, "readable").await;
     assert_eq!(body_hits["results"][0]["document_id"], document_id);
+    let key = issue_key(&app, &web, &["library:read"]).await;
+    let mcp = app.authed_client(&key);
+    let over_mcp = || mcp.mcp_call("search_documents", json!({"query": "run"}));
+    assert_eq!(
+        over_mcp().await.unwrap()["results"],
+        json!([]),
+        "a document that was read in the feed and never saved is not a saved document"
+    );
 
     let saved = assert_json_response(
         client
@@ -148,6 +157,7 @@ async fn unprepared_delivery_is_preview_searchable_then_document_after_prepare()
     let hits = search(&client, "run").await;
     assert_eq!(hits["results"].as_array().unwrap().len(), 1);
     assert_eq!(hits["results"][0]["result_kind"], "document");
+    assert_eq!(over_mcp().await.unwrap()["results"][0]["id"], document_id);
     assert_eq!(hits["results"][0]["document_id"], document_id);
 }
 

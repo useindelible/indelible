@@ -2,9 +2,9 @@ use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 
 use bytes::Bytes;
-use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::name::QName;
+use quick_xml::{Reader, XmlVersion};
 
 const THUMBNAIL_CONTENT_TYPE: &str = "image/png";
 const MAX_COVER_IMAGE_BYTES: u64 = 10 * 1024 * 1024;
@@ -156,8 +156,8 @@ fn parse_rootfile_path(container_xml: &str) -> Option<String> {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Empty(element)) | Ok(Event::Start(element)) => {
-                if local_name_is(element.name(), b"rootfile")
-                    && let Some(path) = attr_value(&reader, &element, b"full-path")
+                if local_name_is(element.name(), "rootfile")
+                    && let Some(path) = attr_value(&element, "full-path")
                 {
                     return Some(path);
                 }
@@ -182,7 +182,7 @@ fn parse_epub_package(opf_path: &str, opf_xml: &str) -> EpubPackage {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Empty(element)) | Ok(Event::Start(element)) => {
-                parse_opf_element(&reader, &element, &mut package);
+                parse_opf_element(&element, &mut package);
             }
             Ok(Event::Eof) => break,
             Err(err) => {
@@ -196,16 +196,16 @@ fn parse_epub_package(opf_path: &str, opf_xml: &str) -> EpubPackage {
     package
 }
 
-fn parse_opf_element(reader: &Reader<&[u8]>, element: &BytesStart<'_>, package: &mut EpubPackage) {
-    if local_name_is(element.name(), b"item") {
-        let Some(id) = attr_value(reader, element, b"id") else {
+fn parse_opf_element(element: &BytesStart<'_>, package: &mut EpubPackage) {
+    if local_name_is(element.name(), "item") {
+        let Some(id) = attr_value(element, "id") else {
             return;
         };
-        let Some(href) = attr_value(reader, element, b"href") else {
+        let Some(href) = attr_value(element, "href") else {
             return;
         };
-        let media_type = attr_value(reader, element, b"media-type").unwrap_or_default();
-        let properties = attr_value(reader, element, b"properties").unwrap_or_default();
+        let media_type = attr_value(element, "media-type").unwrap_or_default();
+        let properties = attr_value(element, "properties").unwrap_or_default();
         let path = resolve_epub_path(&package.opf_path, &href);
         package.manifest.push(ManifestItem {
             id,
@@ -214,20 +214,19 @@ fn parse_opf_element(reader: &Reader<&[u8]>, element: &BytesStart<'_>, package: 
             properties,
             path,
         });
-    } else if local_name_is(element.name(), b"meta") {
-        if attr_value(reader, element, b"name")
-            .is_some_and(|name| name.eq_ignore_ascii_case("cover"))
-            && let Some(content) = attr_value(reader, element, b"content")
+    } else if local_name_is(element.name(), "meta") {
+        if attr_value(element, "name").is_some_and(|name| name.eq_ignore_ascii_case("cover"))
+            && let Some(content) = attr_value(element, "content")
         {
             package.meta_cover_ids.push(content);
         }
-    } else if local_name_is(element.name(), b"reference")
-        && attr_value(reader, element, b"type").is_some_and(|value| {
+    } else if local_name_is(element.name(), "reference")
+        && attr_value(element, "type").is_some_and(|value| {
             value
                 .split_whitespace()
                 .any(|part| part.eq_ignore_ascii_case("cover"))
         })
-        && let Some(href) = attr_value(reader, element, b"href")
+        && let Some(href) = attr_value(element, "href")
     {
         package.guide_cover_hrefs.push(href);
     }
@@ -256,22 +255,22 @@ fn read_zip_bytes(
     Some(bytes)
 }
 
-fn attr_value(reader: &Reader<&[u8]>, element: &BytesStart<'_>, name: &[u8]) -> Option<String> {
+fn attr_value(element: &BytesStart<'_>, name: &str) -> Option<String> {
     element
         .attributes()
         .with_checks(false)
         .flatten()
         .find(|attr| local_name_is(attr.key, name))
         .and_then(|attr| {
-            attr.decode_and_unescape_value(reader.decoder())
+            attr.normalized_value(XmlVersion::Implicit1_0)
                 .ok()
                 .map(|value| value.into_owned())
         })
 }
 
-fn local_name_is(name: QName<'_>, expected: &[u8]) -> bool {
-    let bytes = name.as_ref();
-    bytes.rsplit(|byte| *byte == b':').next().unwrap_or(bytes) == expected
+fn local_name_is(name: QName<'_>, expected: &str) -> bool {
+    let name = name.as_ref();
+    name.rsplit(':').next().unwrap_or(name) == expected
 }
 
 fn is_supported_raster_image(media_type: &str, href: &str) -> bool {
@@ -342,4 +341,29 @@ fn image_bytes_to_thumbnail_png(data: &[u8]) -> Option<ExtractedCoverImage> {
         bytes: Bytes::from(output.into_inner()),
         content_type: THUMBNAIL_CONTENT_TYPE,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn package_attributes_resolve_entity_and_character_references() {
+        let container = r#"<container><rootfiles>
+<rootfile full-path="OEBPS/tom&amp;jerry.opf"/></rootfiles></container>"#;
+        let opf = r#"<package><metadata><meta name="cover" content="cover&#45;art"/></metadata>
+<manifest><item id="cover&#45;art" href="images/tom&amp;jerry.png" media-type="image/png"/></manifest>
+<guide><reference type="cover" href="text/front&amp;back.xhtml"/></guide></package>"#;
+
+        let opf_path = parse_rootfile_path(container).unwrap();
+        let package = parse_epub_package(&opf_path, opf);
+
+        assert_eq!(opf_path, "OEBPS/tom&jerry.opf");
+        assert_eq!(package.meta_cover_ids, ["cover-art"]);
+        assert_eq!(package.manifest[0].path, "OEBPS/images/tom&jerry.png");
+        assert_eq!(package.guide_cover_hrefs, ["text/front&back.xhtml"]);
+        let mut candidates = cover_candidates(&package);
+        candidates.sort_by(|a, b| b.score.cmp(&a.score));
+        assert_eq!(candidates[0].path, "OEBPS/images/tom&jerry.png");
+    }
 }

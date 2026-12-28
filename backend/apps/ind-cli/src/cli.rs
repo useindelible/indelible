@@ -61,6 +61,9 @@ pub enum Command {
         /// Export only documents changed at or after this RFC 3339 time.
         #[arg(long)]
         since: Option<String>,
+        /// Report on an export started earlier, by the id it printed, instead of starting one.
+        #[arg(long, value_name = "EXPORT_ID", conflicts_with = "since")]
+        id: Option<String>,
         /// Return as soon as the export has started instead of waiting for it.
         #[arg(long)]
         no_wait: bool,
