@@ -28,12 +28,9 @@ pub trait PreparedContentProvider: Send + Sync {
     ) -> Result<Option<String>, AppError>;
 }
 
-/// Places quotes in a document's text as its reader shows it: a reader's text offsets
-/// for an article or a book chapter, and page geometry for a PDF.
 #[async_trait]
 pub trait PassageFinder: Send + Sync {
-    /// Reads the document of `document_type` once for all `queries`. The text is read the
-    /// way that type's reader shows it, so a book is read by chapter and a PDF by page.
+    /// Reads the document once for all `queries`.
     async fn find_passages(
         &self,
         document_id: DocumentId,

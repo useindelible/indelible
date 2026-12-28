@@ -1,12 +1,3 @@
-//! One pass over the documents whose passage highlights were stored without a position
-//! before anything filled positions in.
-//!
-//! The pass runs beside the job queue rather than through it, one document at a time, so
-//! work people are waiting on is never queued behind it. Its progress is a document id
-//! kept as a maintenance task's cursor: a pass cut short goes on from there, only one
-//! worker holds it at a time, and once it reaches the end it is not run again. Highlights
-//! stored without a position after that are placed as they are stored.
-
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
@@ -23,12 +14,13 @@ const TASK_NAME: &str = "highlight-placement-backfill";
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct PlacementBackfillStats {
     pub documents: u64,
-    pub moved: u64,
+    pub placed: u64,
     pub left: u64,
-    /// Documents that could not be read this time. Their highlights stay as they were.
     pub failed: u64,
 }
 
+/// Runs beside the job queue, one document at a time, so work people wait on is never queued
+/// behind it.
 pub struct HighlightPlacementBackfill {
     highlights: Arc<dyn HighlightRepository>,
     tasks: Arc<dyn MaintenanceTaskRepository>,
@@ -38,8 +30,7 @@ pub struct HighlightPlacementBackfill {
 }
 
 impl HighlightPlacementBackfill {
-    /// `lease` must outlast the reading of one batch of documents, or another worker may
-    /// take the pass over while this one is still in it.
+    /// `lease` must outlast one batch, or another worker may take the pass over.
     pub fn new(
         highlights: Arc<dyn HighlightRepository>,
         tasks: Arc<dyn MaintenanceTaskRepository>,
@@ -84,7 +75,7 @@ impl HighlightPlacementBackfill {
                     .await?;
                 tracing::info!(
                     documents = stats.documents,
-                    moved = stats.moved,
+                    placed = stats.placed,
                     left = stats.left,
                     failed = stats.failed,
                     "highlight placement backfill complete"
@@ -95,7 +86,7 @@ impl HighlightPlacementBackfill {
                 stats.documents += 1;
                 match self.placement.place_document(document_id).await {
                     Ok(report) => {
-                        stats.moved += report.moved as u64;
+                        stats.placed += report.placed as u64;
                         stats.left += report.left as u64;
                     }
                     Err(error) => {
@@ -117,7 +108,6 @@ impl HighlightPlacementBackfill {
     }
 }
 
-/// A next run so far off that the finished pass is never due again.
 fn never() -> DateTime<Utc> {
     Utc::now() + Duration::days(365 * 1000)
 }

@@ -39,8 +39,6 @@ pub fn search_reindex_document_outbox(
     }
 }
 
-/// Places a document's passage highlights in its reader. Requested with every write of the
-/// content a reader shows and with every passage highlight stored without a position.
 pub fn highlight_placement_outbox(
     document_id: DocumentId,
     available_at: DateTime<Utc>,

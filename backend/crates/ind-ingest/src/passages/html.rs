@@ -6,11 +6,10 @@ use ind_application::storage::ObjectStorage;
 use ind_domain::{ArchiveAssetKind, DocumentAsset, HighlightLocator};
 use ind_html::reader_text;
 
-use super::text::{QuoteForm, offset, search_sections};
+use super::text::{QuoteForm, search_sections};
 use super::{Source, readiness};
 use crate::prepared_content::assets::load_text_asset;
 
-/// The readable HTML the article reader renders.
 pub(super) async fn load(
     assets: &[DocumentAsset],
     storage: &Arc<dyn ObjectStorage>,
@@ -35,13 +34,6 @@ pub(super) fn search(html: &str, queries: &[PassageQuery]) -> QuoteSearch {
         |found| HighlightLocator::Html {
             start_offset: found.start_utf16 as i64,
             end_offset: found.end_utf16 as i64,
-        },
-        |placed| match placed {
-            HighlightLocator::Html {
-                start_offset,
-                end_offset,
-            } => Some((0, (offset(*start_offset)?, offset(*end_offset)?))),
-            _ => None,
         },
     )
 }

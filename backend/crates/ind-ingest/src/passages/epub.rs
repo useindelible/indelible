@@ -9,12 +9,11 @@ use ind_domain::{ArchiveAssetKind, DocumentAsset, HighlightLocator};
 use ind_html::reader_text;
 use tracing::warn;
 
-use super::text::{QuoteForm, offset, search_sections};
+use super::text::{QuoteForm, search_sections};
 use super::{Source, readiness};
 use crate::epub_processing::EpubTocResponse;
 use crate::prepared_content::assets::{load_asset_bytes, load_text_asset};
 
-/// Chapters fetched from storage at once.
 const PARALLEL_CHAPTER_LOADS: usize = 8;
 
 pub(super) struct Chapter {
@@ -22,9 +21,6 @@ pub(super) struct Chapter {
     html: String,
 }
 
-/// Every stored chapter's HTML, keyed the way both readers key a book's highlights: by the
-/// id of the first contents entry that points at the chapter, or `spine:<n>` when none
-/// does.
 pub(super) async fn load(
     assets: &[DocumentAsset],
     storage: &Arc<dyn ObjectStorage>,
@@ -55,8 +51,6 @@ pub(super) async fn load(
         .filter_map(|(spine, key, html)| async move {
             match html {
                 Ok(html) => Some(Chapter { key, html }),
-                // A book that lost a chapter is still read by its other chapters, as it is
-                // when it is indexed.
                 Err(error) => {
                     warn!(spine, %error, "EPUB chapter is unreadable; quotes skip it");
                     None
@@ -68,8 +62,8 @@ pub(super) async fn load(
     Ok(Source::Ready(chapters))
 }
 
-/// Stored chapters in spine order with their keys. A book processed before the stored
-/// chapter list existed has only the chapters its contents point at.
+/// Keyed as the readers key a book's highlights. A book processed before the stored chapter
+/// list existed has only the chapters its contents point at.
 fn chapter_keys(contents: &EpubTocResponse) -> Vec<(usize, String)> {
     let mut first_entries = HashMap::new();
     for entry in &contents.toc {
@@ -100,30 +94,16 @@ pub(super) fn search(chapters: Vec<Chapter>, queries: &[PassageQuery]) -> QuoteS
         .iter()
         .map(|chapter| reader_text(&chapter.html))
         .collect();
-    search_sections(
-        &sections,
-        queries,
-        QuoteForm::Plain,
-        |found| HighlightLocator::Epub {
+    search_sections(&sections, queries, QuoteForm::Plain, |found| {
+        HighlightLocator::Epub {
             chapter: chapters
                 .get(found.section)
                 .map(|chapter| chapter.key.clone())
                 .unwrap_or_default(),
             start_offset: found.start_utf16 as i64,
             end_offset: found.end_utf16 as i64,
-        },
-        |placed| match placed {
-            HighlightLocator::Epub {
-                chapter,
-                start_offset,
-                end_offset,
-            } => Some((
-                chapters.iter().position(|stored| &stored.key == chapter)?,
-                (offset(*start_offset)?, offset(*end_offset)?),
-            )),
-            _ => None,
-        },
-    )
+        }
+    })
 }
 
 #[cfg(test)]

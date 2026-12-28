@@ -101,7 +101,7 @@ async fn an_extension_highlight_without_a_position_is_placed_and_synced() {
     assert_eq!(
         by_id(&placed, &in_place["id"]),
         by_id(&before, &in_place["id"]),
-        "a position that still holds its words is not written again"
+        "a stored position is not written again"
     );
     assert_eq!(updates(&scenario.app, &in_place).await, 0);
 

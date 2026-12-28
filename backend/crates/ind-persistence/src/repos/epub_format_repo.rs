@@ -166,8 +166,7 @@ impl EpubFormatRepository for PgEpubFormatRepository {
         let Some(document_id) = document_id else {
             return exactly_one_row(0, asset_id);
         };
-        // The chapter list decides how a book's chapters are keyed, so the book's highlights
-        // are placed again under the keys it gives.
+        // The chapter list adds chapters the contents left out, where a quote may now be found.
         request_highlight_placement_tx(
             &mut tx,
             DocumentId::from_uuid(document_id),

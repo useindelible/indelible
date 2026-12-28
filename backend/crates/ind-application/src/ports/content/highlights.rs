@@ -64,8 +64,7 @@ pub trait HighlightOperations: Send + Sync {
         change: TagChange,
     ) -> BoxFuture<'_, Result<Vec<Tag>, AppError>>;
 
-    /// Gives a highlight stored without a position the one its words were found at. A
-    /// highlight that has a position by now keeps it.
+    /// A highlight that has a position by now keeps it.
     fn place_unplaced_highlight(
         &self,
         user_id: UserId,

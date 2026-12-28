@@ -298,23 +298,21 @@ impl HighlightRepository for PgHighlightRepository {
         rows.into_iter().map(Highlight::try_from).collect()
     }
 
-    async fn list_passages_on_document(
+    async fn list_unplaced_on_document(
         &self,
         document_id: DocumentId,
     ) -> Result<Vec<Highlight>, AppError> {
-        self.list_passages_on_document_impl(document_id).await
+        self.list_unplaced_on_document_impl(document_id).await
     }
 
     async fn set_locator(
         &self,
         id: HighlightId,
         user_id: UserId,
-        expected: Option<&HighlightLocator>,
         locator: &HighlightLocator,
         effects: MutationSideEffects,
-    ) -> Result<Option<Highlight>, AppError> {
-        self.set_locator_impl(id, user_id, expected, locator, effects)
-            .await
+    ) -> Result<bool, AppError> {
+        self.set_locator_impl(id, user_id, locator, effects).await
     }
 
     async fn documents_with_unplaced_highlights(

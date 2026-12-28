@@ -81,12 +81,9 @@ impl HighlightService {
         locator: HighlightLocator,
     ) -> Result<(), AppError> {
         let highlight = self.require_highlight(user_id, id).await?;
-        if highlight.locator.is_some() {
-            return Ok(());
-        }
         let effects = placement_effects(&highlight, &locator);
         self.highlight_repo
-            .set_locator(id, user_id, None, &locator, effects)
+            .set_locator(id, user_id, &locator, effects)
             .await?;
         Ok(())
     }

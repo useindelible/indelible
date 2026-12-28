@@ -258,8 +258,6 @@ impl DocumentReaderService {
         };
         let now = Utc::now();
         let mut outbox = vec![search_reindex_document_outbox(document_id, now)];
-        // A passage highlighted before the reader's copy could be read arrives without a
-        // position; the copy exists by now, so it is looked up there.
         if new_highlight.locator.is_none() && new_highlight.color != BOOKMARK_COLOR {
             outbox.push(highlight_placement_outbox(document_id, now));
         }

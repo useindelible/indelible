@@ -7,9 +7,7 @@ use ind_domain::{ArchiveAssetKind, ArchiveAssetStatus, DocumentId};
 
 use super::write_helpers::enqueue_outbox_tx;
 
-/// Asks, in the transaction that writes a document's asset, for its passage highlights to
-/// be placed in the content just written. Only content a reader shows can move a passage,
-/// and only a document with passage highlights has any to place.
+/// A placement that finds the copy still being prepared gives up; writing the copy asks again.
 pub(crate) async fn request_highlight_placement_tx(
     tx: &mut Transaction<'_, Postgres>,
     document_id: DocumentId,
@@ -29,19 +27,19 @@ pub(crate) async fn request_highlight_placement_tx(
     if !shown {
         return Ok(());
     }
-    let highlighted = sqlx::query_scalar!(
+    let unplaced = sqlx::query_scalar!(
         r#"SELECT EXISTS (
                SELECT 1
                FROM documents d
                JOIN highlights h ON h.user_id = d.user_id AND h.document_id = d.id
-               WHERE d.id = $1 AND h.color <> 'bookmark'
-           ) AS "highlighted!""#,
+               WHERE d.id = $1 AND h.locator IS NULL AND h.color <> 'bookmark'
+           ) AS "unplaced!""#,
         document_id.into_uuid(),
     )
     .fetch_one(&mut **tx)
     .await
     .map_err(|e| AppError::Repository(Box::new(e)))?;
-    if highlighted {
+    if unplaced {
         enqueue_outbox_tx(tx, &highlight_placement_outbox(document_id, Utc::now())).await?;
     }
     Ok(())

@@ -26,7 +26,7 @@ async fn stored(repo: &PgHighlightRepository, highlight: NewHighlight) -> Highli
 }
 
 #[tokio::test]
-async fn a_position_is_written_only_over_the_one_that_was_read() {
+async fn a_position_is_written_only_where_there_is_none() {
     let db = TestDb::new().await;
     let pool = db.pool().clone();
     let user = UserFactory::default().insert(&pool).await;
@@ -47,12 +47,12 @@ async fn a_position_is_written_only_over_the_one_that_was_read() {
     let highlight = stored(&repo, new("yellow", None)).await;
     stored(&repo, new("bookmark", None)).await;
     stored(&repo, new("blue", Some(at(20)))).await;
-    let place = |expected: Option<HighlightLocator>, locator| {
+    let place = |locator| {
         let repo = &repo;
         let effects =
             MutationSideEffects::with_event(highlight_updated(user.id, document.id, highlight.id));
         async move {
-            repo.set_locator(highlight.id, user.id, expected.as_ref(), &locator, effects)
+            repo.set_locator(highlight.id, user.id, &locator, effects)
                 .await
                 .unwrap()
         }
@@ -64,38 +64,27 @@ async fn a_position_is_written_only_over_the_one_that_was_read() {
             .await
             .unwrap()
     };
+    let read = || async {
+        let stored = repo.get_by_id(highlight.id, user.id).await.unwrap();
+        let stored = stored.unwrap();
+        (stored.locator, stored.updated_at)
+    };
 
-    let passages = repo.list_passages_on_document(document.id).await.unwrap();
-    assert_eq!(passages.len(), 2, "a bookmark marks no passage");
-    let unplaced = repo
-        .documents_with_unplaced_highlights(None, 10)
-        .await
-        .unwrap();
-    assert_eq!(unplaced, vec![document.id]);
-
-    let placed = place(None, at(0)).await.expect("placed");
-    assert_eq!(placed.locator, Some(at(0)));
-    assert_eq!(events().await, 1);
-    assert!(
-        repo.documents_with_unplaced_highlights(None, 10)
-            .await
-            .unwrap()
-            .is_empty()
-    );
-
-    assert!(place(None, at(8)).await.is_none(), "a stale read loses");
-    let kept = repo
-        .get_by_id(highlight.id, user.id)
-        .await
-        .unwrap()
-        .unwrap();
+    let unplaced = repo.list_unplaced_on_document(document.id).await.unwrap();
     assert_eq!(
-        (kept.locator, kept.updated_at),
-        (Some(at(0)), placed.updated_at)
+        unplaced.iter().map(|item| item.id).collect::<Vec<_>>(),
+        [highlight.id]
     );
-    assert_eq!(events().await, 1, "a write that lost commits nothing");
+    let documents = || repo.documents_with_unplaced_highlights(None, 10);
+    assert_eq!(documents().await.unwrap(), [document.id]);
 
-    let moved = place(Some(at(0)), at(8)).await.expect("moved");
-    assert_eq!(moved.locator, Some(at(8)));
-    assert_eq!(events().await, 2);
+    assert!(place(at(0)).await);
+    let placed = read().await;
+    assert_eq!(placed.0, Some(at(0)));
+    assert_eq!(events().await, 1);
+    assert!(documents().await.unwrap().is_empty());
+
+    assert!(!place(at(8)).await);
+    assert_eq!(read().await, placed);
+    assert_eq!(events().await, 1, "a refused write commits nothing");
 }

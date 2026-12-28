@@ -1,6 +1,3 @@
-//! `highlight.place_document`, and the one pass that places highlights stored without a
-//! position before positions were filled in.
-
 use std::sync::Arc;
 
 use ind_application::AppError;
@@ -36,8 +33,7 @@ pub async fn dispatch_generic_job(
     let report = placement.place_document(job.document_id).await?;
     tracing::info!(
         document_id = %job.document_id,
-        moved = report.moved,
-        kept = report.kept,
+        placed = report.placed,
         left = report.left,
         preparing = report.preparing,
         "placed a document's highlights"
@@ -45,8 +41,6 @@ pub async fn dispatch_generic_job(
     Ok(Some(()))
 }
 
-/// Runs the placement pass over highlights stored without a position. `None` when another
-/// worker holds it or it already ran.
 pub async fn run_highlight_placement_backfill(
     placement: Arc<HighlightPlacement>,
     highlights: Arc<dyn HighlightRepository>,

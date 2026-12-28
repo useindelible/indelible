@@ -4,16 +4,12 @@ use ind_application::passages::{
 use ind_domain::HighlightLocator;
 use ind_html::{ReaderText, markdown_to_html, reader_text};
 
-/// Characters of context kept on each side of a passage.
 const CONTEXT_CHARS: usize = 32;
 
-/// How a quote is read before it is searched for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum QuoteForm {
     Plain,
-    /// The document is offered to models as Markdown, so a quote may carry its markup
-    /// (`has *one* owner`, `[the docs](https://…)`). A quote not found as written is
-    /// searched for again as the text that Markdown renders to.
+    /// The document is offered as Markdown, so a quote may carry its markup.
     MaybeMarkdown,
 }
 
@@ -32,16 +28,11 @@ pub(super) fn locate(text: &ReadableText, query: &PassageQuery, form: QuoteForm)
     )
 }
 
-/// Searches documents whose reader positions are text offsets: an article's body as one
-/// section, or a book's chapters. `locator` turns an occurrence into the reader's
-/// position for it, and `position` reads a stored position back as a section and a UTF-16
-/// range in it.
 pub(super) fn search_sections(
     sections: &[ReaderText],
     queries: &[PassageQuery],
     form: QuoteForm,
     locator: impl Fn(&Found) -> HighlightLocator,
-    position: impl Fn(&HighlightLocator) -> Option<(usize, (usize, usize))>,
 ) -> QuoteSearch {
     let text = ReadableText::new(sections);
     if text.is_empty() {
@@ -49,51 +40,19 @@ pub(super) fn search_sections(
     }
     let lookups = queries
         .iter()
-        .map(|query| {
-            let still = query.placed.as_ref().and_then(|placed| {
-                let (section, range) = position(placed)?;
-                let quote = ReaderText {
-                    text: query.quote.clone(),
-                    breaks: Vec::new(),
-                };
-                let found = text.holds_at(section, range, &quote)?;
-                Some((placed.clone(), found))
-            });
-            match still {
-                Some((placed, found)) => placed_at(sections, &found, placed),
-                None => search_section_text(sections, &text, query, form, &locator),
-            }
+        .map(|query| match locate(&text, query, form) {
+            Located::Once(found) => match sections.get(found.section) {
+                Some(section) => {
+                    QuoteLookup::Placed(placement(&section.text, &found, locator(&found)))
+                }
+                None => QuoteLookup::Missing,
+            },
+            other => lookup(other),
         })
         .collect();
     QuoteSearch::Searched(lookups)
 }
 
-fn search_section_text(
-    sections: &[ReaderText],
-    text: &ReadableText,
-    query: &PassageQuery,
-    form: QuoteForm,
-    locator: &impl Fn(&Found) -> HighlightLocator,
-) -> QuoteLookup {
-    match locate(text, query, form) {
-        Located::Once(found) => placed_at(sections, &found, locator(&found)),
-        other => lookup(other),
-    }
-}
-
-fn placed_at(sections: &[ReaderText], found: &Found, locator: HighlightLocator) -> QuoteLookup {
-    match sections.get(found.section) {
-        Some(section) => QuoteLookup::Placed(placement(&section.text, found, locator)),
-        None => QuoteLookup::Missing,
-    }
-}
-
-/// A stored offset as an index, when it can be one.
-pub(super) fn offset(value: i64) -> Option<usize> {
-    usize::try_from(value).ok()
-}
-
-/// The outcome of a search that did not find the quote exactly once.
 pub(super) fn lookup(located: Located) -> QuoteLookup {
     match located {
         Located::Missing | Located::Once(_) => QuoteLookup::Missing,
@@ -102,7 +61,6 @@ pub(super) fn lookup(located: Located) -> QuoteLookup {
     }
 }
 
-/// The passage at `locator`, with the text around it.
 pub(super) fn placement(section: &str, found: &Found, locator: HighlightLocator) -> QuotePlacement {
     let before = &section[..found.start];
     let prefix_from = before

@@ -13,7 +13,7 @@ use super::{Source, readiness};
 use crate::pdf_extraction::open_pdf;
 use crate::prepared_content::assets::load_asset_bytes;
 
-/// As many characters of the passage as the readers keep in a PDF highlight's snapshot.
+/// The length the readers keep.
 const SNAPSHOT_CHARS: usize = 100;
 
 /// The PDF the reader renders: its `pdf` rendition, else the uploaded original.
@@ -39,9 +39,7 @@ pub(super) async fn load(
     }
 }
 
-/// Finds each quote in the text of every page, as the document's text is offered to
-/// models, then works out its boxes on the one page it is on. Glyph positions are read
-/// only for those pages, which costs far more than reading text.
+/// Glyph positions cost far more to read than text, so only pages with a quote are measured.
 pub(super) fn search(bytes: &[u8], queries: &[PassageQuery]) -> QuoteSearch {
     let Ok(document) = open_pdf(bytes) else {
         return QuoteSearch::NoText;

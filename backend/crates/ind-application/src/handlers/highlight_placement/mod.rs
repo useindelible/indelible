@@ -1,15 +1,3 @@
-//! Keeps passage highlights at the place their document's reader shows their words.
-//!
-//! A highlight can be stored without a position, as the extension stores one made before
-//! it could read the saved copy, and a stored position can stop fitting when the copy is
-//! made again. Either way the highlight's own words, and the text around them when it was
-//! kept, are looked up in the copy the reader now shows. Found once, the highlight moves
-//! there. Otherwise it stays exactly as it is: a highlight nobody can place is still the
-//! user's highlight, and a guess would mark words they did not choose.
-//!
-//! A PDF position is only ever filled in. It is drawn over the PDF the user uploaded, which
-//! no later processing replaces, so once known it stays right.
-
 mod backfill;
 
 #[cfg(test)]
@@ -18,7 +6,7 @@ mod tests;
 use std::sync::Arc;
 
 use chrono::Utc;
-use ind_domain::{DocumentId, DocumentType, Highlight, HighlightLocator, HighlightSourceLocator};
+use ind_domain::{DocumentId, Highlight, HighlightLocator, HighlightSourceLocator};
 
 use crate::error::AppError;
 use crate::event_intents::highlight_updated;
@@ -31,14 +19,10 @@ use crate::repos::prepared_content::PassageFinder;
 
 pub use backfill::{HighlightPlacementBackfill, PlacementBackfillStats};
 
-/// What placing one document's highlights came to.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct PlacementReport {
-    /// Highlights given a position, or moved to the one their words are at now.
-    pub moved: usize,
-    /// Highlights whose stored position still holds their words.
-    pub kept: usize,
-    /// Highlights whose words are not in the copy exactly once, left as they were.
+    pub placed: usize,
+    /// Highlights whose words are not in the copy exactly once.
     pub left: usize,
     /// The copy has not been made yet; its writing asks for placement again.
     pub preparing: bool,
@@ -63,9 +47,6 @@ impl HighlightPlacement {
         }
     }
 
-    /// Places every passage highlight of the document that has no position or whose
-    /// position no longer holds its words. The document is read only when one of them
-    /// may need it.
     pub async fn place_document(
         &self,
         document_id: DocumentId,
@@ -73,7 +54,7 @@ impl HighlightPlacement {
         let mut report = PlacementReport::default();
         let highlights = self
             .highlights
-            .list_passages_on_document(document_id)
+            .list_unplaced_on_document(document_id)
             .await?;
         if highlights.is_empty() {
             return Ok(report);
@@ -81,14 +62,7 @@ impl HighlightPlacement {
         let Some(document) = self.documents.find_by_id_global(document_id).await? else {
             return Ok(report);
         };
-        let candidates: Vec<Highlight> = highlights
-            .into_iter()
-            .filter(|highlight| may_need_placing(document.document_type, highlight))
-            .collect();
-        if candidates.is_empty() {
-            return Ok(report);
-        }
-        let queries = candidates.iter().map(query_for).collect();
+        let queries = highlights.iter().map(query_for).collect();
         let lookups = match self
             .passages
             .find_passages(document_id, document.document_type, queries)
@@ -100,7 +74,7 @@ impl HighlightPlacement {
                 return Ok(report);
             }
             QuoteSearch::NoText => {
-                report.left = candidates.len();
+                report.left = highlights.len();
                 return Ok(report);
             }
             QuoteSearch::TooSlow => {
@@ -111,27 +85,22 @@ impl HighlightPlacement {
             }
         };
 
-        for (highlight, lookup) in candidates.iter().zip(lookups) {
+        for (highlight, lookup) in highlights.iter().zip(lookups) {
             let QuoteLookup::Placed(placement) = lookup else {
                 report.left += 1;
                 continue;
             };
-            if highlight.locator.as_ref() == Some(&placement.locator) {
-                report.kept += 1;
-                continue;
-            }
-            let moved = self
+            let placed = self
                 .highlights
                 .set_locator(
                     highlight.id,
                     highlight.user_id,
-                    highlight.locator.as_ref(),
                     &placement.locator,
                     placement_effects(highlight, &placement.locator),
                 )
                 .await?;
-            if moved.is_some() {
-                report.moved += 1;
+            if placed {
+                report.placed += 1;
             } else {
                 report.left += 1;
             }
@@ -140,21 +109,19 @@ impl HighlightPlacement {
     }
 }
 
-/// What moving `highlight` to `locator` commits with it: the update event the readers and
-/// webhooks follow, and a search reindex only when the move changes the book chapter search
-/// files the highlight under. Exports follow highlights by when they were made, so a move
-/// sends nothing to them.
+/// Exports follow highlights by when they were made, so placing one sends them nothing.
 pub(crate) fn placement_effects(
     highlight: &Highlight,
     locator: &HighlightLocator,
 ) -> MutationSideEffects {
-    let outbox = if chapter(highlight.locator.as_ref()) == chapter(Some(locator)) {
-        Vec::new()
-    } else {
+    // Search files a book's highlight under its chapter, which only now is known.
+    let outbox = if matches!(locator, HighlightLocator::Epub { .. }) {
         vec![search_reindex_document_outbox(
             highlight.document_id,
             Utc::now(),
         )]
+    } else {
+        Vec::new()
     };
     MutationSideEffects {
         events: vec![highlight_updated(
@@ -164,20 +131,6 @@ pub(crate) fn placement_effects(
         )],
         outbox,
     }
-}
-
-fn chapter(locator: Option<&HighlightLocator>) -> Option<&str> {
-    match locator {
-        Some(HighlightLocator::Epub { chapter, .. }) => Some(chapter),
-        _ => None,
-    }
-}
-
-fn may_need_placing(document_type: DocumentType, highlight: &Highlight) -> bool {
-    if highlight.text_content.trim().is_empty() {
-        return false;
-    }
-    document_type != DocumentType::Pdf || highlight.locator.is_none()
 }
 
 fn query_for(highlight: &Highlight) -> PassageQuery {
@@ -191,6 +144,5 @@ fn query_for(highlight: &Highlight) -> PassageQuery {
     PassageQuery {
         quote: highlight.text_content.clone(),
         context: (prefix.is_some() || suffix.is_some()).then_some(QuoteContext { prefix, suffix }),
-        placed: highlight.locator.clone(),
     }
 }

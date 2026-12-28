@@ -24,8 +24,7 @@ pub trait DocumentContentOperations: Send + Sync {
         document_id: DocumentId,
     ) -> BoxFuture<'_, Result<Option<DocumentContent>, AppError>>;
 
-    /// Places each quote where the document's reader shows it, reading the document once
-    /// for all of them. Fails with not-found when the user has no such document.
+    /// Reads the document once for all `quotes`.
     fn find_quotes(
         &self,
         user_id: UserId,

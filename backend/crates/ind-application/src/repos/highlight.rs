@@ -133,26 +133,22 @@ pub trait HighlightRepository: Send + Sync {
         limit: i64,
     ) -> Result<Vec<Highlight>, AppError>;
 
-    /// The highlights of passages on a document, whoever made them. Bookmarks mark a page
-    /// rather than a passage, so they are left out.
-    async fn list_passages_on_document(
+    /// Bookmarks mark a page rather than a passage, so they are left out.
+    async fn list_unplaced_on_document(
         &self,
         document_id: DocumentId,
     ) -> Result<Vec<Highlight>, AppError>;
 
-    /// Moves a highlight to `locator` and commits `effects` with it, provided its stored
-    /// position is still `expected`. `None` when it is not: someone changed it since it was
-    /// read, and their change stands.
+    /// Fills in a missing position and commits `effects` with it. `false`, with nothing
+    /// written, when the highlight already has one.
     async fn set_locator(
         &self,
         id: HighlightId,
         user_id: UserId,
-        expected: Option<&HighlightLocator>,
         locator: &HighlightLocator,
         effects: MutationSideEffects,
-    ) -> Result<Option<Highlight>, AppError>;
+    ) -> Result<bool, AppError>;
 
-    /// Documents, in id order after `after`, holding a passage highlight with no position.
     async fn documents_with_unplaced_highlights(
         &self,
         after: Option<DocumentId>,
