@@ -202,46 +202,49 @@ describe('PDF pages with a /Rotate', () => {
 	it.each([
 		['90', 'columns'],
 		['270', 'columns'],
+		['90', 'rows'],
+		['0', 'columns'],
 		['0', 'rows'],
 		['180', 'rows']
-	])('keeps the lines of a selection on a page rotated %s apart', (rotation, lines) => {
-		const page = document.createElement('div');
-		const layer = textLayer(rotation);
-		const first = document.createElement('span');
-		first.textContent = 'silver river';
-		const second = document.createElement('span');
-		second.textContent = 'distant mountain';
-		layer.append(first, second);
-		page.append(layer);
-		document.body.append(page);
-		vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 400));
-		// Two lines of text, drawn side by side down the page on a sideways page and one
-		// above the other on an upright or upside-down one.
-		const drawn =
-			lines === 'columns'
-				? [new DOMRect(100, 40, 20, 200), new DOMRect(124, 40, 20, 160)]
-				: [new DOMRect(40, 100, 200, 20), new DOMRect(40, 124, 160, 20)];
-		const range = document.createRange();
-		range.setStart(first.firstChild!, 0);
-		range.setEnd(second.firstChild!, 7);
-		range.getClientRects = () => drawn as unknown as DOMRectList;
-		const selection = window.getSelection()!;
-		selection.removeAllRanges();
-		selection.addRange(range);
-		vi.spyOn(selection, 'getRangeAt').mockReturnValue(range);
+	])(
+		'keeps the lines of a selection on a page rotated %s apart when drawn as %s',
+		(rotation, lines) => {
+			const page = document.createElement('div');
+			const layer = textLayer(rotation);
+			const first = document.createElement('span');
+			first.textContent = 'silver river';
+			const second = document.createElement('span');
+			second.textContent = 'distant mountain';
+			layer.append(first, second);
+			page.append(layer);
+			document.body.append(page);
+			vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 400));
+			const drawn =
+				lines === 'columns'
+					? [new DOMRect(100, 40, 20, 200), new DOMRect(124, 40, 20, 160)]
+					: [new DOMRect(40, 100, 200, 20), new DOMRect(40, 124, 160, 20)];
+			const range = document.createRange();
+			range.setStart(first.firstChild!, 0);
+			range.setEnd(second.firstChild!, 7);
+			range.getClientRects = () => drawn as unknown as DOMRectList;
+			const selection = window.getSelection()!;
+			selection.removeAllRanges();
+			selection.addRange(range);
+			vi.spyOn(selection, 'getRangeAt').mockReturnValue(range);
 
-		const captured = captureSelectionRects(layer, page);
+			const captured = captureSelectionRects(layer, page);
 
-		expect(captured?.rects).toEqual(
-			drawn.map((rect) => ({
-				x: rect.x / 400,
-				y: rect.y / 400,
-				width: rect.width / 400,
-				height: rect.height / 400
-			}))
-		);
-		page.remove();
-	});
+			expect(captured?.rects).toEqual(
+				drawn.map((rect) => ({
+					x: rect.x / 400,
+					y: rect.y / 400,
+					width: rect.width / 400,
+					height: rect.height / 400
+				}))
+			);
+			page.remove();
+		}
+	);
 });
 
 describe('PdfScrollView theme changes', () => {

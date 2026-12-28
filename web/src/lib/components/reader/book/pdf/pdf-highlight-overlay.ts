@@ -68,8 +68,7 @@ export function captureSelectionRects(
 	const clientRects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
 	if (clientRects.length === 0) return null;
 
-	const rotation = Number(textLayerEl.dataset.mainRotation ?? 0);
-	const merged = mergeLineRects(clientRects, containerRect, rotation % 180 !== 0);
+	const merged = mergeLineRects(clientRects, containerRect);
 
 	const rects: PdfRect[] = merged.map((r) => ({
 		x: clamp01(r.x / containerRect.width),
@@ -170,22 +169,18 @@ function computeBoundingBox(rects: PdfRect[]): {
 }
 
 /**
- * Merge client rects on the same text line into single line-level rects. Coordinates are
- * relative to the container. On a page turned a quarter, lines run down the screen, so
- * rects share a line when they overlap across rather than down.
+ * The page's rotation does not say which way its lines run: a landscape page is often
+ * stored as a portrait one with its text drawn sideways. A line is longer than it is tall.
  */
-function mergeLineRects(
-	clientRects: DOMRect[],
-	containerRect: DOMRect,
-	sideways: boolean
-): PdfRect[] {
+function mergeLineRects(clientRects: DOMRect[], containerRect: DOMRect): PdfRect[] {
 	const relative = clientRects.map((r) => ({
 		x: Math.max(0, r.left - containerRect.left),
 		y: Math.max(0, r.top - containerRect.top),
 		width: r.width,
 		height: r.height
 	}));
-	if (!sideways) return mergeRows(relative);
+	const total = (side: 'width' | 'height') => relative.reduce((sum, r) => sum + r[side], 0);
+	if (total('width') >= total('height')) return mergeRows(relative);
 	return mergeRows(relative.map(transpose)).map(transpose);
 }
 
