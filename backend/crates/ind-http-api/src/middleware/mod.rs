@@ -3,6 +3,7 @@ pub mod auth;
 pub mod csrf;
 pub mod ip_extract;
 pub mod jwt_access;
+pub mod pat_access;
 pub mod permission_access;
 pub mod rate_limit;
 pub mod session_cookie;
@@ -21,6 +22,7 @@ pub use jwt_access::{
     RequireExtensionAccessJwt, RequireMobileAccessJwt, RequireUserAccessJwt,
     RequireVerifiedUserAccessJwt, RequireVerifiedWebAccessJwt, RequireWebAccess,
 };
+pub use pat_access::RequirePersonalAccessToken;
 pub use permission_access::{
     AccessPolicy, PermissionAccess, RequireAiRead, RequireAiReadAndLibraryRead, RequireAiUse,
     RequireAiUseAndLibraryRead, RequireAiWrite, RequireAiWriteAndAiUse,

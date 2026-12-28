@@ -43,7 +43,7 @@ impl UserLookup for UserLookupService {
             self.repo
                 .find_by_id(id)
                 .await
-                .map_err(AuthPortError::rejected)
+                .map_err(AuthPortError::unavailable)
         })
     }
 }
@@ -61,7 +61,10 @@ impl<R: ApiTokenRepository> TokenValidator for ApiTokenOperationsService<R> {
                 .map(|validated| ValidatedApiToken {
                     token: validated.token,
                 })
-                .map_err(AuthPortError::rejected)
+                .map_err(|error| match error {
+                    AuthError::Repo(_) => AuthPortError::unavailable(error),
+                    _ => AuthPortError::rejected(error),
+                })
         })
     }
 }
@@ -273,6 +276,14 @@ impl<R: ApiTokenRepository> ApiTokenOperations for ApiTokenOperationsService<R> 
     ) -> BoxFuture<'_, Result<(), AuthError>> {
         Box::pin(self.0.revoke_api_token(user_id, token_id))
     }
+
+    fn get_token(
+        &self,
+        user_id: UserId,
+        token_id: ApiTokenId,
+    ) -> BoxFuture<'_, Result<ApiToken, AuthError>> {
+        Box::pin(self.0.get_api_token(user_id, token_id))
+    }
 }
 
 impl ExtensionAuthOperations for ExtensionAuthOperationsService {
@@ -348,5 +359,62 @@ impl OAuthOperations for OAuthOperationsService {
                 .oauth_callback(provider, &code, &state, context)
                 .await
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ind_application::AppError;
+    use ind_application::ports::{AuthPortError, TokenValidator};
+    use ind_application::repos::api_token::ApiTokenRepository;
+    use ind_domain::{ApiToken, ApiTokenId, UserId};
+
+    use super::ApiTokenOperationsService;
+    use crate::api_token::ApiTokenService;
+
+    /// A token store that is down for lookups and holds no tokens otherwise.
+    struct TokenStore {
+        down: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl ApiTokenRepository for TokenStore {
+        async fn create(&self, token: ApiToken) -> Result<ApiToken, AppError> {
+            Ok(token)
+        }
+        async fn find_by_id(&self, _: ApiTokenId, _: UserId) -> Result<Option<ApiToken>, AppError> {
+            Ok(None)
+        }
+        async fn find_by_token_hash(&self, _: &str) -> Result<Option<ApiToken>, AppError> {
+            if self.down {
+                return Err(AppError::Repository("connection refused".into()));
+            }
+            Ok(None)
+        }
+        async fn list_by_user(&self, _: UserId) -> Result<Vec<ApiToken>, AppError> {
+            Ok(Vec::new())
+        }
+        async fn update_last_used(&self, _: ApiTokenId) -> Result<(), AppError> {
+            Ok(())
+        }
+        async fn delete(&self, _: ApiTokenId, _: UserId) -> Result<(), AppError> {
+            Ok(())
+        }
+    }
+
+    async fn validate(down: bool) -> AuthPortError {
+        ApiTokenOperationsService(ApiTokenService::new(TokenStore { down }))
+            .validate_api_token("ind_unknown")
+            .await
+            .expect_err("no token is stored")
+    }
+
+    #[tokio::test]
+    async fn a_store_outage_is_not_reported_as_a_refused_token() {
+        assert!(matches!(validate(false).await, AuthPortError::Rejected(_)));
+        assert!(matches!(
+            validate(true).await,
+            AuthPortError::Unavailable(_)
+        ));
     }
 }

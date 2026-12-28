@@ -108,7 +108,7 @@ risk = "external-contracts"
 owner_layer = "http"
 path = "crates/ind-http-api/src/openapi/tests/resource_permissions/contract_tests.rs"
 test = "every_api_token_operation_has_global_permission_metadata"
-rationale = "Every OpenAPI operation advertising personal-token authentication must publish non-empty catalogue-backed permission metadata, and no other operation may publish it."
+rationale = "Every OpenAPI operation advertising personal-token authentication must publish non-empty catalogue-backed permission metadata, except the listed operations about the calling token itself, and no other operation may publish it."
 
 [[invariants]]
 id = "api-permission-openapi-composites"

@@ -95,6 +95,17 @@ fn environment_projection_and_shared_boolean_grammar() {
 }
 
 #[test]
+fn api_docs_are_served_in_production_unless_switched_off() {
+    assert!(production(&[]).unwrap().server.api_docs_enabled);
+    assert!(
+        !production(&[("API_DOCS_ENABLED", "false")])
+            .unwrap()
+            .server
+            .api_docs_enabled
+    );
+}
+
+#[test]
 fn extension_redirect_uris_default_to_the_fixed_store_identity_callbacks() {
     let config = load(&[]).unwrap();
     assert_eq!(

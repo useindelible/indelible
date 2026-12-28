@@ -1,5 +1,6 @@
 use super::*;
 
+mod public_document;
 mod resource_permissions;
 
 fn response_schema<'a>(spec: &'a serde_json::Value, path: &str) -> &'a serde_json::Value {

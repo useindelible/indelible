@@ -1,8 +1,8 @@
+use utoipa::Modify;
 use utoipa::openapi::security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::openapi::tag::Tag;
-use utoipa::{Modify, OpenApi};
 
-use super::ApiDoc;
+use super::document::public_api_document;
 
 pub(super) struct SecurityAddon;
 
@@ -90,12 +90,18 @@ fn tag(name: &str, description: &str) -> Tag {
     tag
 }
 
-pub fn swagger_ui() -> utoipa_swagger_ui::SwaggerUi {
-    utoipa_swagger_ui::SwaggerUi::new("/swagger-ui")
-        .url("/api-docs/openapi.json", ApiDoc::openapi())
-}
+pub const API_DOCS_UI_PATH: &str = "/swagger-ui";
+pub const API_DOCS_SPEC_PATH: &str = "/api-docs/openapi.json";
 
-pub fn scalar_ui() -> utoipa_scalar::Scalar<utoipa::openapi::OpenApi> {
-    use utoipa_scalar::Servable;
-    utoipa_scalar::Scalar::with_url("/scalar", ApiDoc::openapi())
+/// The interactive reference for the public API. The bundled UI loads nothing
+/// from other origins; the online validator is switched off so a self-hosted
+/// instance never reports its spec URL to a third party.
+pub fn swagger_ui() -> Result<utoipa_swagger_ui::SwaggerUi, serde_json::Error> {
+    let config = utoipa_swagger_ui::Config::default()
+        .validator_url("none")
+        .show_extensions(true)
+        .try_it_out_enabled(true);
+    Ok(utoipa_swagger_ui::SwaggerUi::new(API_DOCS_UI_PATH)
+        .external_url_unchecked(API_DOCS_SPEC_PATH, public_api_document()?)
+        .config(config))
 }

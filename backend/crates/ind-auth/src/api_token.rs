@@ -1,7 +1,8 @@
 use chrono::Utc;
+use ind_application::AppError;
 use ind_application::repos::api_token::ApiTokenRepository;
 pub use ind_domain::ApiPermission;
-use ind_domain::{ApiToken, ApiTokenId, UserId};
+use ind_domain::{ApiToken, ApiTokenId, DomainError, UserId};
 
 use crate::crypto;
 use crate::error::AuthError;
@@ -130,21 +131,28 @@ impl<R: ApiTokenRepository> ApiTokenService<R> {
         Ok(self.repo.list_by_user(user_id).await?)
     }
 
+    pub async fn get_api_token(
+        &self,
+        user_id: UserId,
+        token_id: ApiTokenId,
+    ) -> Result<ApiToken, AuthError> {
+        self.repo
+            .find_by_id(token_id, user_id)
+            .await?
+            .ok_or_else(|| {
+                AuthError::Repo(AppError::Domain(DomainError::NotFound {
+                    entity: "API token",
+                    id: token_id.to_string(),
+                }))
+            })
+    }
+
     pub async fn revoke_api_token(
         &self,
         user_id: UserId,
         token_id: ApiTokenId,
     ) -> Result<(), AuthError> {
-        let token = self
-            .repo
-            .find_by_id(token_id, user_id)
-            .await?
-            .ok_or(AuthError::TokenInvalid)?;
-
-        if token.user_id != user_id {
-            return Err(AuthError::TokenInvalid);
-        }
-
+        self.get_api_token(user_id, token_id).await?;
         self.repo.delete(token_id, user_id).await?;
         Ok(())
     }
@@ -176,7 +184,11 @@ impl<R: ApiTokenRepository> ApiTokenService<R> {
             return Err(AuthError::TokenExpired);
         }
 
-        self.repo.update_last_used(token.id).await?;
+        // Usage tracking is bookkeeping: a failed write must not turn a valid
+        // token into a rejected request.
+        if let Err(error) = self.repo.update_last_used(token.id).await {
+            tracing::warn!(%error, token_id = %token.id, "could not record API token use");
+        }
 
         Ok(ValidatedToken { token })
     }

@@ -97,7 +97,7 @@ pub fn trimmed_non_blank(value: &str) -> Result<(), ValidationError> {
 }
 
 pub fn trimmed_max_api_token_name_length(value: &str) -> Result<(), ValidationError> {
-    if value.trim().len() > MAX_API_TOKEN_NAME_LENGTH {
+    if value.trim().chars().count() > MAX_API_TOKEN_NAME_LENGTH {
         return Err(error_with_message(
             "length",
             format!("must be at most {MAX_API_TOKEN_NAME_LENGTH} characters"),
@@ -163,6 +163,7 @@ mod tests {
         assert!(optional_timezone("Africa/Lagos").is_ok());
         assert!(optional_timezone(&"x".repeat(MAX_TIMEZONE_LENGTH + 1)).is_err());
         assert!(trimmed_max_api_token_name_length(&"x".repeat(MAX_API_TOKEN_NAME_LENGTH)).is_ok());
+        assert!(trimmed_max_api_token_name_length(&"é".repeat(MAX_API_TOKEN_NAME_LENGTH)).is_ok());
         assert!(
             trimmed_max_api_token_name_length(&"x".repeat(MAX_API_TOKEN_NAME_LENGTH + 1)).is_err()
         );
