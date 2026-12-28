@@ -129,12 +129,12 @@ async fn obsidian_companions_keep_article_markdown_and_book_text_but_skip_unread
     assert_eq!(
         companion(article.library_entry_id),
         Some(
-            "Why it matters\n----------\n\n\
+            "## Why it matters\n\n\
              Read [the source](https://example.com/source) first.\n\n\
              * First point\n* Second point\n\n\
-             See [ [secret] ] and % %hidden% %.\n\n\
+             See \\[\\[secret\\]\\] and % %hidden% %.\n\n\
              ````\n```dataviewjs\ndv.paragraph(1)\n```\n````\n\n\
-             `\u{200B}= this.file.name` \\<\u{200B}% tp.date.now() %\\>"
+             `\u{200B}= this.file.name` \\<\u{200B}% tp.date.now() %>"
         ),
         "an article keeps its heading, link and list, without the repeated title, \
          and nothing in it can act on the vault"

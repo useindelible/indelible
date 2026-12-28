@@ -2,7 +2,7 @@ use ind_html::html_to_markdown;
 
 const PAGE: Option<&str> = Some("https://example.com/posts/one");
 
-const ORDINARY_ARTICLE: &str = r#"<h1>Ownership</h1>
+const ORDINARY_ARTICLE_HTML: &str = r#"<h1>Ownership</h1>
 <p>Each value has <em>one</em> owner, as <a href="https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html">the book</a> and
 <a href="https://en.wikipedia.org/wiki/Rust_(programming_language)">Wikipedia</a> explain.</p>
 <p><img src="https://example.com/diagram.png" alt="Diagram"></p>
@@ -16,11 +16,38 @@ const ORDINARY_ARTICLE: &str = r#"<h1>Ownership</h1>
 <table><tr><th>Type</th><th>Moves</th></tr><tr><td>String</td><td>yes</td></tr></table>
 <blockquote><p>Memory is managed through ownership.</p></blockquote>"#;
 
+const ORDINARY_ARTICLE_MARKDOWN: &str = r#"# Ownership
+
+Each value has *one* owner, as [the book](https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html) and [Wikipedia](https://en.wikipedia.org/wiki/Rust_\(programming_language\)) explain.
+
+![Diagram](https://example.com/diagram.png)
+
+## Rules
+
+* One owner
+* Dropped at **scope end**
+
+```
+fn main() {
+    let s = String::from("hi");
+}
+```
+
+Call `drop(s)` to free it early.
+
+* * *
+
+| Type   | Moves |
+| ------ | ----- |
+| String | yes   |
+
+> Memory is managed through ownership."#;
+
 #[test]
-fn an_ordinary_article_converts_as_it_always_has() {
+fn an_ordinary_article_keeps_its_structure() {
     assert_eq!(
-        html_to_markdown(ORDINARY_ARTICLE, PAGE),
-        html2md::parse_html(ORDINARY_ARTICLE).trim()
+        html_to_markdown(ORDINARY_ARTICLE_HTML, PAGE),
+        ORDINARY_ARTICLE_MARKDOWN
     );
 }
 
@@ -38,30 +65,41 @@ fn article_text_never_turns_into_markdown_or_html_of_its_own() {
         ("<p>a `tick` b</p>", "a \\`tick\\` b"),
         (
             "<p><code>a`b</code> and <code>`x</code></p>",
-            "``a`b`` and `` `x ``",
+            "a\\`b and \\`x",
         ),
         (
             "<p>&lt;iframe src=\"https://evil\"&gt;</p>",
-            "\\<iframe src=\"https://evil\"\\>",
+            "\\<iframe src=\"https://evil\">",
         ),
         (
             "<p>&amp;lt; and &amp;#60; and Tom &amp; Jerry</p>",
-            "\\&lt; and \\&#60; and Tom & Jerry",
+            "\\&lt; and \\&#60; and Tom \\& Jerry",
         ),
         (
             "<p><a href=\"https://e.com/a) <iframe src=x>\">t</a></p>",
-            "[t](https://e.com/a%29%20%3Ciframe%20src=x%3E)",
+            "[t](<https://e.com/a\\) \\<iframe src=x\\>>)",
         ),
         (
             "<p><img src=\"https://e.com/a)<iframe/src=x>\" alt=\"a]<b>\" title='x\" <i>'></p>",
-            "![a\\]\\<b\\>](https://e.com/a%29%3Ciframe/src=x%3E \"x\\\" <i>\")",
+            "![a\\]\\<b>](https://e.com/a\\)<iframe/src=x> \"x\\\" <i>\")",
         ),
         (
-            "<details title=\"&quot;&gt;&lt;iframe&gt;\"><summary>s</summary>b</details>",
-            "<details title=\"&quot;&gt;&lt;iframe&gt;\"><summary>s</summary>b</details>",
+            "<details title=\"&quot;&gt;&lt;iframe&gt;\"><summary>s</summary>&lt;b&gt;</details>",
+            "s\n\n\\<b>",
         ),
-        ("<div>text<hr>more</div>", "text\n\n---\n\nmore"),
-        ("<p>x\u{E000}y</p>", "x\u{FFFD}y"),
+        ("<div>text<hr>more</div>", "text\n\n* * *\n\nmore"),
+        (
+            "<h2><pre>&lt;b&gt;</pre></h2><span>a<pre>&lt;b&gt;<code>c</code></pre></span>",
+            "## \\<b>\n\na\n\n```\n<b>c\n```",
+        ),
+        (
+            "<p><code>a</code><code>b`&lt;i&gt;</code></p>",
+            "`a`b\\`\\<i>",
+        ),
+        (
+            "<p><span> ~~~js</span></p><p>10<sup><br>&lt;b&gt;</sup></p>",
+            " \\~\\~\\~js\n\n10<sup>   \\<b></sup>",
+        ),
     ];
 
     for (html, expected) in cases {

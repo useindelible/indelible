@@ -101,8 +101,7 @@ async fn obsidian_journey_provisions_permissioned_access_and_previews_settings()
     )
     .await;
     assert_eq!(
-        article_preview["full_document_text"],
-        "Part\n----------\n\nSee [this](https://example.com/a).",
+        article_preview["full_document_text"], "## Part\n\nSee [this](https://example.com/a).",
         "the preview shows the companion the export writes"
     );
 
