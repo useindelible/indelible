@@ -99,4 +99,12 @@ class ReaderTapRevealScriptTest {
         assertContains(READER_BRIDGE_JS, "scroller.scrollTop")
         assertFalse(READER_BRIDGE_JS.contains("window.scrollTo("), "body scrolling was replaced")
     }
+
+    @Test
+    fun aMarkAroundWhitespaceHasNoSidePadding() {
+        assertContains(
+            READER_BRIDGE_JS,
+            "if (!text.trim()) mark.style.paddingLeft = mark.style.paddingRight = '0';",
+        )
+    }
 }

@@ -6,11 +6,6 @@ import {
 	type AnchorContext,
 	type TextRun
 } from '../../../../../shared/highlight-source';
-import {
-	DEFAULT_LAYOUT,
-	isCollapsedWhitespace,
-	type LayoutRules
-} from '../../../../../shared/block-gaps';
 
 const CONTEXT_CHARS = 80;
 
@@ -159,11 +154,12 @@ function wrapRange(containerEl: HTMLElement, hl: HighlightRange): void {
 	const nodesToWrap = runsInRange(index.runs, hl.startOffset, hl.endOffset);
 
 	for (const { node, start, end } of nodesToWrap) {
-		if (isCollapsedWhitespace(node, READER_LAYOUT)) continue;
 		const mark = document.createElement('mark');
 		mark.className = `highlight-${hl.color}`;
 		mark.dataset.highlightId = hl.id;
 		mark.style.cursor = 'pointer';
+		// Padding would paint a bar in the gap between two blocks.
+		if (!node.data.slice(start, end).trim()) mark.style.paddingLeft = mark.style.paddingRight = '0';
 
 		if (start === 0 && end === node.length) {
 			node.parentNode?.insertBefore(mark, node);
@@ -177,23 +173,6 @@ function wrapRange(containerEl: HTMLElement, hl: HighlightRange): void {
 		}
 	}
 }
-
-// Tailwind's preflight lays out media and embeds as blocks too.
-const PREFLIGHT_BLOCKS: ReadonlySet<string> = new Set([
-	'audio',
-	'canvas',
-	'embed',
-	'iframe',
-	'img',
-	'object',
-	'svg',
-	'video'
-]);
-
-const READER_LAYOUT: LayoutRules = {
-	...DEFAULT_LAYOUT,
-	isBlock: (element) => DEFAULT_LAYOUT.isBlock(element) || PREFLIGHT_BLOCKS.has(element.localName)
-};
 
 function runsInRange(
 	runs: TextRun[],

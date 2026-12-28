@@ -7,12 +7,7 @@ import {
 } from '../../../../../shared/highlight-source';
 import readerTextCases from '../../../../../shared/fixtures/reader-text.json';
 import { sanitizeReaderHtml } from '$lib/utils/sanitize-html';
-import {
-	applyHighlights,
-	getSelectionOffsets,
-	getTotalTextLength,
-	resolveHighlightRanges
-} from './highlight-utils';
+import { applyHighlights, getSelectionOffsets, resolveHighlightRanges } from './highlight-utils';
 
 function container(html: string): HTMLElement {
 	const el = document.createElement('div');
@@ -107,65 +102,27 @@ function highlightText(body: HTMLElement, text: string, id = 'h') {
 }
 
 describe('applyHighlights whitespace', () => {
-	it('leaves the whitespace between two blocks unmarked', () => {
+	const padding = (marks: Element[]) =>
+		marks.map((mark) => [mark.textContent, (mark as HTMLElement).style.paddingLeft]);
+
+	it('draws no padding around the whitespace between two blocks', () => {
 		const body = container('<p>First para ends.</p>\n  <p>Second para starts.</p>');
-		const marks = highlightText(body, 'ends.\n  Second');
-		expect(marks.map((mark) => mark.textContent)).toEqual(['ends.', 'Second']);
-		expect(body.childNodes[1]!.nodeType).toBe(Node.TEXT_NODE);
-	});
-
-	it('leaves the whitespace at the edges of a list item unmarked', () => {
-		const body = container('<ul><li>\n<p>One.</p>\n</li><li>Two.</li></ul>');
-		const marks = highlightText(body, 'One.\n');
-		expect(marks.map((mark) => mark.textContent)).toEqual(['One.']);
-	});
-
-	it('leaves the whitespace after a line break unmarked', () => {
-		const body = container('<p><em>one</em><br>\n<em>two</em></p>');
-		const marks = highlightText(body, 'one\ntwo');
-		expect(marks.map((mark) => mark.textContent)).toEqual(['one', 'two']);
-	});
-
-	it('marks the space between two inline elements', () => {
-		const body = container('<p><em>one</em> <strong>two</strong></p>');
-		const marks = highlightText(body, 'one two');
-		expect(marks.map((mark) => mark.textContent)).toEqual(['one', ' ', 'two']);
-	});
-
-	it('marks a space wrapped in its own inline element', () => {
-		const body = container('<p>one<span> </span>two</p>');
-		const marks = highlightText(body, 'one two');
-		expect(marks.map((mark) => mark.textContent).join('')).toBe('one two');
-	});
-
-	it('marks whitespace that preformatted text keeps', () => {
-		const body = container('<pre><code>one</code>\n<code>two</code></pre>');
-		const marks = highlightText(body, 'one\ntwo');
-		expect(marks.map((mark) => mark.textContent).join('')).toBe('one\ntwo');
-	});
-
-	it('keeps offsets counted over every text node', () => {
-		const body = container('<p>Alpha ends.</p>\n<p>Beta starts. Gamma.</p>');
-		const length = getTotalTextLength(body);
-		highlightText(body, 'ends.\nBeta', 'a');
-		expect(getTotalTextLength(body)).toBe(length);
-		const { ranges } = resolveHighlightRanges(body, [
-			{
-				id: 'b',
-				color: 'blue',
-				text_content: 'Gamma',
-				locator: {
-					start_offset: body.textContent!.indexOf('Gamma'),
-					end_offset: body.textContent!.indexOf('Gamma') + 5
-				}
-			}
+		expect(padding(highlightText(body, 'ends.\n  Second'))).toEqual([
+			['ends.', ''],
+			['\n  ', '0px'],
+			['Second', '']
 		]);
-		expect(ranges[0]).toMatchObject({ startOffset: length - 'Gamma.'.length });
+	});
+
+	it('still marks the space between two inline elements', () => {
+		const body = container('<p><em>one</em> <strong>two</strong></p>');
+		expect(padding(highlightText(body, 'one two'))).toEqual([
+			['one', ''],
+			[' ', '0px'],
+			['two', '']
+		]);
 	});
 });
-
-// Whitespace that only separates blocks is not drawn, so the marks skip it.
-const DRAWN_TEXT: Record<string, string> = { 'ends.\n  Second para': 'ends.Second para' };
 
 // The server places quoted highlights by these cases too, so a highlight it stores is
 // drawn where the server meant it. `stored` is the text a selection reads, with a line
@@ -201,7 +158,7 @@ describe('reader text shared with the server', () => {
 				const marked = Array.from(body.querySelectorAll(`mark[data-highlight-id="${id}"]`))
 					.map((mark) => mark.textContent)
 					.join('');
-				expect(marked).toBe(DRAWN_TEXT[shown] ?? shown);
+				expect(marked).toBe(shown);
 			}
 		});
 	}
