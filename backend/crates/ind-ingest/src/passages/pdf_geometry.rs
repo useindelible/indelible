@@ -1,9 +1,8 @@
 //! Boxes for a passage of a PDF page, in the coordinates both readers draw in: fractions
 //! of the page as displayed, measured from the top left.
 //!
-//! The page text and the glyphs come from the same spans, but the text puts them in another
-//! order, such as down a column or cell by cell, and spaces and hyphenates them its own way.
-//! So the two are tied together by their letters and digits, a drawn line at a time.
+//! The page text is made from the same spans, but orders, spaces and hyphenates them its own
+//! way, so the two are tied together by their letters and digits, a drawn line at a time.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -21,11 +20,10 @@ use unicode_normalization::UnicodeNormalization;
 const EDGE_MARGIN: f64 = 1e-9;
 /// The share of the font size above the baseline, as in the web reader's text layer.
 const ASCENT: f64 = 0.8;
-/// How far apart, in font sizes, the baselines of one line may lie: a footnote mark's differs.
+/// In font sizes: a footnote mark is on its line though its baseline is not.
 const BASELINE_DRIFT: f64 = 0.5;
-/// The widest gap, in font sizes, within a line. Past it lies another column or cell.
+/// In font sizes: past a wider gap lies another column or cell.
 const LINE_GAP: f64 = 1.0;
-/// How far a baseline may stray from a quarter turn for a rectangle to hold its glyphs.
 const SQUARE: f32 = 1e-3;
 
 /// A rectangle in unrotated page space, as corners.
@@ -61,7 +59,7 @@ impl Area {
     }
 }
 
-/// A letter or digit drawn on the page. It has no box when drawn at an angle none can follow.
+/// It has no box when drawn at an angle none can follow.
 #[derive(Clone, Copy)]
 struct Glyph {
     letter: char,
@@ -177,7 +175,7 @@ impl PageGeometry {
     }
 }
 
-/// The letters and digits of a page's text, run together, and the glyphs tied to them.
+/// The letters and digits of a page's text, run together.
 struct Letters {
     text: String,
     /// The byte offset in `text` of each letter.
@@ -199,15 +197,14 @@ impl Letters {
         }
     }
 
-    /// The order glyphs claim their place in: those with only one first, then longer ones, so
-    /// that a page number cannot take letters that belong to a line of prose.
+    /// Lines with only one place go first, then longer ones, so that a page number cannot
+    /// take letters that belong to a line of prose.
     fn turn(&self, drawn: &[Glyph]) -> (bool, Reverse<usize>) {
         let wanted: String = drawn.iter().map(|glyph| glyph.letter).collect();
         let repeated = self.text.find(&wanted) != self.text.rfind(&wanted);
         (repeated, Reverse(drawn.len()))
     }
 
-    /// Ties `drawn` to the first place its letters occur that no other glyphs have claimed.
     fn claim(&mut self, drawn: &[Glyph]) -> bool {
         let wanted: String = drawn.iter().map(|glyph| glyph.letter).collect();
         let Some(at) = self.free_occurrence(&wanted, drawn.len()) else {
@@ -252,14 +249,12 @@ fn clip(rect: PdfRect) -> Option<PdfRect> {
     })
 }
 
-/// The letters and digits `ch` is compared as: a ligature counts as its letters.
 fn letters_of(ch: char) -> impl Iterator<Item = char> {
     std::iter::once(ch)
         .nfkd()
         .filter(|letter| letter.is_alphanumeric())
 }
 
-/// The glyphs drawn on a page, line by line.
 fn drawn_lines(document: &PdfDocument, page: usize, media: Area) -> Option<Vec<Vec<Glyph>>> {
     // Spans snap a slight slant to a quarter turn, which only the glyphs still show.
     let slanted: Vec<(f64, f64)> = document
@@ -317,7 +312,6 @@ fn drawn_lines(document: &PdfDocument, page: usize, media: Area) -> Option<Vec<V
     Some(lines)
 }
 
-/// Each character of a span with where it starts and ends along the span.
 fn extents(mut span: TextSpan) -> Vec<(char, f64, f64)> {
     let width = f64::from(span.bbox.width);
     // Glyphs placed out of order are misread, and the widths alone then place them better.
@@ -341,7 +335,7 @@ fn extents(mut span: TextSpan) -> Vec<(char, f64, f64)> {
         .collect()
 }
 
-/// Undoes the page rotation the library applies to some spans, and returns the span's start.
+/// Undoes the page rotation the library applies to some spans.
 fn to_page_space(span: &mut TextSpan, media: Area) -> (f64, f64) {
     let bbox = &mut span.bbox;
     let near = (
@@ -365,7 +359,6 @@ fn to_page_space(span: &mut TextSpan, media: Area) -> (f64, f64) {
     (area.left, area.bottom)
 }
 
-/// The way a span's glyphs run. `None` where the library's layout of them cannot be trusted.
 fn direction(span: &TextSpan) -> Option<(f64, f64)> {
     if span.mirrored || span.wmode != 0 || looks_rtl(&span.text) {
         return None;

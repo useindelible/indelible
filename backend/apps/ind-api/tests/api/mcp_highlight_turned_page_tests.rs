@@ -2,9 +2,7 @@ use ind_test_support::{PdfLine, PdfPage, build_pdf};
 
 use super::mcp_support::{McpFixture, close, close_box, quote, upload};
 
-/// Where a box drawn in page space shows on a page cropped to `crop` and turned `rotate`
-/// degrees clockwise, as fractions of it from its top left. A quarter turn takes a point
-/// `(x, y)` from the top left of a `width` by `height` page to `(height - y, x)`.
+/// Where a box drawn in page space shows on a page cropped and then turned clockwise.
 fn shown(crop: [f64; 4], rotate: i32, corners: [(f64, f64); 2]) -> [f64; 4] {
     let [left, bottom, right, top] = crop;
     let mut size = (right - left, top - bottom);
@@ -23,9 +21,7 @@ fn shown(crop: [f64; 4], rotate: i32, corners: [(f64, f64); 2]) -> [f64; 4] {
     ]
 }
 
-/// The corners of the box around a 12 pt line that starts at `start` and runs `angle`
-/// degrees anticlockwise, `from` and `to` points along it, from a fifth of the font size
-/// below its baseline to four fifths above.
+/// The corners of the box around part of a 12 pt line that runs `angle` anticlockwise.
 fn line_box(start: (f64, f64), angle: i32, (from, to): (f64, f64)) -> [(f64, f64); 2] {
     let (sin, cos) = f64::from(angle).to_radians().sin_cos();
     let at = |along: f64, up: f64| {
@@ -42,9 +38,7 @@ const WORDS: [&str; 16] = [
     "bad", "bag", "bed", "beg", "bud", "bun", "dab", "dog", "dug", "hen", "hob", "hog", "hub",
     "hug", "nod", "pod",
 ];
-/// One of those words at 12 pt.
 const WORD: f64 = 3.0 * 556.0 * 12.0 / 1000.0;
-/// A Helvetica space at 12 pt.
 const SPACE: f64 = 278.0 * 12.0 / 1000.0;
 
 #[tokio::test]
@@ -119,7 +113,6 @@ async fn lines_on_upside_down_and_landscape_pages_are_boxed_one_by_one() {
     let mcp = fixture.app.authed_client(&key);
     let line = |text, x, baseline, angle| PdfLine::new(text, x, baseline).turned(angle);
     let pdf = build_pdf(&[
-        // Turned half round with its lines drawn upside down, so that it reads upright.
         PdfPage {
             rotate: 180,
             ..PdfPage::letter(vec![
@@ -127,8 +120,6 @@ async fn lines_on_upside_down_and_landscape_pages_are_boxed_one_by_one() {
                 line("pod hub nod", 540.0, 114.0, 180),
             ])
         },
-        // Landscape: a portrait page turned a quarter clockwise, its two columns drawn
-        // running up the page.
         PdfPage {
             rotate: 90,
             ..PdfPage::letter(vec![

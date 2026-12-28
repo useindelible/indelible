@@ -28,11 +28,7 @@ export interface TextBoundary {
 	offset: number;
 }
 
-/**
- * `breaks` holds the offsets in `text` where a reader sees words part although no
- * character says so: the edges of a block element and line breaks. A selection reads a
- * line break there, so stored text may have whitespace where `text` has none.
- */
+/** `breaks` holds the offsets in `text` where only a block edge or `<br>` parts words. */
 export interface TextIndex {
 	text: string;
 	runs: TextRun[];
@@ -64,8 +60,7 @@ export function buildTextIndex(root: Node, shouldIndexTextNode: TextNodePredicat
 		if (breaks.at(-1) !== text.length) breaks.push(text.length);
 	};
 
-	// `null` marks the end of a block. An explicit stack, because stored pages can nest
-	// deeper than a recursive walk can go.
+	// `null` ends a block. Stored pages can nest deeper than a recursive walk can go.
 	const stack: (Node | null)[] = Array.from(root.childNodes).reverse();
 	for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
 		if (node === null) {
@@ -92,10 +87,7 @@ export function buildTextIndex(root: Node, shouldIndexTextNode: TextNodePredicat
 	return { text, runs, breaks };
 }
 
-/**
- * `index.text` from `start` to `end` as a selection of it reads: with a line break at each
- * break that no whitespace already shows.
- */
+/** Reads as a selection does, with a line break at each break that no whitespace shows. */
 export function readText(index: TextIndex, start: number, end: number): string {
 	const { text } = index;
 	let out = '';
@@ -189,7 +181,6 @@ const ENDS_ANCHOR = 48;
 const MAX_HINT_DRIFT = 400;
 const MIN_SEPARATION = 64;
 
-/** `breaks` are offsets in `input` that part words as whitespace does, as in `TextIndex`. */
 export function normalizeForMatch(input: string, breaks: readonly number[] = []): NormalizedText {
 	const text: string[] = [];
 	const starts: number[] = [];
@@ -305,8 +296,7 @@ function rankCandidates(
 	length: number,
 	context: AnchorContext | undefined
 ): Candidate[] {
-	// Context stored before block edges were read runs words together where the page now
-	// parts them, so context is compared without its spaces.
+	// Older stored context runs words together where the page parts them.
 	const squash = (value: string) => value.replace(/ /g, '');
 	const prefix = squash(normalizeForMatch(context?.prefix ?? '').text.slice(-40));
 	const suffix = squash(normalizeForMatch(context?.suffix ?? '').text.slice(0, 40));
@@ -376,12 +366,7 @@ export function findBestTextMatch(
 	return found && found !== 'ambiguous' ? toSource(src, quote, found.start, found.end) : undefined;
 }
 
-/**
- * Where `anchor` lies in `sourceText`, whose `breaks` part words as in `TextIndex`.
- *
- * A highlight stored before breaks were read has its words run together at a block edge,
- * so where its text is not found with the words parted it is looked for without breaks.
- */
+/** Older highlights run words together at a block edge, so `breaks` are tried and then not. */
 export function resolveTextAnchor(
 	sourceText: string,
 	anchor: TextAnchor,

@@ -52,8 +52,7 @@ pub fn reader_text(html: &str) -> ReaderText {
 }
 
 impl ReaderText {
-    /// The text from byte `from` to byte `to` with a line break where the reader parts it and
-    /// no whitespace shows it.
+    /// Part of the text with a line break where the reader parts it and no whitespace does.
     pub fn selected(&self, from: usize, to: usize) -> String {
         let text = self.text.as_str();
         let mut out = String::with_capacity(to.saturating_sub(from) + 8);
@@ -80,8 +79,7 @@ impl ReaderText {
     }
 }
 
-/// Elements whose edges part words. The web reader reads the same list from
-/// `shared/block-elements.json`, which a test holds equal to this one.
+/// The web reader reads the same list from `shared/block-elements.json`.
 const BLOCK_ELEMENTS: [&str; 40] = [
     "address",
     "article",

@@ -194,8 +194,7 @@ pub async fn upload(client: &AuthedClient<'_>, bytes: Vec<u8>, name: &str, mime:
     uploaded["document_id"].as_str().unwrap().to_owned()
 }
 
-/// Highlights each quote on the document, then lists what the document holds as the
-/// reader receives it; every refusal must say `reason`.
+/// Every refusal must say `reason`; an empty one means the quote is highlighted.
 pub async fn quote(
     (mcp, web): (&AuthedClient<'_>, &AuthedClient<'_>),
     document: &str,

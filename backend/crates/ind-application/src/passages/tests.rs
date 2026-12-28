@@ -191,7 +191,6 @@ struct Passage {
     quote: String,
     start: usize,
     end: usize,
-    /// The text a selection of the passage reads, which a highlight of it stores.
     stored: String,
 }
 

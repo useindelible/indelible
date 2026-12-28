@@ -59,7 +59,6 @@ pub(super) fn lookup(located: Located) -> QuoteLookup {
     }
 }
 
-/// The text is stored as a selection of it in the reader reads.
 pub(super) fn placement(
     section: &ReaderText,
     found: &Found,

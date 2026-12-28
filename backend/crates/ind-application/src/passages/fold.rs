@@ -1,5 +1,3 @@
-//! The compared form of a text, and where each of its characters came from.
-//!
 //! Letters are composed, so that "é" matches however it is stored, and only the Latin
 //! ligatures are spelled out, so that "²" is not "2".
 
@@ -10,7 +8,6 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 use unicode_segmentation::UnicodeSegmentation;
 
-/// Where characters lie in their section's text, in bytes and in UTF-16 code units.
 #[derive(Clone, Copy)]
 pub(super) struct Place {
     pub(super) start: u32,
@@ -19,11 +16,9 @@ pub(super) struct Place {
     pub(super) end_utf16: u32,
 }
 
-/// One compared character of the text.
 #[derive(Clone, Copy)]
 pub(super) struct Unit {
     pub(super) section: u32,
-    /// Byte offset in the folded string.
     pub(super) at: u32,
     /// The whole grapheme cluster it comes from, which an occurrence never covers in part.
     pub(super) place: Place,
@@ -70,7 +65,6 @@ pub(super) fn fold(sections: &[ReaderText]) -> Folded {
 }
 
 impl Folded {
-    /// Adds a block's characters, which lie at `places`, parted from the block before.
     fn push_block(&mut self, shown: &str, places: &[Place], section: u32) {
         let mut places = places.iter().copied();
         let mut gap = true;
@@ -107,7 +101,6 @@ impl Folded {
     }
 }
 
-/// The letters of a Latin ligature, or the character itself.
 fn spelled(ch: char) -> impl Iterator<Item = char> {
     let one = std::iter::once(ch);
     match ch {

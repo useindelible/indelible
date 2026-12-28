@@ -19,8 +19,6 @@ fn advance(text: &str) -> f64 {
     f64::from(units) * 12.0 / 1000.0
 }
 
-/// The box around `from` to `to` points along a line that starts 72 points in, on a
-/// Letter page.
 fn box_at(baseline: f64, (from, to): (f64, f64)) -> [f64; 4] {
     [
         (72.0 + from) / 612.0,
@@ -30,7 +28,6 @@ fn box_at(baseline: f64, (from, to): (f64, f64)) -> [f64; 4] {
     ]
 }
 
-/// The extent along a line of `quote`, drawn after `before`.
 fn span(before: &str, quote: &str) -> (f64, f64) {
     (advance(before), advance(before) + advance(quote))
 }
@@ -80,8 +77,6 @@ async fn quotes_on_lines_with_ligatures_and_accents_are_boxed() {
     let before_plan = "kerned pro\u{fb01}le and \u{fb02}oor ";
     let plan = box_at(700.0, span(before_plan, "plan"));
     close_box(&boxed("plan"), plan, "word after the ligatures");
-    // One character stands for the ligature in the text and on the page, and the quote
-    // spells out its letters.
     let fish = box_at(680.0, span("single ", "\u{fb01}sh"));
     close_box(&boxed("\u{fb01}sh"), fish, "word read with a ligature");
     let composed = box_at(660.0, span("composed ", "caf\u{e9} cr\u{e8}me"));

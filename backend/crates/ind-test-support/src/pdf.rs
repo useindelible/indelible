@@ -1,8 +1,5 @@
 /// A line of 12 pt Helvetica whose baseline starts at `(x, baseline)` in page space,
 /// origin bottom left, and runs `angle` degrees anticlockwise from the page's x axis.
-///
-/// Its text is drawn in WinAnsi, except that `ﬁ` and `ﬂ` draw the font's ligature glyphs
-/// and U+0301 draws its spacing acute, which `glyphs` says how to read.
 pub struct PdfLine {
     pub text: String,
     pub x: f64,
@@ -11,7 +8,6 @@ pub struct PdfLine {
     pub glyphs: GlyphMap,
 }
 
-/// What a line's font tells a reader its ligature and accent glyphs stand for.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum GlyphMap {
     /// No ToUnicode map, so a reader goes by the glyph names `fi`, `fl` and `acute`.
@@ -21,9 +17,8 @@ pub enum GlyphMap {
     Letters,
     /// A ToUnicode map giving each ligature as one ligature character.
     Ligatures,
-    /// As `Letters`, but each ligature comes from a font of its own whose widths claim it
-    /// three times as wide as it is, and the line is kerned back after it, as producers
-    /// that subset ligatures apart and place every glyph themselves can leave it.
+    /// As `Letters`, but each ligature's font claims it is three times as wide as it is, and
+    /// the line is kerned back after it.
     Kerned,
 }
 
@@ -48,11 +43,9 @@ impl GlyphMap {
     }
 }
 
-/// The font the ligatures of a `Kerned` line are drawn in.
 const KERNED_LIGATURES: usize = 5;
 
 impl PdfLine {
-    /// A line drawn along the page's x axis.
     pub fn new(text: impl Into<String>, x: f64, baseline: f64) -> Self {
         Self {
             text: text.into(),
@@ -63,18 +56,15 @@ impl PdfLine {
         }
     }
 
-    /// The same line drawn `angle` degrees anticlockwise about its start.
     pub fn turned(self, angle: i32) -> Self {
         Self { angle, ..self }
     }
 
-    /// The same line in a font whose glyphs read as `glyphs` says.
     pub fn read_as(self, glyphs: GlyphMap) -> Self {
         Self { glyphs, ..self }
     }
 }
 
-/// `text` as the body of a `TJ` array of string literals in the line fonts' encoding.
 fn encoded(text: &str, glyphs: GlyphMap) -> String {
     let ligature = |code: &str| match glyphs {
         GlyphMap::Kerned => format!(
@@ -98,7 +88,6 @@ fn encoded(text: &str, glyphs: GlyphMap) -> String {
         .collect()
 }
 
-/// A ToUnicode map reading the line fonts' codes as Latin-1, apart from `special`.
 fn to_unicode_map(special: &str) -> String {
     let map = format!(
         "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n\

@@ -58,7 +58,6 @@ mod tests {
         }
     }
 
-    /// The text, prefix and suffix stored for `quote` found in `html`.
     fn stored(html: &str, quote: &str) -> (String, String, String) {
         let found = placed(html, quote);
         (found.text, found.prefix, found.suffix)

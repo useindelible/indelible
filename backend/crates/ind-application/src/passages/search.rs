@@ -62,8 +62,7 @@ impl ReadableText {
             .map(|found| (found.start(), found.end()))
             .filter(|&found| self.units_of(found).is_some())
             .collect();
-        // Matches that differ only among the letters of the ligatures at their ends cover
-        // the same characters of the text, and they come out one after another.
+        // Matches that start or end within one ligature cover the same characters.
         matches.dedup_by_key(|&mut found| {
             self.units_of(found)
                 .map(|(first, last)| (first.section, first.place.start, last.place.end))
@@ -115,8 +114,7 @@ impl ReadableText {
             .collect()
     }
 
-    /// The first and last units of the folded range `start..end`, unless it parts a letter
-    /// from its marks.
+    /// `None` when the range parts a letter from its marks.
     fn units_of(&self, (start, end): (usize, usize)) -> Option<(&Unit, &Unit)> {
         let units = &self.folded.units;
         let first = units.partition_point(|unit| (unit.at as usize) < start);
