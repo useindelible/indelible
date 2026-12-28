@@ -1,0 +1,128 @@
+name: Release CLI Binaries
+
+# Builds the `ind` command line for each platform and attaches the archives to
+# an existing release. Kept apart from Prepare Release so that a platform that
+# fails to build cannot hold up the release itself.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build from and attach to, such as v0.2.0
+        required: true
+        type: string
+
+env:
+  GH_REPO: ${{ github.repository }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-cli-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ind for ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-latest
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-24.04-arm
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15
+          - target: x86_64-pc-windows-msvc
+            runner: windows-latest
+    steps:
+      - name: Validate release tag
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a stable vX.Y.Z tag, got $TAG"
+            exit 1
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@e43eeffd51aefeea929f4ea14e09fd077153e788 # 1.94.1
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build
+        working-directory: backend
+        run: cargo build --release --locked --package ind-cli --target ${{ matrix.target }}
+
+      - name: Package and checksum
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          name="ind-$TAG-$TARGET"
+          out="$RUNNER_TEMP/release"
+          mkdir -p "$out/$name"
+          cp LICENSE "$out/$name/"
+          cd "$out"
+          if [[ "$TARGET" == *windows* ]]; then
+            cp "$GITHUB_WORKSPACE/backend/target/$TARGET/release/ind.exe" "$name/"
+            7z a "$name.zip" "$name" > /dev/null
+            archive="$name.zip"
+          else
+            cp "$GITHUB_WORKSPACE/backend/target/$TARGET/release/ind" "$name/"
+            tar -czf "$name.tar.gz" "$name"
+            archive="$name.tar.gz"
+          fi
+          rm -r "$name"
+          if command -v sha256sum > /dev/null; then
+            sha256sum "$archive" > "$archive.sha256"
+          else
+            shasum -a 256 "$archive" > "$archive.sha256"
+          fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-cli-${{ matrix.target }}
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
+
+  attach:
+    name: Attach archives to the release
+    needs: build
+    # Attach what built even when one platform did not; the run still reports
+    # the failed platform.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: release-cli-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/release
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        working-directory: ${{ runner.temp }}/release
+        run: |
+          shopt -s nullglob
+          files=(ind-*)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::No platform built, nothing to attach"
+            exit 1
+          fi
+          gh release upload "$TAG" "${files[@]}" --clobber

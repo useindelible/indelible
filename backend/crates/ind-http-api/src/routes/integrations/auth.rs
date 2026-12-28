@@ -98,6 +98,7 @@ fn redirect_with_error(state: &AppState, provider_slug: &str, kind: &str) -> Red
     ),
     security(),
     tag = "Integrations",
+    summary = "Finish an integration's OAuth sign-in",
 )]
 pub async fn integration_callback(
     State(state): State<AppState>,

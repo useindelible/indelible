@@ -18,6 +18,11 @@ ignore = [
     "RUSTSEC-2025-0134", # rustls-pemfile unmaintained (dev-only via testcontainers/bollard)
     "RUSTSEC-2026-0097", # rand unsound only with a custom global logger calling rand::rng()
     "RUSTSEC-2026-0173", # proc-macro-error2 unmaintained (build-time, transitive)
+    # The D-Bus crates behind the Linux Secret Service store that `keyring` uses for
+    # the `ind` command line. Linux-only, and never part of the server images.
+    "RUSTSEC-2026-0370", # zvariant unmaintained
+    "RUSTSEC-2026-0371", # zbus_names unmaintained
+    "RUSTSEC-2026-0372", # zvariant_derive unmaintained
 ]
 
 [licenses]

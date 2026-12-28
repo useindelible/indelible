@@ -6,7 +6,8 @@
 		ResourceAccessLevel,
 		ResourcePermissionKey
 	} from '../developer-model';
-	import { formatDate, formatRelative } from '../developer-model';
+	import { formatDate, formatRelative, isExpired } from '../developer-model';
+	import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
 	import PermissionChip from './PermissionChip.svelte';
 	import TokenIssueDialog from './TokenIssueDialog.svelte';
 	import TokenRevealCard from './TokenRevealCard.svelte';
@@ -17,6 +18,7 @@
 		loading: boolean;
 		error: string | null;
 		tokenCount: number;
+		apiReferenceUrl: string | null;
 		issueOpen: boolean;
 		issueName: string;
 		issuePermissions: Set<PermissionKey>;
@@ -44,6 +46,7 @@
 		loading,
 		error,
 		tokenCount,
+		apiReferenceUrl,
 		issueOpen,
 		issueName,
 		issuePermissions,
@@ -67,6 +70,13 @@
 	}: Props = $props();
 
 	let issueOpener: HTMLButtonElement | null = null;
+	let revoking = $state<ApiTokenResponse | null>(null);
+
+	function confirmRevoke() {
+		if (!revoking) return;
+		onRevokeToken(revoking.id);
+		revoking = null;
+	}
 
 	function closeIssue() {
 		onCloseIssue();
@@ -82,6 +92,12 @@
 			<div class="zone-desc">{$t('prefs_developer_api_tokens_hint')}</div>
 		</div>
 		<div class="zone-actions">
+			{#if apiReferenceUrl}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the API reference is a page the server serves, not an app route. -->
+				<a class="btn ghost" href={apiReferenceUrl} target="_blank" rel="noopener"
+					>{$t('prefs_developer_api_reference')}</a
+				>
+			{/if}
 			<button
 				type="button"
 				class="btn primary"
@@ -154,20 +170,28 @@
 								<td>
 									<span class="relative-time">
 										{formatDate(token.created_at)}
-										<span class="small">
-											{token.expires_at
-												? $t('prefs_developer_expires_on', {
-														values: { date: formatDate(token.expires_at) }
-													})
-												: $t('prefs_developer_no_expiry')}
-										</span>
+										{#if isExpired(token.expires_at)}
+											<span class="small expired">
+												{$t('prefs_developer_expired_on', {
+													values: { date: formatDate(token.expires_at) }
+												})}
+											</span>
+										{:else}
+											<span class="small">
+												{token.expires_at
+													? $t('prefs_developer_expires_on', {
+															values: { date: formatDate(token.expires_at) }
+														})
+													: $t('prefs_developer_no_expiry')}
+											</span>
+										{/if}
 									</span>
 								</td>
 								<td class="col-actions">
 									<button
 										type="button"
 										class="btn danger compact"
-										onclick={() => onRevokeToken(token.id)}
+										onclick={() => (revoking = token)}
 									>
 										{$t('prefs_developer_revoke')}
 									</button>
@@ -197,6 +221,19 @@
 		/>
 
 		<TokenRevealCard token={revealToken} {copied} onCopy={onCopyToken} onDismiss={onDismissToken} />
+
+		{#if revoking}
+			<ConfirmDialog
+				open
+				title={$t('prefs_developer_revoke_title', { values: { name: revoking.name } })}
+				message={$t('prefs_developer_revoke_body')}
+				confirmLabel={$t('prefs_developer_revoke')}
+				cancelLabel={$t('common_cancel')}
+				variant="destructive"
+				onCancel={() => (revoking = null)}
+				onConfirm={confirmRevoke}
+			/>
+		{/if}
 	</div>
 </section>
 
@@ -392,6 +429,10 @@
 		margin-top: 1px;
 	}
 
+	.small.expired {
+		color: var(--destructive);
+	}
+
 	.btn {
 		display: inline-flex;
 		align-items: center;
@@ -413,6 +454,12 @@
 	.btn.primary {
 		background: var(--dev-accent);
 		color: var(--text-on-color);
+	}
+
+	.btn.ghost {
+		color: var(--text-primary);
+		text-decoration: none;
+		box-shadow: inset 0 0 0 0.5px var(--border-primary);
 	}
 
 	.btn.danger {

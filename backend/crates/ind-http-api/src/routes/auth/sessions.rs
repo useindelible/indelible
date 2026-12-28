@@ -12,6 +12,7 @@ use super::*;
         (status = 422, description = "Validation error"),
     ),
     tag = "Auth",
+    summary = "Create an account",
 )]
 pub async fn register(
     State(state): State<AppState>,

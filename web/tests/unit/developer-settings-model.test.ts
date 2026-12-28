@@ -5,10 +5,13 @@ import {
 	formatRelative,
 	formatTime,
 	groupCount,
+	isExpired,
 	issuePresetFromSearchParams,
 	ISSUE_DEFAULTS,
 	lastStatusClass,
 	lastStatusLabel,
+	mcpEndpoint,
+	mcpSnippets,
 	nextIssuePermissions,
 	PERMISSION_CATALOGUE,
 	permissionClass,
@@ -45,6 +48,35 @@ describe('developer settings model', () => {
 		expect(formatDate('2026-06-10T12:00:00Z')).toContain('10');
 		expect(formatTime('2026-06-10T12:34:56Z')).toMatch(/12:34:56|13:34:56|14:34:56/);
 		vi.useRealTimers();
+	});
+
+	it('treats a token as expired from its expiry time on', () => {
+		const now = Date.parse('2026-06-10T14:00:00Z');
+		expect(isExpired('2026-06-10T13:59:59Z', now)).toBe(true);
+		expect(isExpired('2026-06-10T14:00:00Z', now)).toBe(true);
+		expect(isExpired('2026-06-10T14:00:01Z', now)).toBe(false);
+		expect(isExpired(null, now)).toBe(false);
+	});
+
+	it('builds the MCP endpoint and client snippets from where the API lives', () => {
+		expect(mcpEndpoint('', 'https://read.example')).toBe('https://read.example/mcp');
+		expect(mcpEndpoint('https://api.example/', 'https://read.example')).toBe(
+			'https://api.example/mcp'
+		);
+
+		const snippets = mcpSnippets('https://read.example/mcp');
+		expect(snippets.claudeCode).toBe(
+			'claude mcp add --transport http indelible https://read.example/mcp --header "Authorization: Bearer YOUR_TOKEN"'
+		);
+		expect(JSON.parse(snippets.json)).toEqual({
+			mcpServers: {
+				indelible: {
+					type: 'http',
+					url: 'https://read.example/mcp',
+					headers: { Authorization: 'Bearer YOUR_TOKEN' }
+				}
+			}
+		});
 	});
 
 	it('classifies webhook delivery and endpoint status', () => {
@@ -135,9 +167,18 @@ describe('developer settings model', () => {
 
 	it('preselects only Obsidian sync from the developer deep link', () => {
 		expect(issuePresetFromSearchParams(new URLSearchParams('permission=obsidian%3Async'))).toEqual({
-			name: 'Obsidian plugin',
+			nameKey: 'prefs_developer_obsidian_plugin',
 			permissions: ['obsidian:sync']
 		});
+		expect(issuePresetFromSearchParams(new URLSearchParams('preset=mcp'))).toEqual({
+			nameKey: 'prefs_developer_mcp_token_name',
+			permissions: ['library:read']
+		});
+		expect(issuePresetFromSearchParams(new URLSearchParams('preset=mcp-write'))).toEqual({
+			nameKey: 'prefs_developer_mcp_token_name',
+			permissions: ['library:read', 'library:write']
+		});
+		expect(issuePresetFromSearchParams(new URLSearchParams('preset=other'))).toBeNull();
 		expect(
 			issuePresetFromSearchParams(new URLSearchParams('permission=library%3Aread'))
 		).toBeNull();
