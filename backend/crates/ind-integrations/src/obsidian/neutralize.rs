@@ -59,10 +59,11 @@ fn opens_tag(before: &str, after: &str, raw_html: RawHtml) -> bool {
         })
 }
 
+/// Dataview trims the code with JavaScript's `trim`, which also removes U+FEFF.
 fn opens_inline_query(before: &str, after: &str) -> bool {
     (after.starts_with('=') || after.starts_with("$="))
         && before
-            .trim_end_matches(|ch: char| ch.is_whitespace() || ch == '>')
+            .trim_end_matches(|ch: char| ch.is_whitespace() || matches!(ch, '>' | '\u{FEFF}'))
             .ends_with('`')
 }
 
@@ -115,6 +116,11 @@ Water is H<sub>2</sub>O.\n\n> Memory is managed through ownership.";
                 "Name `= this.file.name`, `$= dv.current()` and `` = x ``.",
                 RawHtml::Keep,
                 "Name `\u{200B}= this.file.name`, `\u{200B}$= dv.current()` and `` \u{200B}= x ``.",
+            ),
+            (
+                "`\u{FEFF}= this.file.name` and `\u{FEFF} $= dv.current()`",
+                RawHtml::Keep,
+                "`\u{FEFF}\u{200B}= this.file.name` and `\u{FEFF} \u{200B}$= dv.current()`",
             ),
             (
                 "> `\n> = this.file.name`",
