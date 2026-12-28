@@ -81,7 +81,7 @@ mod tests {
                 "line second",
                 "line\nsecond",
             ),
-            (table, "one Cell two Head", "one\tCell two\nHead"),
+            (table, "one Cell two Head", "one\nCell two\nHead"),
             (
                 "<ul><li>Kept</li>\n<li>apart</li></ul>",
                 "Kept apart",

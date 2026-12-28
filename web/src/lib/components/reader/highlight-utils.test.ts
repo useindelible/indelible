@@ -95,7 +95,7 @@ describe('getSelectionOffsets', () => {
 
 // The server places quoted highlights by these cases too, so a highlight it stores is
 // drawn where the server meant it. `stored` is the text a selection reads, with a line
-// break or tab where blocks part words; a highlight stored before breaks were read has
+// break where blocks part words; a highlight stored before breaks were read has
 // the words run together instead, and both are drawn.
 describe('reader text shared with the server', () => {
 	for (const readerCase of readerTextCases) {
@@ -106,7 +106,7 @@ describe('reader text shared with the server', () => {
 
 			for (const [n, { start, end, stored }] of readerCase.passages.entries()) {
 				const shown = index.text.slice(start, end);
-				expect(readText(index, start, end).replace(/\t/g, '\n')).toBe(stored.replace(/\t/g, '\n'));
+				expect(readText(index, start, end)).toBe(stored);
 				for (const text of [stored, shown]) {
 					const placed = { kind: 'placed', start, end };
 					const at = { text, hint: { start, end } };

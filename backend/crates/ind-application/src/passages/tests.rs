@@ -9,7 +9,6 @@ fn plain(text: &str) -> ReaderText {
     ReaderText {
         text: text.to_owned(),
         breaks: Vec::new(),
-        cells: Vec::new(),
     }
 }
 
@@ -68,7 +67,6 @@ fn a_letter_matches_however_either_side_stores_it_and_other_letters_do_not() {
     let parted = ReaderText {
         text: "cafe\u{301}x".into(),
         breaks: vec![4],
-        cells: Vec::new(),
     };
     for (text, quote, expected) in [
         (&plain("a \u{fb01}sh dish"), "fish", "\u{fb01}sh"),

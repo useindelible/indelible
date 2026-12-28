@@ -17,7 +17,6 @@ pub(super) fn locate(text: &ReadableText, query: &PassageQuery, form: QuoteForm)
     let as_written = ReaderText {
         text: query.quote.clone(),
         breaks: Vec::new(),
-        cells: Vec::new(),
     };
     let located = text.find(&as_written, query.context.as_ref());
     if form == QuoteForm::Plain || located != Located::Missing {
